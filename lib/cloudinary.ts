@@ -64,27 +64,3 @@ export function mapImageResources(resources: any[]) {
       };
     });
 }
-
-export async function byFolder(options: any = {}) {
-  const params: any = {
-    ...options
-  }
-  if ( options.nextCursor ) {
-      params.next_cursor = options.nextCursor
-      delete params.nextCursor;
-    }
-
-  const paramString = Object.keys(params).map(key => `${key}=${encodeURIComponent(params[key])}`).join('&');
-
-  const url = `https://api.cloudinary.com/v1_1/${cloudName}/resources/image?${paramString}`;
-  
-  console.log("cloudinary serach url : ", url);
-
-  const results = await fetch(url, {
-    headers: {
-      Authorization: `Basic ${Buffer.from(process.env.CLOUDINARY_API_KEY + ':' + process.env.CLOUDINARY_API_SECRET).toString('base64')}`
-    }
-  }).then(r => r.json());
-
-  return results;
-}
