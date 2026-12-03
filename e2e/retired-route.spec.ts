@@ -5,6 +5,7 @@ test('retired routes return 404 and remaining navigation works', async ({ page, 
     expect((await request.get(path)).status()).toBe(404);
   }
   expect((await request.post('/api/thoughts', { data: { text: 'Not stored' } })).status()).toBe(404);
+  expect((await request.post('/api/byFolder', { data: { type: 'private', prefix: 'journey-editor' } })).status()).toBe(404);
 
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
