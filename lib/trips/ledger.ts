@@ -73,6 +73,11 @@ export function summarizeLedger(participants: readonly Participant[], expenses: 
   };
 }
 
+/** Drops people who neither paid for nor share in any expense, so the balances table only lists people with charges. */
+export function peopleWithCharges(balances: readonly PersonBalance[]): PersonBalance[] {
+  return balances.filter((person) => person.balanceJpy !== 0);
+}
+
 /** Largest debtor pays largest creditor until everyone is even; at most people − 1 payments. */
 export function settleUp(balances: readonly PersonBalance[]): Settlement[] {
   const byAmount = (a: { left: number }, b: { left: number }) => b.left - a.left;
