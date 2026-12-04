@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { formatMoney, formatYen, SETTLEMENT_CURRENCY } from '@/lib/trips/currencies';
-import { summarizeLedger } from '@/lib/trips/ledger';
+import { peopleWithCharges, summarizeLedger } from '@/lib/trips/ledger';
 import type { ExpenseView, Participant, YenConversion } from '@/lib/trips/schemas';
 import styles from './trip-ledger.module.css';
 
@@ -45,7 +45,7 @@ export function TripSummary({ participants, expenses }: { participants: Particip
             <tr><th scope="col">Person</th><th scope="col">Paid</th><th scope="col">Share</th><th scope="col">Net</th></tr>
           </thead>
           <tbody>
-            {summary.balances.map((person) => (
+            {peopleWithCharges(summary.balances).map((person) => (
               <tr key={person.id}>
                 <th scope="row">{person.name}</th>
                 <td>{formatYen(person.paidJpy)}</td>
