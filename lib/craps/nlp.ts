@@ -107,12 +107,9 @@ function parseSingleClause(rawClause: string, defaultAmount: number): DealerPars
     return { ok: true, operations: [{ kind: 'roll' }], summary: 'Roll the dice' };
   }
 
-  // Clear all bets (only when no specific bet target is named)
+  // Clear all bets (only when the whole clause has no specific bet target)
   if (
-    /^(?:clear|pull|remove|take\s+down)\s+(?:all(?:\s+(?:of\s+)?my)?(?:\s+bets?)?|my\s+bets?|everything)$/.test(
-      text,
-    ) ||
-    /\b(clear\s+(?:all\s+)?(?:(?:of\s+)?my\s+)?bets|take\s+everything\s+down|pull\s+all\s+(?:(?:of\s+)?my\s+)?bets)\b/.test(
+    /^(?:(?:clear|pull|remove|take\s+down)\s+(?:all(?:\s+(?:of\s+)?my)?(?:\s+bets?)?|my\s+bets?|everything)|take\s+everything\s+down)$/.test(
       text,
     )
   ) {
