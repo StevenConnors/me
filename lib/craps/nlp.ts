@@ -109,10 +109,10 @@ function parseSingleClause(rawClause: string, defaultAmount: number): DealerPars
 
   // Clear all bets (only when no specific bet target is named)
   if (
-    /^(?:clear|pull|remove|take\s+down)\s+(?:all(?:\s+my)?(?:\s+bets?)?|my\s+bets?|everything)$/.test(
+    /^(?:clear|pull|remove|take\s+down)\s+(?:all(?:\s+(?:of\s+)?my)?(?:\s+bets?)?|my\s+bets?|everything)$/.test(
       text,
     ) ||
-    /\b(clear\s+(?:all\s+)?(?:my\s+)?bets|take\s+everything\s+down|pull\s+all\s+(?:my\s+)?bets)\b/.test(
+    /\b(clear\s+(?:all\s+)?(?:(?:of\s+)?my\s+)?bets|take\s+everything\s+down|pull\s+all\s+(?:(?:of\s+)?my\s+)?bets)\b/.test(
       text,
     )
   ) {
