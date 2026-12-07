@@ -46,7 +46,7 @@ function normalizeSpokenNumbers(input: string): string {
   let text = input
     .toLowerCase()
     .replace(/[\u2018\u2019`]/g, "'")
-    .replace(/[$€£,]/g, ' ')
+    .replace(/[$€£,.!?]/g, ' ')
     .replace(/\bdollars?\b|\bbucks?\b|\bchips?\b/g, ' ')
     .replace(/\bfor\s+me\b|\bplease\b|\boh\b|\bhey\s+dealer\b|\bdealer\b/g, ' ')
     .replace(/\s+/g, ' ')
@@ -109,7 +109,7 @@ function parseSingleClause(rawClause: string, defaultAmount: number): DealerPars
 
   // Clear all bets (only when the whole clause has no specific bet target)
   if (
-    /^(?:(?:clear|pull|remove|take\s+down)\s+(?:all(?:\s+(?:of\s+)?my)?(?:\s+bets?)?|my\s+bets?|everything)|take\s+everything\s+down)$/.test(
+    /^(?:(?:clear|pull|remove|cancel|take\s+down)\s+(?:all(?:\s+(?:of\s+)?my)?(?:\s+bets?)?|(?:my\s+)?bets|everything)|take\s+everything\s+down)$/.test(
       text,
     )
   ) {
@@ -121,7 +121,7 @@ function parseSingleClause(rawClause: string, defaultAmount: number): DealerPars
   }
 
   // Take down / remove specific bet
-  if (/\b(take\s+down|remove|pull|turn\s+off|cancel)\b/.test(text)) {
+  if (/\b(take\s+down|remove|pull|turn\s+off|cancel|clear)\b/.test(text)) {
     const target = detectTargetBet(text);
     if (!target) {
       return {
@@ -383,11 +383,17 @@ function detectTargetBet(text: string): BetType | null {
   if (/\bhorn\b/.test(text)) return 'horn';
   if (/\bsmall\b/.test(text)) return 'bonus_small';
   if (/\btall\b/.test(text)) return 'bonus_tall';
-  if (/\ball\b/.test(text)) return 'bonus_all';
 
   const placeMatch = text.match(/\b(4|5|6|8|9|10)\b/);
   if (placeMatch) {
     return PLACE_MAP[Number.parseInt(placeMatch[1], 10)] ?? null;
+  }
+
+  if (
+    /\b(make\s+'?em\s+all|all\s+bonus|bonus\s+all)\b/.test(text) ||
+    (/\ball\b/.test(text) && !/\ball\s+(?:of\s+)?(?:my\s+)?bets?\b/.test(text))
+  ) {
+    return 'bonus_all';
   }
   return null;
 }

@@ -90,6 +90,26 @@ describe('parseDealerCommand', () => {
       operations: [{ kind: 'remove', betType: 'hard_8' }],
     });
 
+    expect(parseDealerCommand('clear all bets on hard eight')).toMatchObject({
+      ok: true,
+      operations: [{ kind: 'remove', betType: 'hard_8' }],
+    });
+
+    expect(parseDealerCommand('pull all of my bets on six')).toMatchObject({
+      ok: true,
+      operations: [{ kind: 'remove', betType: 'place_6' }],
+    });
+
+    expect(parseDealerCommand('clear bets')).toMatchObject({
+      ok: true,
+      operations: [{ kind: 'clear_all' }],
+    });
+
+    expect(parseDealerCommand('clear my bets.')).toMatchObject({
+      ok: true,
+      operations: [{ kind: 'clear_all' }],
+    });
+
     expect(parseDealerCommand('10 on all tall and 15 field')).toEqual({
       ok: true,
       operations: [
