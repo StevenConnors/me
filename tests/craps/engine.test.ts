@@ -260,4 +260,109 @@ describe('craps engine', () => {
     expect(room.phase).toBe('come_out');
     expect(room.shooterId).toBe('guest-1');
   });
+
+  it('pays Make Em All (150:1), blocks late bonus bets, clears kicked designations, and preserves house debt on top-up', () => {
+    let room = createInitialRoom(
+      {
+        hostId: 'host-1',
+        nickname: 'Yuji',
+        minBet: 10,
+        defaultBuyIn: 500,
+        shooterMode: 'designated',
+        houseMode: 'designated',
+      },
+      'BON123',
+    );
+    room = applyRoomAction(room, {
+      kind: 'request_join',
+      playerId: 'guest-1',
+      nickname: 'Alex',
+      seat: 2,
+      buyIn: 400,
+    }).room;
+    room = applyRoomAction(room, {
+      kind: 'approve_player',
+      actorId: 'host-1',
+      targetPlayerId: 'guest-1',
+    }).room;
+
+    // Place bonus_all on fresh count
+    room = applyRoomAction(room, {
+      kind: 'place_bet',
+      actorId: 'guest-1',
+      betType: 'bonus_all',
+      amount: 10,
+    }).room;
+
+    // Roll all 5 small numbers (2,3,4,5,6)
+    const smallRolls: Array<[number, number]> = [
+      [1, 1],
+      [1, 2],
+      [2, 2],
+      [2, 3],
+      [3, 3],
+    ];
+    for (const dice of smallRolls) {
+      room = applyRoomAction(
+        room,
+        { kind: 'roll_dice', actorId: 'host-1', forcedDice: dice },
+        { allowForcedDice: true },
+      ).room;
+    }
+
+    // Late bonus bet must be rejected after numbers have rolled
+    expect(() =>
+      applyRoomAction(room, {
+        kind: 'place_bet',
+        actorId: 'host-1',
+        betType: 'bonus_small',
+        amount: 10,
+      }),
+    ).toThrowError(/fresh count/i);
+
+    // Roll all 5 tall numbers (8,9,10,11,12) -> Make 'Em All pays 150:1 (+$1500 profit, $1510 returned)
+    const tallRolls: Array<[number, number]> = [
+      [4, 4],
+      [4, 5],
+      [5, 5],
+      [5, 6],
+      [6, 6],
+    ];
+    for (const dice of tallRolls) {
+      room = applyRoomAction(
+        room,
+        { kind: 'roll_dice', actorId: 'host-1', forcedDice: dice },
+        { allowForcedDice: true },
+      ).room;
+    }
+    expect(room.players.find((p) => p.id === 'guest-1')?.bankroll).toBe(390 + 1510);
+    // Host was designated house, so host bankroll is now 500 - 1500 = -1000
+    expect(room.players.find((p) => p.id === 'host-1')?.bankroll).toBe(-1000);
+
+    // Top-up of $100 should bring -1000 to -900 (not wipe debt to 0)
+    room = applyRoomAction(room, {
+      kind: 'adjust_chips',
+      actorId: 'host-1',
+      targetPlayerId: 'host-1',
+      delta: 100,
+    }).room;
+    expect(room.players.find((p) => p.id === 'host-1')?.bankroll).toBe(-900);
+
+    // Designate guest-1 as shooter and house, then kick guest-1 -> settings must not keep guest-1
+    room = applyRoomAction(room, {
+      kind: 'update_settings',
+      actorId: 'host-1',
+      settings: {
+        designatedShooterId: 'guest-1',
+        designatedHouseId: 'guest-1',
+      },
+    }).room;
+    room = applyRoomAction(room, {
+      kind: 'kick_player',
+      actorId: 'host-1',
+      targetPlayerId: 'guest-1',
+    }).room;
+    expect(room.settings.designatedShooterId).toBe('host-1');
+    expect(room.settings.designatedHouseId).toBe('host-1');
+  });
 });

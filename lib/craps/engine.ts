@@ -168,6 +168,14 @@ function placeSingleBet(
   if ((betType === 'come' || betType === 'dont_come') && room.phase !== 'point') {
     throw new CrapsRuleError('Come bets are placed after the point is established.');
   }
+  if (
+    category === 'bonuses' &&
+    (room.bonusProgress.smallHit.length > 0 || room.bonusProgress.tallHit.length > 0)
+  ) {
+    throw new CrapsRuleError(
+      'Bonus bets can only be placed on a fresh count (after a 7).',
+    );
+  }
 
   const players = room.players.map((p) =>
     p.id === playerId ? { ...p, bankroll: p.bankroll - amount } : p,
@@ -356,7 +364,9 @@ function resolveRoll(
     }
   }
 
-  // Update bonus progress (ATS resets on any 7)
+  // Update bonus progress (ATS resets on any 7 or when Make 'Em All hits)
+  const prevSmallComplete = room.bonusProgress.smallHit.length === 5;
+  const prevTallComplete = room.bonusProgress.tallHit.length === 5;
   let smallHit = [...room.bonusProgress.smallHit];
   let tallHit = [...room.bonusProgress.tallHit];
   if (total === 7) {
@@ -372,6 +382,8 @@ function resolveRoll(
   }
   const smallComplete = smallHit.length === 5;
   const tallComplete = tallHit.length === 5;
+  const smallJustCompleted = !prevSmallComplete && smallComplete;
+  const tallJustCompleted = !prevTallComplete && tallComplete;
   const allComplete = smallComplete && tallComplete;
 
   const bankrollDeltaByPlayer = new Map<string, number>();
@@ -717,7 +729,7 @@ function resolveRoll(
     if (bet.type === 'bonus_small') {
       if (total === 7) {
         recordOutcome(bet.playerId, 0, -bet.amount, `All Small lost -$${bet.amount}`);
-      } else if (smallComplete) {
+      } else if (smallJustCompleted) {
         const profit = bet.amount * 30;
         recordOutcome(
           bet.playerId,
@@ -734,7 +746,7 @@ function resolveRoll(
     if (bet.type === 'bonus_tall') {
       if (total === 7) {
         recordOutcome(bet.playerId, 0, -bet.amount, `All Tall lost -$${bet.amount}`);
-      } else if (tallComplete) {
+      } else if (tallJustCompleted) {
         const profit = bet.amount * 30;
         recordOutcome(
           bet.playerId,
@@ -843,10 +855,10 @@ function resolveRoll(
     }
   }
 
-  // Reset bonus progress if a bonus just hit
+  // Keep smallHit and tallHit until a 7 or Make 'Em All completes
   const nextBonusProgress = {
-    smallHit: smallComplete ? [] : smallHit,
-    tallHit: tallComplete ? [] : tallHit,
+    smallHit: allComplete ? [] : smallHit,
+    tallHit: allComplete ? [] : tallHit,
   };
 
   return {
@@ -965,20 +977,28 @@ export function applyRoomAction(
         .filter((p) => p.status === 'seated')
         .sort((a, b) => a.seat - b.seat);
 
+      const fallbackShooterId = nextSeated[0]?.id ?? room.hostId;
+      const fallbackHouseId =
+        room.settings.houseMode === 'bank' ? null : (nextSeated[0]?.id ?? room.hostId);
+
       next = {
         ...room,
         players: remainingPlayers,
         bets: remainingBets,
-        shooterId:
-          room.shooterId === target.id
-            ? (nextSeated[0]?.id ?? room.hostId)
-            : room.shooterId,
+        shooterId: room.shooterId === target.id ? fallbackShooterId : room.shooterId,
         housePlayerId:
-          room.housePlayerId === target.id
-            ? room.settings.houseMode === 'bank'
-              ? null
-              : (nextSeated[0]?.id ?? room.hostId)
-            : room.housePlayerId,
+          room.housePlayerId === target.id ? fallbackHouseId : room.housePlayerId,
+        settings: {
+          ...room.settings,
+          designatedShooterId:
+            room.settings.designatedShooterId === target.id
+              ? fallbackShooterId
+              : room.settings.designatedShooterId,
+          designatedHouseId:
+            room.settings.designatedHouseId === target.id
+              ? fallbackHouseId
+              : room.settings.designatedHouseId,
+        },
         activityLog: appendLog(room, `Host removed ${target.nickname} from the table.`),
       };
       break;
@@ -990,7 +1010,10 @@ export function applyRoomAction(
       if (!target) {
         throw new CrapsRuleError('Player not found.', 404);
       }
-      const nextBankroll = Math.max(0, target.bankroll + action.delta);
+      const nextBankroll =
+        action.delta >= 0
+          ? target.bankroll + action.delta
+          : Math.max(0, target.bankroll + action.delta);
       next = {
         ...room,
         players: room.players.map((p) =>
