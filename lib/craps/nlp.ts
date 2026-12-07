@@ -383,16 +383,14 @@ function detectTargetBet(text: string): BetType | null {
   if (/\bhorn\b/.test(text)) return 'horn';
   if (/\bsmall\b/.test(text)) return 'bonus_small';
   if (/\btall\b/.test(text)) return 'bonus_tall';
+  if (/\b(make\s+'?em\s+all|all\s+bonus|bonus\s+all)\b/.test(text)) return 'bonus_all';
 
   const placeMatch = text.match(/\b(4|5|6|8|9|10)\b/);
   if (placeMatch) {
     return PLACE_MAP[Number.parseInt(placeMatch[1], 10)] ?? null;
   }
 
-  if (
-    /\b(make\s+'?em\s+all|all\s+bonus|bonus\s+all)\b/.test(text) ||
-    (/\ball\b/.test(text) && !/\ball\s+(?:of\s+)?(?:my\s+)?bets?\b/.test(text))
-  ) {
+  if (/\ball\b/.test(text) && !/\ball\s+(?:of\s+)?(?:my\s+)?bets?\b/.test(text)) {
     return 'bonus_all';
   }
   return null;

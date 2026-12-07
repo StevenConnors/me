@@ -100,6 +100,11 @@ describe('parseDealerCommand', () => {
       operations: [{ kind: 'remove', betType: 'place_6' }],
     });
 
+    expect(parseDealerCommand("remove the $10 Make 'Em All bet")).toMatchObject({
+      ok: true,
+      operations: [{ kind: 'remove', betType: 'bonus_all' }],
+    });
+
     expect(parseDealerCommand('clear bets')).toMatchObject({
       ok: true,
       operations: [{ kind: 'clear_all' }],
