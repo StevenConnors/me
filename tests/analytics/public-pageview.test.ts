@@ -23,6 +23,12 @@ describe('allowPublicProductionPageview', () => {
     expect(allowPublicProductionPageview(event('https://yujitanaka.com/tripsy'))).toEqual(event('https://yujitanaka.com/tripsy'));
   });
 
+  it('hides bet group ids, which grant edit access', () => {
+    expect(allowPublicProductionPageview(event('https://yujitanaka.com/bets/k3F9x2AbCdEfGhIjKlMnOp?a=1#x'))).toEqual(event('https://yujitanaka.com/bets/[groupId]'));
+    expect(allowPublicProductionPageview(event('/bets/k3F9x2AbCdEfGhIjKlMnOp'))).toEqual(event('/bets/[groupId]'));
+    expect(allowPublicProductionPageview(event('https://yujitanaka.com/betsy'))).toEqual(event('https://yujitanaka.com/betsy'));
+  });
+
   it('keeps events whose URL cannot be parsed', () => {
     expect(allowPublicProductionPageview(event('http://['))).toEqual(event('http://['));
   });
