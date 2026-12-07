@@ -1,0 +1,236 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  applyRoomAction,
+  CrapsRuleError,
+  createInitialRoom,
+} from '@/lib/craps/engine';
+import { parseDealerCommand } from '@/lib/craps/nlp';
+
+describe('parseDealerCommand', () => {
+  it('parses natural spoken and typed place bets', () => {
+    expect(parseDealerCommand('Oh, put 30 on 4')).toEqual({
+      ok: true,
+      operations: [{ kind: 'place', betType: 'place_4', amount: 30 }],
+      summary: 'Place $30 on Place 4',
+    });
+
+    expect(parseDealerCommand('put thirty five on the six')).toEqual({
+      ok: true,
+      operations: [{ kind: 'place', betType: 'place_6', amount: 35 }],
+      summary: 'Place $35 on Place 6',
+    });
+  });
+
+  it('parses compound commands, hardways, field, pass line, and across', () => {
+    const res = parseDealerCommand('25 pass line and 10 hard 8');
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.operations).toEqual([
+        { kind: 'place', betType: 'pass', amount: 25 },
+        { kind: 'place', betType: 'hard_8', amount: 10 },
+      ]);
+    }
+
+    const across = parseDealerCommand('60 across');
+    expect(across.ok).toBe(true);
+    if (across.ok) {
+      expect(across.operations).toHaveLength(6);
+      expect(across.operations[0]).toEqual({
+        kind: 'place',
+        betType: 'place_4',
+        amount: 10,
+      });
+    }
+  });
+
+  it('parses take down, press, clear, and roll commands', () => {
+    expect(parseDealerCommand('take down 4')).toMatchObject({
+      ok: true,
+      operations: [{ kind: 'remove', betType: 'place_4' }],
+    });
+    expect(parseDealerCommand('press the 6')).toMatchObject({
+      ok: true,
+      operations: [{ kind: 'press', betType: 'place_6' }],
+    });
+    expect(parseDealerCommand('clear my bets')).toMatchObject({
+      ok: true,
+      operations: [{ kind: 'clear_all' }],
+    });
+    expect(parseDealerCommand('roll dice')).toMatchObject({
+      ok: true,
+      operations: [{ kind: 'roll' }],
+    });
+  });
+});
+
+describe('craps engine', () => {
+  it('handles seat request, host approval, and rejects non-host admin actions', () => {
+    const initial = createInitialRoom(
+      { hostId: 'host-1', nickname: 'Yuji', minBet: 10, defaultBuyIn: 500 },
+      'ABC123',
+    );
+
+    const { room: requested } = applyRoomAction(initial, {
+      kind: 'request_join',
+      playerId: 'guest-1',
+      nickname: 'Alex',
+      seat: 2,
+      buyIn: 400,
+    });
+    expect(requested.players.find((p) => p.id === 'guest-1')?.status).toBe('pending');
+
+    // Non-host cannot approve
+    expect(() =>
+      applyRoomAction(requested, {
+        kind: 'approve_player',
+        actorId: 'guest-1',
+        targetPlayerId: 'guest-1',
+      }),
+    ).toThrowError(CrapsRuleError);
+
+    // Pending player cannot bet yet
+    expect(() =>
+      applyRoomAction(requested, {
+        kind: 'place_bet',
+        actorId: 'guest-1',
+        betType: 'pass',
+        amount: 25,
+      }),
+    ).toThrowError(/approved by the host/i);
+
+    // Host approves
+    const { room: approved } = applyRoomAction(requested, {
+      kind: 'approve_player',
+      actorId: 'host-1',
+      targetPlayerId: 'guest-1',
+    });
+    expect(approved.players.find((p) => p.id === 'guest-1')?.status).toBe('seated');
+  });
+
+  it('calculates exact craps payouts for Place 4 (9:5), Pass Line (1:1), and House Net', () => {
+    let room = createInitialRoom(
+      { hostId: 'host-1', nickname: 'Yuji', minBet: 10, defaultBuyIn: 500 },
+      'ABC123',
+    );
+    room = applyRoomAction(room, {
+      kind: 'request_join',
+      playerId: 'guest-1',
+      nickname: 'Alex',
+      seat: 2,
+      buyIn: 400,
+    }).room;
+    room = applyRoomAction(room, {
+      kind: 'approve_player',
+      actorId: 'host-1',
+      targetPlayerId: 'guest-1',
+    }).room;
+
+    // Host bets $25 Pass Line, Alex bets "put 30 on 4"
+    room = applyRoomAction(room, {
+      kind: 'dealer_command',
+      actorId: 'host-1',
+      command: 'put 25 on pass line',
+    }).room;
+    room = applyRoomAction(room, {
+      kind: 'dealer_command',
+      actorId: 'guest-1',
+      command: 'put 30 on 4',
+    }).room;
+
+    expect(room.players.find((p) => p.id === 'host-1')?.bankroll).toBe(475);
+    expect(room.players.find((p) => p.id === 'guest-1')?.bankroll).toBe(370);
+
+    // Roll 4 (2+2): Point becomes 4; Alex's Place 4 pays 9:5 = $54 profit and bet stays up!
+    room = applyRoomAction(
+      room,
+      { kind: 'roll_dice', actorId: 'host-1', forcedDice: [2, 2] },
+      { allowForcedDice: true },
+    ).room;
+
+    expect(room.phase).toBe('point');
+    expect(room.point).toBe(4);
+    expect(room.players.find((p) => p.id === 'guest-1')?.bankroll).toBe(370 + 54);
+    expect(room.houseNet).toBe(-54);
+    // Alex's Place 4 bet stays active on the table
+    expect(room.bets.some((b) => b.playerId === 'guest-1' && b.type === 'place_4')).toBe(
+      true,
+    );
+
+    // Roll 4 again (3+1): Host hits point (+$25 profit, $50 returned), Alex wins another $54!
+    room = applyRoomAction(
+      room,
+      { kind: 'roll_dice', actorId: 'host-1', forcedDice: [3, 1] },
+      { allowForcedDice: true },
+    ).room;
+
+    expect(room.phase).toBe('come_out');
+    expect(room.point).toBeNull();
+    expect(room.players.find((p) => p.id === 'host-1')?.bankroll).toBe(475 + 50);
+    expect(room.players.find((p) => p.id === 'guest-1')?.bankroll).toBe(370 + 54 + 54);
+    expect(room.houseNet).toBe(-54 - 54 - 25);
+  });
+
+  it('enforces minBet, disabled bet toggles, and rotates shooter on seven-out', () => {
+    let room = createInitialRoom(
+      {
+        hostId: 'host-1',
+        nickname: 'Yuji',
+        minBet: 15,
+        defaultBuyIn: 500,
+        shooterMode: 'rotating',
+        enabledBets: { bonuses: false },
+      },
+      'ROT123',
+    );
+    room = applyRoomAction(room, {
+      kind: 'request_join',
+      playerId: 'guest-1',
+      nickname: 'Alex',
+      seat: 2,
+      buyIn: 400,
+    }).room;
+    room = applyRoomAction(room, {
+      kind: 'approve_player',
+      actorId: 'host-1',
+      targetPlayerId: 'guest-1',
+    }).room;
+
+    // Below minBet rejected
+    expect(() =>
+      applyRoomAction(room, {
+        kind: 'place_bet',
+        actorId: 'host-1',
+        betType: 'field',
+        amount: 10,
+      }),
+    ).toThrowError(/minimum bet is \$15/i);
+
+    // Disabled bonus bet rejected
+    expect(() =>
+      applyRoomAction(room, {
+        kind: 'place_bet',
+        actorId: 'host-1',
+        betType: 'bonus_small',
+        amount: 15,
+      }),
+    ).toThrowError(/disabled by the host/i);
+
+    // Establish point (6), then seven-out (7) -> shooter rotates to guest-1
+    room = applyRoomAction(
+      room,
+      { kind: 'roll_dice', actorId: 'host-1', forcedDice: [2, 4] },
+      { allowForcedDice: true },
+    ).room;
+    expect(room.point).toBe(6);
+    expect(room.shooterId).toBe('host-1');
+
+    room = applyRoomAction(
+      room,
+      { kind: 'roll_dice', actorId: 'host-1', forcedDice: [3, 4] },
+      { allowForcedDice: true },
+    ).room;
+    expect(room.phase).toBe('come_out');
+    expect(room.shooterId).toBe('guest-1');
+  });
+});

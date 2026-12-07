@@ -1,0 +1,195 @@
+import { expect, test } from '@playwright/test';
+
+test.describe('Multiplayer Craps (/craps)', () => {
+  test('host creates room, friend joins and gets approved, bets via AI dealer, rolls dice with live sync, and mobile 390px has no overflow', async ({
+    browser,
+  }, testInfo) => {
+    const errors: string[] = [];
+
+    const hostContext = await browser.newContext({
+      viewport: { width: 1280, height: 860 },
+    });
+    const guestContext = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+    });
+
+    const hostPage = await hostContext.newPage();
+    const guestPage = await guestContext.newPage();
+
+    let expectingValidation400 = false;
+
+    for (const [label, page] of [
+      ['host', hostPage],
+      ['guest', guestPage],
+    ] as const) {
+      page.on('pageerror', (err) => errors.push(`${label} pageerror: ${err.message}`));
+      page.on('console', (msg) => {
+        if (msg.type() === 'error') {
+          if (
+            expectingValidation400 &&
+            msg.text().includes('responded with a status of 400')
+          ) {
+            return;
+          }
+          errors.push(`${label} console.error: ${msg.text()}`);
+        }
+      });
+    }
+
+    try {
+      // 1. Host opens /craps and creates a room
+      await hostPage.goto('/craps');
+      await expect(
+        hostPage.getByRole('heading', { name: /craps/i }),
+      ).toBeVisible({ timeout: 30_000 });
+
+      await hostPage.getByLabel(/your nickname/i).fill('HostYuji');
+      await hostPage.getByLabel(/table name/i).fill('Friday Craps');
+      await hostPage.getByLabel(/minimum bet/i).fill('10');
+      await hostPage.getByLabel(/starting buy-in/i).fill('500');
+      await hostPage.getByRole('button', { name: /create table/i }).click();
+
+      await expect(hostPage).toHaveURL(/\/craps\/[A-Z0-9]{6}$/, {
+        timeout: 20_000,
+      });
+      const roomUrl = hostPage.url();
+      const roomId = roomUrl.split('/').pop() ?? '';
+      expect(roomId).toMatch(/^[A-Z0-9]{6}$/);
+
+      await expect(
+        hostPage.getByRole('heading', { name: 'Friday Craps' }),
+      ).toBeVisible();
+      await expect(
+        hostPage.getByLabel('Seated players').getByText(/HostYuji/),
+      ).toBeVisible();
+
+      // 2. Guest opens shareable link in mobile viewport (390x844), picks seat & buy-in
+      await guestPage.goto(`/craps/${roomId}`);
+      await expect(
+        guestPage.getByRole('heading', { name: /join friday craps/i }),
+      ).toBeVisible({ timeout: 20_000 });
+
+      // Check no horizontal overflow on mobile join screen
+      const joinOverflow = await guestPage.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth,
+      );
+      expect(joinOverflow).toBe(false);
+
+      await guestPage.getByLabel(/nickname/i).fill('Alex');
+      await guestPage.getByLabel(/buy-in chips/i).fill('400');
+      await guestPage.getByRole('button', { name: /seat 2/i }).click();
+      await guestPage.getByRole('button', { name: /request seat/i }).click();
+
+      await expect(
+        guestPage.getByText(/waiting for host approval/i),
+      ).toBeVisible({ timeout: 10_000 });
+
+      // 3. Host sees pending request live and approves Alex
+      await hostPage.getByRole('button', { name: /host controls/i }).click();
+      await expect(
+        hostPage.getByRole('dialog', { name: /host controls/i }).getByText('Alex'),
+      ).toBeVisible({ timeout: 10_000 });
+      await hostPage.getByRole('button', { name: /approve alex/i }).click();
+
+      // Guest transitions live to seated table view with $400 bankroll
+      await expect(guestPage.getByTestId('player-bankroll')).toHaveText('$400', {
+        timeout: 10_000,
+      });
+
+      // Check no horizontal overflow on mobile table screen
+      const tableOverflow = await guestPage.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth,
+      );
+      expect(tableOverflow).toBe(false);
+
+      // Close host controls drawer
+      await hostPage.getByRole('button', { name: /close host controls/i }).click();
+
+      // 4. Host places Pass Line bet via AI dealer; Guest places "put 30 on 4" via AI dealer
+      const hostDealerInput = hostPage.getByLabel(/dealer command/i);
+      await hostDealerInput.fill('put 25 on pass line');
+      await hostPage.getByRole('button', { name: /send bet/i }).click();
+      await expect(hostPage.getByTestId('player-bankroll')).toHaveText('$475', {
+        timeout: 10_000,
+      });
+
+      const guestDealerInput = guestPage.getByLabel(/dealer command/i);
+      await guestDealerInput.fill('put 30 on 4');
+      await guestPage.getByRole('button', { name: /send bet/i }).click();
+      await expect(guestPage.getByTestId('player-bankroll')).toHaveText('$370', {
+        timeout: 10_000,
+      });
+
+      // Both players see color-coded chip tags on the board
+      await expect(
+        hostPage.getByTestId('bet-zone-place-4').getByText(/Alex/),
+      ).toBeVisible({ timeout: 10_000 });
+      await expect(
+        guestPage.getByTestId('bet-zone-pass').getByText(/HostYuji/),
+      ).toBeVisible({ timeout: 10_000 });
+
+      // 5. Minimum bet enforcement: $5 bet should be rejected when minBet is $10
+      expectingValidation400 = true;
+      await guestDealerInput.fill('put 5 on field');
+      await guestPage.getByRole('button', { name: /send bet/i }).click();
+      await expect(
+        guestPage.getByLabel('AI Voice Dealer').getByRole('alert'),
+      ).toContainText(/minimum bet/i, {
+        timeout: 5_000,
+      });
+      expectingValidation400 = false;
+
+      // 6. Roll dice (Host is shooter) and verify both screens show dice result & updated history
+      await hostPage.getByRole('button', { name: /roll dice/i }).click();
+      await expect(hostPage.getByTestId('last-roll-banner')).toBeVisible({
+        timeout: 10_000,
+      });
+      await expect(guestPage.getByTestId('last-roll-banner')).toBeVisible({
+        timeout: 10_000,
+      });
+
+      // Reload persists room state
+      await hostPage.reload();
+      await expect(
+        hostPage.getByRole('heading', { name: 'Friday Craps' }),
+      ).toBeVisible({
+        timeout: 15_000,
+      });
+      await expect(hostPage.getByTestId('last-roll-banner')).toBeVisible({
+        timeout: 10_000,
+      });
+
+      // Attach artifacts
+      const hostShot = await hostPage.screenshot({ fullPage: false });
+      const guestShot = await guestPage.screenshot({ fullPage: false });
+      await testInfo.attach('e2e-fixture-craps-host-desktop.png', {
+        body: hostShot,
+        contentType: 'image/png',
+      });
+      await testInfo.attach('e2e-fixture-craps-guest-mobile.png', {
+        body: guestShot,
+        contentType: 'image/png',
+      });
+      await testInfo.attach('e2e-fixture-craps-observation.json', {
+        body: Buffer.from(
+          JSON.stringify(
+            {
+              roomId,
+              joinOverflow,
+              tableOverflow,
+              errors,
+            },
+            null,
+            2,
+          ),
+        ),
+        contentType: 'application/json',
+      });
+
+      expect(errors).toEqual([]);
+    } finally {
+      await hostContext.close();
+      await guestContext.close();
+    }
+  });
+});
