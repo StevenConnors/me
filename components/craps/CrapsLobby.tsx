@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import type { HouseMode, RotationMode } from '@/lib/craps/schemas';
 
 import styles from './craps.module.css';
-import { getOrCreateSessionPlayerId } from './session';
+import { getOrCreateSessionPlayerId, saveRoomPlayerToken } from './session';
 
 export function CrapsLobby() {
   const router = useRouter();
@@ -51,12 +51,16 @@ export function CrapsLobby() {
       });
       const data = (await res.json()) as {
         room?: { roomId: string };
+        playerToken?: string;
         error?: string;
       };
       if (!res.ok || !data.room) {
         setError(data.error ?? 'Could not create table.');
         setCreating(false);
         return;
+      }
+      if (data.playerToken) {
+        saveRoomPlayerToken(data.room.roomId, data.playerToken);
       }
       router.push(`/craps/${data.room.roomId}`);
     } catch {

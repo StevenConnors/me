@@ -28,13 +28,14 @@ export async function POST(request: Request, context: Context) {
       );
     }
 
-    const { room, dealerReply } = await executeCrapsRoomAction(
+    const actorToken = request.headers.get('x-craps-token') ?? undefined;
+    const { room, dealerReply, playerToken } = await executeCrapsRoomAction(
       normalized,
       parsed.data,
-      { allowForcedDice: ALLOW_FORCED_DICE },
+      { allowForcedDice: ALLOW_FORCED_DICE, actorToken },
     );
 
-    return NextResponse.json({ room, dealerReply });
+    return NextResponse.json({ room, dealerReply, playerToken });
   } catch (err) {
     if (err instanceof CrapsRuleError) {
       return NextResponse.json({ error: err.message }, { status: err.status });

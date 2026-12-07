@@ -9,7 +9,11 @@ import styles from './craps.module.css';
 import { DealerBar } from './DealerBar';
 import { DiceTray } from './DiceTray';
 import { HostControlsDrawer } from './HostControlsDrawer';
-import { getOrCreateSessionPlayerId } from './session';
+import {
+  getOrCreateSessionPlayerId,
+  getRoomPlayerToken,
+  saveRoomPlayerToken,
+} from './session';
 
 const CHIP_DENOMS = [5, 10, 25, 50, 100] as const;
 const CHIP_COLORS: Record<number, string> = {
@@ -91,19 +95,30 @@ export function CrapsRoomClient({ initialRoom }: CrapsRoomClientProps) {
       setIsSubmitting(true);
       setError(null);
       try {
+        const token = getRoomPlayerToken(room.roomId);
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+        };
+        if (token) {
+          headers['x-craps-token'] = token;
+        }
         const res = await fetch(`/api/craps/rooms/${room.roomId}/action`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           body: JSON.stringify(action),
         });
         const data = (await res.json()) as {
           room?: CrapsRoom;
           dealerReply?: string;
+          playerToken?: string;
           error?: string;
         };
         if (!res.ok || !data.room) {
           setError(data.error ?? 'Action could not be completed.');
           return;
+        }
+        if (data.playerToken) {
+          saveRoomPlayerToken(data.room.roomId, data.playerToken);
         }
         setRoom(data.room);
         if (data.dealerReply) {

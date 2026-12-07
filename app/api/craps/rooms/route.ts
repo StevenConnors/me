@@ -17,8 +17,8 @@ export async function POST(request: Request) {
       );
     }
 
-    const room = await createCrapsRoom(parsed.data);
-    return NextResponse.json({ room }, { status: 201 });
+    const { room, playerToken } = await createCrapsRoom(parsed.data);
+    return NextResponse.json({ room, playerToken }, { status: 201 });
   } catch (err) {
     if (err instanceof CrapsRuleError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
