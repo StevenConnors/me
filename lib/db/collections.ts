@@ -20,6 +20,7 @@ export const COLLECTION_NAMES = {
   tripExpenses: 'trip_expenses',
   betGroups: 'bet_groups',
   bets: 'bets',
+  crapsRooms: 'craps_rooms',
 } as const;
 
 /**
