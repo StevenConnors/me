@@ -18,6 +18,8 @@ export const COLLECTION_NAMES = {
   applePhotosImports: 'apple_photos_imports',
   trips: 'trips',
   tripExpenses: 'trip_expenses',
+  betGroups: 'bet_groups',
+  bets: 'bets',
 } as const;
 
 /**
