@@ -45,6 +45,7 @@ const WORD_NUMBERS: Record<string, number> = {
 function normalizeSpokenNumbers(input: string): string {
   let text = input
     .toLowerCase()
+    .replace(/[\u2018\u2019`]/g, "'")
     .replace(/[$€£,]/g, ' ')
     .replace(/\bdollars?\b|\bbucks?\b|\bchips?\b/g, ' ')
     .replace(/\bfor\s+me\b|\bplease\b|\boh\b|\bhey\s+dealer\b|\bdealer\b/g, ' ')
@@ -106,10 +107,14 @@ function parseSingleClause(rawClause: string, defaultAmount: number): DealerPars
     return { ok: true, operations: [{ kind: 'roll' }], summary: 'Roll the dice' };
   }
 
-  // Clear all bets
+  // Clear all bets (only when no specific bet target is named)
   if (
-    /\b(clear|pull|remove|take\s+down)\s+(all|my|everything)\b/.test(text) ||
-    /\b(clear\s+bets|take\s+everything\s+down)\b/.test(text)
+    /^(?:clear|pull|remove|take\s+down)\s+(?:all(?:\s+my)?(?:\s+bets?)?|my\s+bets?|everything)$/.test(
+      text,
+    ) ||
+    /\b(clear\s+(?:all\s+)?(?:my\s+)?bets|take\s+everything\s+down|pull\s+all\s+(?:my\s+)?bets)\b/.test(
+      text,
+    )
   ) {
     return {
       ok: true,
@@ -403,8 +408,8 @@ export function parseDealerCommand(
     return { ok: false, error: 'Say or type a bet, like "put 30 on 4".' };
   }
 
-  // Split compound clauses on "," or " and " unless it's "all tall and small"
-  const clauses = /\ball\s+tall\b/i.test(trimmed)
+  // Split compound clauses on "," or " and " unless it's the ATS combo phrase "all tall and small"
+  const clauses = /\ball\s+tall\s+(?:and\s+)?small\b/i.test(trimmed)
     ? [trimmed]
     : trimmed
         .split(/\s*(?:,|;|\band\b)\s*/i)

@@ -62,6 +62,33 @@ describe('parseDealerCommand', () => {
       operations: [{ kind: 'roll' }],
     });
   });
+
+  it('handles curly apostrophes, targeted take-down, and compound all tall commands', () => {
+    expect(parseDealerCommand('25 don’t pass')).toEqual({
+      ok: true,
+      operations: [{ kind: 'place', betType: 'dont_pass', amount: 25 }],
+      summary: "Place $25 on Don't Pass",
+    });
+
+    expect(parseDealerCommand('take down my 4')).toMatchObject({
+      ok: true,
+      operations: [{ kind: 'remove', betType: 'place_4' }],
+    });
+
+    expect(parseDealerCommand('take down all small')).toMatchObject({
+      ok: true,
+      operations: [{ kind: 'remove', betType: 'bonus_small' }],
+    });
+
+    expect(parseDealerCommand('10 on all tall and 15 field')).toEqual({
+      ok: true,
+      operations: [
+        { kind: 'place', betType: 'bonus_tall', amount: 10 },
+        { kind: 'place', betType: 'field', amount: 15 },
+      ],
+      summary: 'Place $10 on All Tall; Place $15 on Field',
+    });
+  });
 });
 
 describe('craps engine', () => {
