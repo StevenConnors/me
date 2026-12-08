@@ -54,7 +54,10 @@ test('theme wall filters published photos by shared tags and opens the viewer', 
     await expect(page.getByRole('heading', { level: 1 })).toContainText('cat');
     await test.info().attach('e2e-fixture-photos-themes-desktop.png', { body: await page.screenshot(), contentType: 'image/png' });
 
-    await wall.getByRole('link', { name: 'Theme photo 4' }).click();
+    const tile = wall.getByRole('link', { name: 'Theme photo 4' });
+    // Theme filters are full page loads; clicking before hydration skips the open beacon.
+    await expect.poll(() => tile.evaluate((element) => Object.keys(element).some((key) => key.startsWith('__reactProps')))).toBe(true);
+    await tile.click();
     await expect.poll(async () => (await db.collection('photo_open_daily').findOne({ photoId: ids[3] }))?.opens ?? 0).toBe(1);
     await expect(page).toHaveURL(new RegExp(`/photos\\?photo=${ids[3]}$`));
     await expect(page.getByRole('dialog').getByRole('img', { name: 'Theme photo 4' })).toBeVisible();
