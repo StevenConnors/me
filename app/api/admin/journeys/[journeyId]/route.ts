@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ZodError } from 'zod';
 
+import { PUBLIC_CACHE_TAGS, revalidatePublicTags } from '@/lib/cache/public-data';
 import { apiError, requireAuthorApi } from '@/lib/http/admin-api';
 import {
   InvalidJourneyIdError,
@@ -81,6 +82,7 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
   try {
     const { journeyId } = await context.params;
     await (await JourneyRepository.connect()).deleteById(journeyId);
+    revalidatePublicTags(PUBLIC_CACHE_TAGS.home, PUBLIC_CACHE_TAGS.journeys, PUBLIC_CACHE_TAGS.travel);
     return new NextResponse(null, { status: 204 });
   } catch (error) {
     const mapped = mapJourneyError(error);

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z, ZodError } from 'zod';
 
+import { PUBLIC_CACHE_TAGS, revalidatePublicTags } from '@/lib/cache/public-data';
 import { apiError, requireAuthorApi } from '@/lib/http/admin-api';
 import { planMediaDeletion, type MediaDeletionPlanItem } from '@/lib/media/bulk-delete-service';
 import { deleteMediaAsset, MediaInUseError } from '@/lib/media/delete-service';
@@ -47,6 +48,9 @@ export async function POST(request: NextRequest) {
           results.push({ ...item, result: 'failed' });
         }
       }
+    }
+    if (results.some((item) => item.result === 'deleted')) {
+      revalidatePublicTags(PUBLIC_CACHE_TAGS.home, PUBLIC_CACHE_TAGS.photos, PUBLIC_CACHE_TAGS.glass, PUBLIC_CACHE_TAGS.journeys);
     }
     return NextResponse.json({ results });
   } catch (error) {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ZodError } from 'zod';
 
+import { PUBLIC_CACHE_TAGS, revalidatePublicTags } from '@/lib/cache/public-data';
 import { apiError, requireAuthorApi } from '@/lib/http/admin-api';
 import { PublicationValidationError, publishJourney } from '@/lib/journeys/publish-service';
 import {
@@ -39,6 +40,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
         summaryOmissionConfirmed: body.summaryOmissionConfirmed,
       },
     );
+    revalidatePublicTags(PUBLIC_CACHE_TAGS.home, PUBLIC_CACHE_TAGS.journeys, PUBLIC_CACHE_TAGS.travel);
     return NextResponse.json({
       journey: serializeJourney(result.journey),
       revision: serializeJourneyRevision(result.revision),

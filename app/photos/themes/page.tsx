@@ -6,6 +6,7 @@ import { HeldPlacesFooter, HeldPlacesHeader } from '@/components/held-places/Hel
 import paper from '@/components/held-places/held-places.module.css';
 import styles from '@/components/photos/photo-themes.module.css';
 import { ThemeTileLink } from '@/components/photos/ThemeTileLink';
+import { cachedPublicRead, PUBLIC_CACHE_TAGS } from '@/lib/cache/public-data';
 import { getCloudinaryMediaProvider } from '@/lib/media/provider';
 import { MediaRepository } from '@/lib/media/repository';
 import { loadAllPublicPhotos } from '@/lib/photos/gallery';
@@ -18,8 +19,14 @@ export const metadata: Metadata = { title: 'Photo themes' };
 
 async function loadPhotos(): Promise<PublicPhoto[] | null> {
   try {
-    const [mediaRepository, photosPageRepository] = await Promise.all([MediaRepository.connect(), PhotosPageRepository.connect()]);
-    return await loadAllPublicPhotos(await photosPageRepository.get(), mediaRepository, getCloudinaryMediaProvider());
+    return await cachedPublicRead(
+      ['public-photo-themes'],
+      [PUBLIC_CACHE_TAGS.photos],
+      async () => {
+        const [mediaRepository, photosPageRepository] = await Promise.all([MediaRepository.connect(), PhotosPageRepository.connect()]);
+        return loadAllPublicPhotos(await photosPageRepository.get(), mediaRepository, getCloudinaryMediaProvider());
+      },
+    );
   } catch (error) {
     console.error('Unable to render Photo themes', error);
     return null;

@@ -129,6 +129,7 @@ export function HeldPlacesPicture({
       <img
         alt={slide.alt}
         decoding="async"
+        fetchPriority={eager ? 'high' : undefined}
         height={slide.height}
         loading={eager ? 'eager' : 'lazy'}
         sizes="(max-width: 48rem) 100vw, 56vw"

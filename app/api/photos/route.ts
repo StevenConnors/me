@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+import { isE2ETestMode } from '@/lib/e2e/test-mode';
 import { apiError } from '@/lib/http/admin-api';
 import { loadPublicPhotosPage } from '@/lib/photos/gallery';
 import { InvalidGalleryCursorError, StaleGalleryCursorError } from '@/lib/photos/cursor';
@@ -26,7 +27,10 @@ export async function GET(request: NextRequest) {
       { limit, cursor: request.nextUrl.searchParams.get('cursor') ?? undefined },
     );
     if (page.unavailable.length) console.error('Photos API skipped unavailable media', page.unavailable);
-    return NextResponse.json({ items: page.items, nextCursor: page.nextCursor });
+    const headers: HeadersInit = isE2ETestMode()
+      ? { 'Cache-Control': 'no-store' }
+      : { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=3600' };
+    return NextResponse.json({ items: page.items, nextCursor: page.nextCursor }, { headers });
   } catch (error) {
     if (error instanceof InvalidGalleryCursorError) {
       return apiError('INVALID_GALLERY_CURSOR', 'The gallery cursor is invalid', 400);

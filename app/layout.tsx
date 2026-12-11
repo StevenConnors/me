@@ -1,5 +1,6 @@
 import '../styles/globals.css'
 import type { Metadata } from 'next'
+import { preconnect, prefetchDNS } from 'react-dom'
 
 import { PublicAnalytics } from '@/components/analytics/PublicAnalytics'
 import { resolveSiteUrl } from '@/lib/site-url'
@@ -27,6 +28,8 @@ export default function RootLayout({
 }: {
   children: React.ReactNode
 }) {
+  preconnect('https://res.cloudinary.com', { crossOrigin: 'anonymous' })
+  prefetchDNS('https://res.cloudinary.com')
   return (
     <html lang="en" suppressHydrationWarning>
       <body>

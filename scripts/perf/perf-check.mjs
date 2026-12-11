@@ -8,7 +8,8 @@
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
 import { chromium } from "@playwright/test";
-import { fixtureDatabase, fixtureJourney, fixturePhoto } from "./fixtures.mjs";
+import sharp from "sharp";
+import { fixtureCloud, fixtureDatabase, fixtureImage, fixtureJourney, fixturePhoto } from "./fixtures.mjs";
 import { withFixtureServer } from "./owned-server.mjs";
 import { assertMeasurementIdentity, assertSample } from "./sample-guard.mjs";
 
@@ -92,10 +93,27 @@ async function missingFixture(page, route) {
   return "";
 }
 
+const fixtureVariantCache = new Map();
+async function renderFixtureCloudinaryImage(url) {
+  const widthMatch = /c_limit,w_(\d+)/.exec(url);
+  const width = widthMatch ? Number(widthMatch[1]) : 768;
+  if (!fixtureVariantCache.has(width)) {
+    const source = await readFile(fixtureImage);
+    fixtureVariantCache.set(width, await sharp(source).resize({ width, withoutEnlargement: true }).webp({ quality: 75 }).toBuffer());
+  }
+  return fixtureVariantCache.get(width);
+}
+
 async function measure(browser, origin, route) {
   const settings = PROFILES[profile];
   const viewport = { ...settings.viewport, ...(width === undefined ? {} : { width }) };
   const context = await browser.newContext({ ...settings, viewport, cpu: undefined, network: undefined, storageState });
+  if (appDir) {
+    await context.route(`https://res.cloudinary.com/${fixtureCloud}/image/upload/**`, async (routeReq) => {
+      const body = await renderFixtureCloudinaryImage(routeReq.request().url());
+      await routeReq.fulfill({ status: 200, contentType: "image/webp", body });
+    });
+  }
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
   await cdp.send("Network.enable");

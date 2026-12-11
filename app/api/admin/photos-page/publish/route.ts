@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z, ZodError } from 'zod';
 
+import { PUBLIC_CACHE_TAGS, revalidatePublicTags } from '@/lib/cache/public-data';
 import { apiError, requireAuthorApi } from '@/lib/http/admin-api';
 import {
   PhotosPageConflictError,
@@ -21,6 +22,7 @@ export async function POST(request: NextRequest) {
   try {
     const { expectedVersion } = ExpectedVersionSchema.parse(await request.json());
     const page = await (await PhotosPageRepository.connect()).publish(expectedVersion);
+    revalidatePublicTags(PUBLIC_CACHE_TAGS.home, PUBLIC_CACHE_TAGS.photos);
     return NextResponse.json({ page: serializePhotosPage(page) });
   } catch (error) {
     if (error instanceof PhotosPageConflictError) {

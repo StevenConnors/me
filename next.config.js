@@ -11,9 +11,14 @@ const nextConfig = {
   reactStrictMode: true,
   staticPageGenerationTimeout: 300,
   images: {
+    loader: 'custom',
+    loaderFile: './lib/media/next-image-loader.ts',
     remotePatterns: [{ protocol: 'https', hostname: 'res.cloudinary.com' }],
   },
-  experimental: { mdxRs: true },
+  experimental: {
+    mdxRs: true,
+    cssChunking: 'strict',
+  },
   webpack: (config) => {
     config.resolve.alias = {
       ...config.resolve.alias,
