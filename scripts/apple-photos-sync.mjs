@@ -10,6 +10,8 @@
  *   npm run photos:apple-sync                          # report only
  *   npm run photos:apple-sync -- --apply               # upload and update the draft
  *   npm run photos:apple-sync -- --folder Trips --all  # another folder, every photo
+ *   python3 scripts/apple-photos/export_folder.py export --out /tmp/picks --uuid ... \
+ *     | node scripts/apple-photos-sync.mjs --upload-exported --apply
  *
  * Environment (.env.local): PHOTOS_IMPORT_SITE_URL, PHOTOS_IMPORT_TOKEN,
  * optional APPLE_PHOTOS_PYTHON (a Python with osxphotos installed).
@@ -94,13 +96,36 @@ export function assertSecureSiteUrl(siteUrl) {
   }
 }
 
+/** Parse the JSON printed by `export_folder.py export` on stdin. */
+export function parseExportedPayload(raw) {
+  const payload = JSON.parse(raw);
+  if (!payload || !Array.isArray(payload.files)) {
+    throw new Error('Expected export_folder.py export JSON with a "files" array on stdin.');
+  }
+  const files = payload.files.map((entry) => {
+    if (!entry || typeof entry.sourcePhotoId !== 'string' || typeof entry.path !== 'string') {
+      throw new Error('Each exported entry must have string sourcePhotoId and path fields.');
+    }
+    return { sourcePhotoId: entry.sourcePhotoId, path: entry.path };
+  });
+  const errors = Array.isArray(payload.errors) ? payload.errors : [];
+  return { files, errors };
+}
+
 function parseArguments(argv) {
   const folderIndex = argv.indexOf('--folder');
   return {
     apply: argv.includes('--apply'),
     includeAll: argv.includes('--all'),
+    uploadExported: argv.includes('--upload-exported'),
     folder: folderIndex === -1 ? 'Website' : argv[folderIndex + 1],
   };
+}
+
+async function readStdin() {
+  const chunks = [];
+  for await (const chunk of process.stdin) chunks.push(chunk);
+  return Buffer.concat(chunks).toString('utf8');
 }
 
 async function runExporter(args) {
@@ -180,12 +205,62 @@ async function writeJournal(journal) {
   await writeFile(journalPath(), JSON.stringify(journal, null, 2));
 }
 
+/** Filter exported picks against the local upload journal so retries do not create duplicate uploads. */
+export function planExportedUploads(files, journal) {
+  const pending = [];
+  const skipped = [];
+  const seen = new Set();
+  for (const file of files) {
+    if (seen.has(file.sourcePhotoId)) continue;
+    seen.add(file.sourcePhotoId);
+    const key = `pick:${file.sourcePhotoId}`;
+    if (journal[key]) skipped.push({ ...file, mediaAssetId: journal[key] });
+    else pending.push(file);
+  }
+  return { pending, skipped };
+}
+
+async function uploadExportedFromStdin(api, apply) {
+  const { files, errors } = parseExportedPayload(await readStdin());
+  const journal = await readJournal();
+  const { pending, skipped } = planExportedUploads(files, journal);
+  for (const { sourcePhotoId, message } of errors) console.error(`Skipped ${sourcePhotoId}: ${message}`);
+  for (const { sourcePhotoId, mediaAssetId } of skipped) console.log(`Already uploaded ${sourcePhotoId} -> ${mediaAssetId}`);
+  console.log(`Exported picks: ${pending.length} to upload, ${skipped.length} already uploaded, ${errors.length} export error(s)`);
+  if (!apply) {
+    console.log('Report only. Re-run with --apply to upload these picks to the Cloudinary media library.');
+    return;
+  }
+
+  let failed = errors.length;
+  for (const file of pending) {
+    try {
+      const mediaAssetId = await uploadJpeg(api, file.path);
+      journal[`pick:${file.sourcePhotoId}`] = mediaAssetId;
+      await writeJournal(journal);
+      console.log(`Uploaded ${file.sourcePhotoId} -> ${mediaAssetId} (${Math.round((await stat(file.path)).size / 1024)} KB)`);
+    } catch (error) {
+      failed += 1;
+      console.error(`Upload failed for ${file.sourcePhotoId}: ${error.message}`);
+    }
+  }
+  if (failed) {
+    console.error(`${failed} photo(s) failed to upload.`);
+    process.exitCode = 1;
+  }
+}
+
 async function main() {
   loadEnvironment();
   const options = parseArguments(process.argv.slice(2));
   const siteUrl = requiredEnvironment('PHOTOS_IMPORT_SITE_URL');
   assertSecureSiteUrl(siteUrl);
   const api = createApi(siteUrl, requiredEnvironment('PHOTOS_IMPORT_TOKEN'));
+
+  if (options.uploadExported) {
+    await uploadExportedFromStdin(api, options.apply);
+    return;
+  }
 
   const [{ albums }, manifest, journal] = await Promise.all([
     runExporter(['list', '--folder', options.folder, ...(options.includeAll ? ['--all'] : [])]),

@@ -12,7 +12,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-from osxphotos import ExportOptions, PhotoExporter, PhotosDB
+try:
+    from osxphotos import ExportOptions, PhotoExporter, PhotosDB
+except ImportError:  # allows importing helpers like to_capped_jpeg outside the osxphotos venv
+    ExportOptions = PhotoExporter = PhotosDB = None
 
 COVER_KEYWORD = "cover"
 CAPTION_LIMIT = 2000
@@ -127,6 +130,7 @@ def export_photos(db, uuids, out_dir, max_edge):
 
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument("--library", type=Path, default=None, help="optional path to Photos library")
     commands = parser.add_subparsers(dest="command", required=True)
     list_command = commands.add_parser("list")
     list_command.add_argument("--folder", required=True)
@@ -135,9 +139,10 @@ def main():
     export_command.add_argument("--uuid", action="append", default=[])
     export_command.add_argument("--out", required=True, type=Path)
     export_command.add_argument("--max-edge", type=int, default=4096)
+    export_command.add_argument("--library", type=Path, default=argparse.SUPPRESS, help="optional path to Photos library")
     args = parser.parse_args()
 
-    db = PhotosDB()
+    db = PhotosDB(dbfile=str(args.library)) if args.library else PhotosDB()
     if args.command == "list":
         result = list_folder(db, args.folder, args.all)
     else:
