@@ -134,7 +134,7 @@ test('collection suggestions rank enriched media, explain matches, and require a
     if (connected) {
       const db = mongo.db();
       await db.collection('media_enrichments').deleteMany({ mediaAssetId: { $in: mediaIds } });
-      await db.collection('media_assets').deleteMany({ _id: { $in: mediaIds } });
+      await db.collection<{ _id: string }>('media_assets').deleteMany({ _id: { $in: mediaIds } });
       await mongo.close();
     }
     for (const id of collectionIds) await page.request.delete(`/api/admin/collections/${id}`);

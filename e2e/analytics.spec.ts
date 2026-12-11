@@ -27,7 +27,7 @@ test('admin analytics shows its setup state and ranks actual grid photo opens', 
       schemaVersion: 1,
       blocks: [{ id: photoId, type: 'media', mediaAssetId: photoId, decorative: false, altText: 'Analytics E2E photo' }],
     };
-    originalPhotosPage = await db.collection('photos_pages').findOne({ _id: 'photos' }) as Record<string, unknown> | null;
+    originalPhotosPage = await db.collection<{ _id: string }>('photos_pages').findOne({ _id: 'photos' }) as Record<string, unknown> | null;
     const photoAsset = {
       _id: photoId,
       schemaVersion: 1,
@@ -51,7 +51,7 @@ test('admin analytics shows its setup state and ranks actual grid photo opens', 
       updatedAt: now,
     };
     await db.collection<{ _id: string }>('media_assets').insertOne(photoAsset);
-    await db.collection('photos_pages').replaceOne({ _id: 'photos' }, {
+    await db.collection<{ _id: string }>('photos_pages').replaceOne({ _id: 'photos' }, {
       _id: 'photos',
       schemaVersion: 1,
       draftDocument: document,
@@ -102,9 +102,9 @@ test('admin analytics shows its setup state and ranks actual grid photo opens', 
   } finally {
     if (mongoConnected) {
       const db = mongo.db();
-      await db.collection('media_assets').deleteOne({ _id: photoId });
-      if (originalPhotosPage) await db.collection('photos_pages').replaceOne({ _id: 'photos' }, originalPhotosPage);
-      else await db.collection('photos_pages').deleteOne({ _id: 'photos' });
+      await db.collection<{ _id: string }>('media_assets').deleteOne({ _id: photoId });
+      if (originalPhotosPage) await db.collection<{ _id: string }>('photos_pages').replaceOne({ _id: 'photos' }, originalPhotosPage as { _id: string });
+      else await db.collection<{ _id: string }>('photos_pages').deleteOne({ _id: 'photos' });
       await db.collection('photo_open_daily').deleteMany({ photoId });
       await mongo.close();
     }

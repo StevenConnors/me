@@ -7,7 +7,7 @@ export async function GET() {
   let healthy = false;
   try {
     await Promise.race([
-      getDatabase().then((db) => db.command({ ping: 1 }, { maxTimeMS: 2000 })),
+      getDatabase().then((db) => db.command({ ping: 1 }, { timeoutMS: 2000 })),
       new Promise((_, reject) => {
         timer = setTimeout(() => reject(new Error('timeout')), 3000);
       }),

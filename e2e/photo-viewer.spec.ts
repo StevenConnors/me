@@ -16,7 +16,7 @@ test('photo viewer navigates, opens shared URLs, and keeps keyboard focus inside
     connected = true;
     const db = mongo.db();
     const now = new Date();
-    originalPhotosPage = await db.collection('photos_pages').findOne({ _id: 'photos' }) as Record<string, unknown> | null;
+    originalPhotosPage = await db.collection<{ _id: string }>('photos_pages').findOne({ _id: 'photos' }) as Record<string, unknown> | null;
     await db.collection<{ _id: string }>('media_assets').insertMany(ids.map((id, index) => ({
       _id: id, schemaVersion: 1, provider: 'cloudinary', providerAssetId: `e2e-${id}`,
       providerPublicId: `e2e/${id}`, resourceType: 'image', deliveryType: 'upload', version: 1,
@@ -29,7 +29,7 @@ test('photo viewer navigates, opens shared URLs, and keeps keyboard focus inside
     const photosDocument = { schemaVersion: 1, blocks: ids.map((id) => ({
       id: new ObjectId().toHexString(), type: 'media', mediaAssetId: id, decorative: false,
     })) };
-    await db.collection('photos_pages').replaceOne({ _id: 'photos' }, {
+    await db.collection<{ _id: string }>('photos_pages').replaceOne({ _id: 'photos' }, {
       _id: 'photos', schemaVersion: 1, draftDocument: photosDocument, draftVersion: 1,
       publishedDocument: photosDocument, createdAt: now, updatedAt: now, publishedAt: now,
     }, { upsert: true });
@@ -127,9 +127,9 @@ test('photo viewer navigates, opens shared URLs, and keeps keyboard focus inside
   } finally {
     if (connected) {
       const db = mongo.db();
-      await db.collection('media_assets').deleteMany({ _id: { $in: ids } });
-      if (originalPhotosPage) await db.collection('photos_pages').replaceOne({ _id: 'photos' }, originalPhotosPage);
-      else await db.collection('photos_pages').deleteOne({ _id: 'photos' });
+      await db.collection<{ _id: string }>('media_assets').deleteMany({ _id: { $in: ids } });
+      if (originalPhotosPage) await db.collection<{ _id: string }>('photos_pages').replaceOne({ _id: 'photos' }, originalPhotosPage as { _id: string });
+      else await db.collection<{ _id: string }>('photos_pages').deleteOne({ _id: 'photos' });
       await mongo.close();
     }
     const path = test.info().outputPath('photo-viewer-result.json');
