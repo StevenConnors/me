@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { assertSecureSiteUrl, assertWithinLimits, buildSyncRequest, knownMedia, planUploads } from '../../scripts/apple-photos-sync.mjs';
+import { assertSecureSiteUrl, assertWithinLimits, buildSyncRequest, knownMedia, parseExportedPayload, planUploads } from '../../scripts/apple-photos-sync.mjs';
 
 const photo = (sourcePhotoId: string, sourceVersion = 'original') => ({ sourcePhotoId, sourceVersion, cover: false });
 const albums = [
@@ -58,5 +58,16 @@ describe('Apple Photos sync script', () => {
     expect(() => assertSecureSiteUrl('https://example.com')).not.toThrow();
     expect(() => assertSecureSiteUrl('http://127.0.0.1:3001')).not.toThrow();
     expect(() => assertSecureSiteUrl('http://localhost:3000')).not.toThrow();
+  });
+
+  it('parses exported JSON payloads for --upload-exported and rejects malformed input', () => {
+    const parsed = parseExportedPayload(JSON.stringify({
+      files: [{ sourcePhotoId: 'UUID-1', path: '/tmp/UUID-1.jpg' }],
+      errors: [{ sourcePhotoId: 'UUID-2', message: 'missing' }],
+    }));
+    expect(parsed.files).toEqual([{ sourcePhotoId: 'UUID-1', path: '/tmp/UUID-1.jpg' }]);
+    expect(parsed.errors).toHaveLength(1);
+    expect(() => parseExportedPayload('{}')).toThrow(/files/);
+    expect(() => parseExportedPayload(JSON.stringify({ files: [{ sourcePhotoId: 'UUID-1' }] }))).toThrow(/path/);
   });
 });

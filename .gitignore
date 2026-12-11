@@ -118,4 +118,7 @@ dist
 # local UX performance results
 .perf/
 
+# local Apple Photos library analysis batches and thumbnails
+analysis/
+
 __pycache__/

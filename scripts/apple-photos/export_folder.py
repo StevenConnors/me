@@ -12,7 +12,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-from osxphotos import ExportOptions, PhotoExporter, PhotosDB
+try:
+    from osxphotos import ExportOptions, PhotoExporter, PhotosDB
+except ImportError:  # allows importing helpers like to_capped_jpeg outside the osxphotos venv
+    ExportOptions = PhotoExporter = PhotosDB = None
 
 COVER_KEYWORD = "cover"
 CAPTION_LIMIT = 2000
