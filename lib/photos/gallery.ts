@@ -74,9 +74,14 @@ export async function loadPublicPhotosPage(
     : -1;
   if (cursor && cursorBlockIndex < 0) throw new StaleGalleryCursorError();
 
+  const coverBlocks = options.withCovers ? collectCoverBlocks(publishedBlocks) : null;
+  const coverIdsToPrefetch = coverBlocks ? Array.from(coverBlocks.values(), (block) => block.mediaAssetId) : [];
+
   let scanIndex = cursorBlockIndex + 1;
   const candidateBlocks: PhotosPageBlock[] = [];
   const candidateAssets = [];
+  const prefetchedAssetsById = new Map<string, Awaited<ReturnType<typeof mediaRepository.findByIds>>[number]>();
+  let firstBatch = true;
   let resolved = { photos: [] as PublicPhoto[], unavailable: [] as UnavailablePhotosBlock[] };
 
   // Normally this resolves exactly limit + 1 records. If a published reference
@@ -90,7 +95,14 @@ export async function loadPublicPhotosPage(
       scanIndex += 1;
       if (block.type === 'media') nextMediaIds.push(block.mediaAssetId);
     }
-    candidateAssets.push(...await mediaRepository.findByIds(nextMediaIds));
+    const batchIds = firstBatch && coverIdsToPrefetch.length
+      ? Array.from(new Set([...nextMediaIds, ...coverIdsToPrefetch]))
+      : nextMediaIds;
+    firstBatch = false;
+    const fetched = await mediaRepository.findByIds(batchIds);
+    for (const asset of fetched) prefetchedAssetsById.set(asset._id, asset);
+    const nextMediaIdSet = new Set(nextMediaIds);
+    candidateAssets.push(...fetched.filter((asset) => nextMediaIdSet.has(asset._id)));
     resolved = resolvePublishedPhotos(
       { schemaVersion: 1, blocks: candidateBlocks },
       candidateAssets,
@@ -108,7 +120,7 @@ export async function loadPublicPhotosPage(
       ? encodeGalleryCursor({ version: 1, publishedAt, mediaAssetId: last.id })
       : null,
     unavailable: resolved.unavailable,
-    sections: options.withCovers ? await attachCovers(sections, publishedBlocks, mediaRepository, provider) : sections,
+    sections: coverBlocks ? await attachCovers(sections, coverBlocks, prefetchedAssetsById, mediaRepository, provider) : sections,
   };
 }
 
@@ -124,13 +136,7 @@ export async function loadAllPublicPhotos(
   return resolvePublishedPhotos(document, assets, provider).photos;
 }
 
-/** Each album's cover is the photo marked `cover`, else its first photo. */
-async function attachCovers(
-  sections: PublicPhotosSection[],
-  blocks: PhotosPageBlock[],
-  mediaRepository: Pick<MediaRepository, 'findByIds'>,
-  provider: Pick<MediaProvider, 'buildImageUrl' | 'buildVideoPosterUrl' | 'buildVideoUrl'>,
-): Promise<PublicPhotosSection[]> {
+function collectCoverBlocks(blocks: PhotosPageBlock[]): Map<string, PhotosMediaBlock> {
   const coverBlocks = new Map<string, PhotosMediaBlock>();
   let sectionId: string | undefined;
   for (const block of blocks) {
@@ -142,11 +148,34 @@ async function attachCovers(
       coverBlocks.set(sectionId, block);
     }
   }
+  return coverBlocks;
+}
+
+/** Each album's cover is the photo marked `cover`, else its first photo. */
+async function attachCovers(
+  sections: PublicPhotosSection[],
+  coverBlocks: Map<string, PhotosMediaBlock>,
+  prefetchedAssetsById: Map<string, Awaited<ReturnType<Pick<MediaRepository, 'findByIds'>['findByIds']>>[number]>,
+  mediaRepository: Pick<MediaRepository, 'findByIds'>,
+  provider: Pick<MediaProvider, 'buildImageUrl' | 'buildVideoPosterUrl' | 'buildVideoUrl'>,
+): Promise<PublicPhotosSection[]> {
   if (!coverBlocks.size) return sections;
   const blocksToResolve = Array.from(coverBlocks.values());
+  const missingIds = blocksToResolve
+    .map((block) => block.mediaAssetId)
+    .filter((id) => !prefetchedAssetsById.has(id));
+  if (missingIds.length) {
+    for (const asset of await mediaRepository.findByIds(missingIds)) {
+      prefetchedAssetsById.set(asset._id, asset);
+    }
+  }
+  const coverAssets = blocksToResolve.flatMap((block) => {
+    const asset = prefetchedAssetsById.get(block.mediaAssetId);
+    return asset ? [asset] : [];
+  });
   const covers = resolvePublishedPhotos(
     { schemaVersion: 1, blocks: blocksToResolve },
-    await mediaRepository.findByIds(blocksToResolve.map((block) => block.mediaAssetId)),
+    coverAssets,
     provider,
   ).photos;
   const coversById = new Map(covers.map((photo) => [photo.id, photo]));

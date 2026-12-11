@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ZodError } from 'zod';
 
+import { PUBLIC_CACHE_TAGS, revalidatePublicTags } from '@/lib/cache/public-data';
 import { apiError, requireAuthorApi } from '@/lib/http/admin-api';
 import {
   CollectionMediaNotFoundError,
@@ -23,6 +24,7 @@ export async function POST(request: NextRequest, { params }: Context) {
   try {
     const [{ collectionId }, { mediaAssetIds }] = await Promise.all([params, parseBody(request)]);
     const collection = await (await MediaCollectionRepository.connect()).addMedia(collectionId, mediaAssetIds);
+    revalidatePublicTags(PUBLIC_CACHE_TAGS.glass);
     return NextResponse.json({ collection: serializeMediaCollection(collection) });
   } catch (error) {
     if (error instanceof ZodError) return apiError('INVALID_COLLECTION_MEDIA', 'The media asset list is invalid', 400, error.issues);
@@ -39,6 +41,7 @@ export async function DELETE(request: NextRequest, { params }: Context) {
   try {
     const [{ collectionId }, { mediaAssetIds }] = await Promise.all([params, parseBody(request)]);
     const collection = await (await MediaCollectionRepository.connect()).removeMedia(collectionId, mediaAssetIds);
+    revalidatePublicTags(PUBLIC_CACHE_TAGS.glass);
     return NextResponse.json({ collection: serializeMediaCollection(collection) });
   } catch (error) {
     if (error instanceof ZodError) return apiError('INVALID_COLLECTION_MEDIA', 'The media asset list is invalid', 400, error.issues);
@@ -54,6 +57,7 @@ export async function PATCH(request: NextRequest, { params }: Context) {
   try {
     const [{ collectionId }, { mediaAssetIds }] = await Promise.all([params, parseBody(request)]);
     const collection = await (await MediaCollectionRepository.connect()).reorderMedia(collectionId, mediaAssetIds);
+    revalidatePublicTags(PUBLIC_CACHE_TAGS.glass);
     return NextResponse.json({ collection: serializeMediaCollection(collection) });
   } catch (error) {
     if (error instanceof ZodError) return apiError('INVALID_COLLECTION_MEDIA', 'The media asset list is invalid', 400, error.issues);

@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 
+import cloudinaryImageLoader from '@/lib/media/next-image-loader';
 import { keepTabFocusWithin } from './focusTrap';
 import styles from './mediaGrid.module.css';
 
@@ -113,10 +114,10 @@ export function MediaGrid({
         alt={item.alt}
         className={styles.image}
         fill
+        loader={cloudinaryImageLoader}
         priority={index === 0}
         sizes={portrait ? '(max-width: 768px) 50vw, 25vw' : '(max-width: 768px) 50vw, 33vw'}
         src={item.thumbnailSrc}
-        unoptimized
       />
       {item.kind === 'video' ? <span className={styles.videoMarker}>Video</span> : null}
     </button>
@@ -171,7 +172,7 @@ export function MediaGrid({
             {activeItem.kind === 'video' ? (
               <video className={styles.lightboxVideo} controls playsInline poster={activeItem.thumbnailSrc} preload="none" src={activeItem.src} />
             ) : (
-              <Image alt={activeItem.alt} className={styles.fullImage} fill priority sizes="100vw" src={activeItem.src} unoptimized />
+              <Image alt={activeItem.alt} className={styles.fullImage} fill loader={cloudinaryImageLoader} priority sizes="100vw" src={activeItem.src} />
             )}
           </div>
           <button

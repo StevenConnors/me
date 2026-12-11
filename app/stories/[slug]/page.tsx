@@ -96,9 +96,11 @@ export default async function StoryPage({
         (placement) => placement.mediaAssetId,
       ),
     ]);
-    const presentation = await loadJourneyMediaPresentation(mediaIds);
-
     if (isHeldPlacesDocument(revision.document)) {
+      const [presentation, neighbours] = await Promise.all([
+        loadJourneyMediaPresentation(mediaIds),
+        loadNeighbours(journey.publishedAt),
+      ]);
       return (
         <HeldPlacesJourneyPage
           assets={presentation.assets}
@@ -108,11 +110,13 @@ export default async function StoryPage({
           experiencedAt={metadata.experiencedAt}
           locations={metadata.locations}
           summary={metadata.summary}
-          neighbours={await loadNeighbours(journey.publishedAt)}
+          neighbours={neighbours}
           title={metadata.title}
         />
       );
     }
+
+    const presentation = await loadJourneyMediaPresentation(mediaIds);
 
     return (
       <main>

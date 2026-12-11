@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { HeldPlacesFooter, HeldPlacesHeader } from '@/components/held-places/HeldPlaces';
 import { MediaGrid, type GalleryMediaItem } from '@/components/MediaGrid';
 import styles from '@/components/held-places/held-places.module.css';
+import { cachedPublicRead, PUBLIC_CACHE_TAGS } from '@/lib/cache/public-data';
 import { loadGlassGallery } from '@/lib/glass/gallery';
 
 export const dynamic = 'force-dynamic';
@@ -12,7 +13,7 @@ export default async function GlassPage() {
   let glass: GalleryMediaItem[] = [];
   let unavailable = false;
   try {
-    glass = await loadGlassGallery();
+    glass = await cachedPublicRead(['public-glass-gallery'], [PUBLIC_CACHE_TAGS.glass], () => loadGlassGallery());
   } catch {
     console.error('Unable to render the Glass collection');
     unavailable = true;

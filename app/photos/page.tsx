@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { HeldPlacesFooter, HeldPlacesHeader } from '@/components/held-places/HeldPlaces';
 import { PhotosGallery } from '@/components/photos/PhotosGallery';
 import styles from '@/components/held-places/held-places.module.css';
+import { cachedPublicRead, PUBLIC_CACHE_TAGS } from '@/lib/cache/public-data';
 import { getCloudinaryMediaProvider } from '@/lib/media/provider';
 import { MediaRepository } from '@/lib/media/repository';
 import { loadPublicPhotosPage } from '@/lib/photos/gallery';
@@ -12,16 +13,26 @@ import { PhotosPageRepository } from '@/lib/photos/repository';
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Photos' };
 
+function loadCachedPhotosPage() {
+  return cachedPublicRead(
+    ['public-photos-page'],
+    [PUBLIC_CACHE_TAGS.photos],
+    async () => {
+      const [mediaRepository, photosPageRepository, provider] = await Promise.all([
+        MediaRepository.connect(),
+        PhotosPageRepository.connect(),
+        Promise.resolve(getCloudinaryMediaProvider()),
+      ]);
+      return loadPublicPhotosPage(await photosPageRepository.get(), mediaRepository, provider, { limit: 24, withCovers: true });
+    },
+  );
+}
+
 export default async function PhotosPage() {
   let photos: PublicPhoto[] = [];
   let unavailable = false;
   try {
-    const [mediaRepository, photosPageRepository, provider] = await Promise.all([
-      MediaRepository.connect(),
-      PhotosPageRepository.connect(),
-      Promise.resolve(getCloudinaryMediaProvider()),
-    ]);
-    const page = await loadPublicPhotosPage(await photosPageRepository.get(), mediaRepository, provider, { limit: 24, withCovers: true });
+    const page = await loadCachedPhotosPage();
     photos = page.items;
     if (page.unavailable.length) console.error('Photos page skipped unavailable published media', page.unavailable);
     return (

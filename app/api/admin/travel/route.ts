@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
+import { PUBLIC_CACHE_TAGS, revalidatePublicTags } from '@/lib/cache/public-data';
 import { apiError, requireAuthorApi } from '@/lib/http/admin-api';
 import { TravelRepository, TravelVersionConflictError } from '@/lib/travel/repository';
 import { InvalidTravelSelectionsError, normalizeTravelSelections, TravelSelectionsSchema } from '@/lib/travel/schema';
@@ -51,6 +52,7 @@ export async function PUT(request: Request) {
 
   try {
     const record = await (await TravelRepository.connect()).update(selections, parsed.data.expectedVersion);
+    revalidatePublicTags(PUBLIC_CACHE_TAGS.travel);
     return NextResponse.json(record);
   } catch (error) {
     if (error instanceof TravelVersionConflictError) {

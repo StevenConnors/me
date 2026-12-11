@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ZodError } from 'zod';
 
+import { PUBLIC_CACHE_TAGS, revalidatePublicTags } from '@/lib/cache/public-data';
 import { apiError, requireAuthorApi } from '@/lib/http/admin-api';
 import { deleteMediaAsset, MediaInUseError } from '@/lib/media/delete-service';
 import { getCloudinaryMediaProvider } from '@/lib/media/provider';
@@ -54,6 +55,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
   try {
     const { mediaId } = await context.params;
     const media = await (await MediaRepository.connect()).updateMetadata(mediaId, await request.json());
+    revalidatePublicTags(PUBLIC_CACHE_TAGS.home, PUBLIC_CACHE_TAGS.photos, PUBLIC_CACHE_TAGS.glass, PUBLIC_CACHE_TAGS.journeys);
     return NextResponse.json({ media });
   } catch (error) {
     const mapped = mediaError(error);
@@ -76,6 +78,7 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
       collectionRepository: await MediaCollectionRepository.connect(),
       mediaProvider: getCloudinaryMediaProvider(),
     });
+    revalidatePublicTags(PUBLIC_CACHE_TAGS.home, PUBLIC_CACHE_TAGS.photos, PUBLIC_CACHE_TAGS.glass, PUBLIC_CACHE_TAGS.journeys);
     return new NextResponse(null, { status: 204 });
   } catch (error) {
     const mapped = mediaError(error);

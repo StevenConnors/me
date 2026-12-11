@@ -7,8 +7,37 @@ import type {
 import { getCloudinaryMediaProvider } from '@/lib/media/provider';
 import { MediaRepository } from '@/lib/media/repository';
 
-export async function loadJourneyMediaPresentation(mediaIds: Iterable<string>) {
-  const records = await (await MediaRepository.connect()).findByIds(mediaIds);
+export type JourneyPresentationRecord = {
+  _id: string;
+  resourceType: 'image' | 'video';
+  width: number;
+  height: number;
+  title?: string;
+  caption?: string;
+  altText?: string;
+  originalFilename: string;
+  providerPublicId: string;
+  version?: number;
+  format: string;
+};
+
+export function toJourneyPresentationRecord(asset: JourneyPresentationRecord): JourneyPresentationRecord {
+  return {
+    _id: asset._id,
+    resourceType: asset.resourceType,
+    width: asset.width,
+    height: asset.height,
+    ...(asset.title !== undefined ? { title: asset.title } : {}),
+    ...(asset.caption !== undefined ? { caption: asset.caption } : {}),
+    ...(asset.altText !== undefined ? { altText: asset.altText } : {}),
+    originalFilename: asset.originalFilename,
+    providerPublicId: asset.providerPublicId,
+    ...(asset.version !== undefined ? { version: asset.version } : {}),
+    format: asset.format,
+  };
+}
+
+export function buildJourneyMediaPresentation(records: JourneyPresentationRecord[]) {
   const recordsById = new Map(records.map((asset) => [asset._id, asset]));
   const assets = Object.fromEntries(records.map((asset) => [asset._id, {
     id: asset._id,
@@ -54,4 +83,9 @@ export async function loadJourneyMediaPresentation(mediaIds: Iterable<string>) {
   };
 
   return { assets, buildMediaUrl, records };
+}
+
+export async function loadJourneyMediaPresentation(mediaIds: Iterable<string>) {
+  const records = await (await MediaRepository.connect()).findByIds(mediaIds);
+  return buildJourneyMediaPresentation(records);
 }
