@@ -337,6 +337,27 @@ class ReviewServerTests(unittest.TestCase):
                     self.assertEqual(res.status, 200)
                     self.assertEqual(res.headers["Content-Type"], "image/jpeg")
 
+                # Reject untrusted Host header (DNS rebinding protection)
+                evil_host_req = urllib.request.Request(
+                    f"{base_url}/api/report",
+                    headers={"Host": "evil.example:8765"},
+                    method="GET",
+                )
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    urllib.request.urlopen(evil_host_req)
+                self.assertEqual(ctx.exception.code, 403)
+
+                # Reject cross-origin POST requests
+                cross_origin_req = urllib.request.Request(
+                    f"{base_url}/api/select",
+                    data=json.dumps({"uuids": []}).encode("utf-8"),
+                    headers={"Content-Type": "application/json", "Origin": "https://evil.example"},
+                    method="POST",
+                )
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    urllib.request.urlopen(cross_origin_req)
+                self.assertEqual(ctx.exception.code, 403)
+
                 # Reject unknown UUIDs
                 bad_req = urllib.request.Request(
                     f"{base_url}/api/select",

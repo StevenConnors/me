@@ -646,6 +646,33 @@ def create_server(batch_dir, host=DEFAULT_HOST, port=DEFAULT_PORT, on_submit=Non
         def log_message(self, format_str, *args):  # noqa: A002
             sys.stderr.write(f"[review] {format_str % args}\n")
 
+        def allowed_hosts(self):
+            bound_port = self.server.server_port
+            hosts = {f"127.0.0.1:{bound_port}", f"localhost:{bound_port}", f"[::1]:{bound_port}"}
+            if host:
+                hosts.add(f"{host}:{bound_port}")
+            return hosts
+
+        def is_allowed_host(self):
+            req_host = (self.headers.get("Host") or "").strip().lower()
+            return req_host in self.allowed_hosts()
+
+        def is_allowed_origin(self):
+            sec_fetch_site = (self.headers.get("Sec-Fetch-Site") or "").strip().lower()
+            if sec_fetch_site and sec_fetch_site not in ("same-origin", "none"):
+                return False
+            allowed_origins = {f"http://{h}" for h in self.allowed_hosts()}
+            origin = (self.headers.get("Origin") or "").strip().lower()
+            if origin and origin not in allowed_origins:
+                return False
+            referer = (self.headers.get("Referer") or "").strip()
+            if not origin and referer:
+                parsed_ref = urlparse(referer)
+                ref_origin = f"{parsed_ref.scheme}://{parsed_ref.netloc}".lower()
+                if ref_origin not in allowed_origins:
+                    return False
+            return True
+
         def send_json(self, status, payload):
             body = json.dumps(payload).encode("utf-8")
             self.send_response(status)
@@ -655,6 +682,9 @@ def create_server(batch_dir, host=DEFAULT_HOST, port=DEFAULT_PORT, on_submit=Non
             self.wfile.write(body)
 
         def do_GET(self):
+            if not self.is_allowed_host():
+                self.send_error(HTTPStatus.FORBIDDEN, "Untrusted Host header")
+                return
             parsed = urlparse(self.path)
             if parsed.path in ("/", "/index.html"):
                 self.send_response(HTTPStatus.OK)
@@ -689,6 +719,12 @@ def create_server(batch_dir, host=DEFAULT_HOST, port=DEFAULT_PORT, on_submit=Non
             self.send_error(HTTPStatus.NOT_FOUND)
 
         def do_POST(self):
+            if not self.is_allowed_host():
+                self.send_error(HTTPStatus.FORBIDDEN, "Untrusted Host header")
+                return
+            if not self.is_allowed_origin():
+                self.send_error(HTTPStatus.FORBIDDEN, "Cross-origin POST rejected")
+                return
             parsed = urlparse(self.path)
             if parsed.path != "/api/select":
                 self.send_error(HTTPStatus.NOT_FOUND)
