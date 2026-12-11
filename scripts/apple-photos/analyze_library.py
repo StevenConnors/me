@@ -523,6 +523,7 @@ def run_next_batch(
     vision=False,
     vision_model=None,
     skip_download=False,
+    library_path=None,
     exporter_cls=None,
     options_cls=None,
     vision_opener=None,
@@ -600,6 +601,7 @@ def run_next_batch(
     generated_at = datetime.now(timezone.utc).isoformat()
     report = {
         "batchId": batch_id,
+        **({"library": str(library_path)} if library_path else {}),
         "window": {
             "start": window_start.isoformat(),
             "end": window_end.isoformat(),
@@ -691,6 +693,7 @@ def main(argv=None):
         vision=args.vision,
         vision_model=args.vision_model,
         skip_download=args.skip_download,
+        library_path=args.library,
     )
     json.dump(summary, sys.stdout, indent=2)
     sys.stdout.write("\n")

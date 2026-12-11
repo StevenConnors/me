@@ -77,7 +77,7 @@ def load_report(batch_dir):
     return json.loads((Path(batch_dir) / "report.json").read_text(encoding="utf-8"))
 
 
-def build_import_command(uuids, batch_id, python_bin=None):
+def build_import_command(uuids, batch_id, python_bin=None, library_path=None):
     """Build the export_folder.py | apple-photos-sync.mjs follow-up command for selected UUIDs."""
     if not uuids:
         return None
@@ -90,6 +90,8 @@ def build_import_command(uuids, batch_id, python_bin=None):
         "--out",
         shlex.quote(out_dir),
     ]
+    if library_path:
+        export_parts.extend(["--library", shlex.quote(str(library_path))])
     for uuid in uuids:
         export_parts.extend(["--uuid", shlex.quote(uuid)])
     sync_cmd = "node scripts/apple-photos-sync.mjs --upload-exported --apply"
@@ -118,7 +120,7 @@ def save_selection(batch_dir, report, uuids):
     tmp_path.replace(selected_path)
 
     batch_id = report.get("batchId") or Path(batch_dir).name
-    command = build_import_command(deduped, batch_id)
+    command = build_import_command(deduped, batch_id, library_path=report.get("library"))
     return {
         "batchId": batch_id,
         "selectedPath": str(selected_path),

@@ -394,6 +394,16 @@ class ReviewServerTests(unittest.TestCase):
             # Next pending batch should now be batch-2026-03-11
             self.assertEqual(review.select_batch_dir(analysis_dir).name, "batch-2026-03-11")
 
+    def test_build_import_command_preserves_library_path(self):
+        cmd = review.build_import_command(
+            ["UUID-1"],
+            "batch-2026-09-11",
+            python_bin="/opt/venv/bin/python",
+            library_path="/Volumes/Archive/Photos Library.photoslibrary",
+        )
+        self.assertIn("--library '/Volumes/Archive/Photos Library.photoslibrary'", cmd)
+        self.assertTrue(cmd.startswith("/opt/venv/bin/python "))
+
 
 if __name__ == "__main__":
     unittest.main()
