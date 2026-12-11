@@ -79,9 +79,9 @@ def subtract_months(dt, months):
     return dt.replace(year=year, month=month, day=day)
 
 
-def load_env_local(root=REPO_ROOT):
+def load_env_local(root=None):
     """Populate unset environment variables from .env.local if present."""
-    env_path = Path(root) / ".env.local"
+    env_path = Path(root if root is not None else REPO_ROOT) / ".env.local"
     if not env_path.is_file():
         return
     for raw_line in env_path.read_text(encoding="utf-8").splitlines():
@@ -536,9 +536,10 @@ def run_next_batch(
     state = read_state(analysis_dir)
 
     api_key = None
-    selected_model = vision_model or os.environ.get("MEDIA_ENRICHMENT_OPENAI_MODEL") or DEFAULT_VISION_MODEL
+    selected_model = vision_model
     if vision:
         load_env_local()
+        selected_model = vision_model or os.environ.get("MEDIA_ENRICHMENT_OPENAI_MODEL") or DEFAULT_VISION_MODEL
         api_key = os.environ.get("OPENAI_API_KEY", "").strip()
         if not api_key:
             raise SystemExit("OPENAI_API_KEY must be set in the environment or .env.local when using --vision")

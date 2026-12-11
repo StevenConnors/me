@@ -274,6 +274,52 @@ class AnalyzeLibraryTests(unittest.TestCase):
             self.assertEqual(result["visionScore"], 88.5)
             self.assertIn("leading lines", result["visionRationale"])
 
+    def test_run_next_batch_reads_vision_model_from_env_local(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            img = tmp_dir / "a.jpg"
+            make_sharp_colorful_image(img, seed=9)
+            (tmp_dir / ".env.local").write_text(
+                'OPENAI_API_KEY="sk-local"\nMEDIA_ENRICHMENT_OPENAI_MODEL="gpt-4.1"\n',
+                encoding="utf-8",
+            )
+            photos = [fake_photo("p1", datetime(2026, 10, 2, 10, 0, tzinfo=timezone.utc), source_path=img)]
+            seen_models = []
+
+            class FakeResponse:
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *args):
+                    return False
+
+                def read(self):
+                    return json.dumps({
+                        "output_text": json.dumps({"aestheticScore": 91.0, "rationale": "Crisp light."})
+                    }).encode("utf-8")
+
+            def fake_urlopen(req, timeout=None):
+                seen_models.append(json.loads(req.data.decode("utf-8"))["model"])
+                return FakeResponse()
+
+            with (
+                mock.patch.dict("os.environ", {}, clear=True),
+                mock.patch.object(analyze_library, "REPO_ROOT", tmp_dir),
+                mock.patch.object(analyze_library, "to_capped_jpeg", side_effect=fake_to_capped_jpeg),
+            ):
+                summary = analyze_library.run_next_batch(
+                    FakeDB(photos),
+                    analysis_dir=tmp_dir / "analysis",
+                    vision=True,
+                    exporter_cls=FakePhotoExporter,
+                    options_cls=FakeExportOptions,
+                    vision_opener=fake_urlopen,
+                )
+
+            report = json.loads((Path(summary["batchDir"]) / "report.json").read_text(encoding="utf-8"))
+            self.assertEqual(seen_models, ["gpt-4.1"])
+            self.assertEqual(report["visionModel"], "gpt-4.1")
+
 
 class ReviewServerTests(unittest.TestCase):
     def test_selects_oldest_batch_lacking_selected_json_and_handles_submit(self):
