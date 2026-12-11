@@ -130,6 +130,9 @@ class AnalyzeLibraryTests(unittest.TestCase):
         self.assertEqual(batch3, [])
         self.assertTrue(exhausted3)
 
+        with self.assertRaises(ValueError):
+            analyze_library.select_next_window(photos, cursor=start1.isoformat(), months=0)
+
     def test_scoring_detects_blur_clipping_colorfulness_and_duplicates(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_dir = Path(tmp)

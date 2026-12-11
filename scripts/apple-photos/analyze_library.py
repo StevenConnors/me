@@ -147,6 +147,8 @@ def select_next_window(photos, cursor, months=DEFAULT_MONTHS):
 
     Returns (window_start, window_end, selected_photos, exhausted).
     """
+    if months < 1:
+        raise ValueError("months must be a positive integer")
     eligible = [
         (to_utc(photo.date), photo)
         for photo in photos
@@ -648,6 +650,13 @@ def open_photos_db(library_path=None):
     return PhotosDB(dbfile=str(library_path)) if library_path else PhotosDB()
 
 
+def positive_int(value):
+    parsed = int(value)
+    if parsed < 1:
+        raise argparse.ArgumentTypeError("must be >= 1")
+    return parsed
+
+
 def build_parser():
     parser = argparse.ArgumentParser(
         description="Analyze an Apple Photos library in 3-month windows (newest to oldest)."
@@ -662,7 +671,7 @@ def build_parser():
 
     next_cmd = subcommands.add_parser("next", help="Export and score the next 3-month window.")
     next_cmd.add_argument("--library", type=Path, default=None, help="Optional path to Photos library")
-    next_cmd.add_argument("--months", type=int, default=DEFAULT_MONTHS, help="Window size in months (default: 3)")
+    next_cmd.add_argument("--months", type=positive_int, default=DEFAULT_MONTHS, help="Window size in months (default: 3)")
     next_cmd.add_argument("--max-edge", type=int, default=DEFAULT_MAX_EDGE, help="Derivative max edge in px (default: 1024)")
     next_cmd.add_argument("--gap-days", type=float, default=DEFAULT_GAP_DAYS, help="Trip split gap in days (default: 4)")
     next_cmd.add_argument("--phash-distance", type=int, default=DEFAULT_PHASH_DISTANCE, help="Max pHash Hamming distance for duplicates (default: 8)")
