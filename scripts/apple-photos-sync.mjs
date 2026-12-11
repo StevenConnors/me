@@ -205,19 +205,39 @@ async function writeJournal(journal) {
   await writeFile(journalPath(), JSON.stringify(journal, null, 2));
 }
 
+/** Filter exported picks against the local upload journal so retries do not create duplicate uploads. */
+export function planExportedUploads(files, journal) {
+  const pending = [];
+  const skipped = [];
+  const seen = new Set();
+  for (const file of files) {
+    if (seen.has(file.sourcePhotoId)) continue;
+    seen.add(file.sourcePhotoId);
+    const key = `pick:${file.sourcePhotoId}`;
+    if (journal[key]) skipped.push({ ...file, mediaAssetId: journal[key] });
+    else pending.push(file);
+  }
+  return { pending, skipped };
+}
+
 async function uploadExportedFromStdin(api, apply) {
   const { files, errors } = parseExportedPayload(await readStdin());
+  const journal = await readJournal();
+  const { pending, skipped } = planExportedUploads(files, journal);
   for (const { sourcePhotoId, message } of errors) console.error(`Skipped ${sourcePhotoId}: ${message}`);
-  console.log(`Exported picks: ${files.length} file(s) ready, ${errors.length} export error(s)`);
+  for (const { sourcePhotoId, mediaAssetId } of skipped) console.log(`Already uploaded ${sourcePhotoId} -> ${mediaAssetId}`);
+  console.log(`Exported picks: ${pending.length} to upload, ${skipped.length} already uploaded, ${errors.length} export error(s)`);
   if (!apply) {
     console.log('Report only. Re-run with --apply to upload these picks to the Cloudinary media library.');
     return;
   }
 
   let failed = errors.length;
-  for (const file of files) {
+  for (const file of pending) {
     try {
       const mediaAssetId = await uploadJpeg(api, file.path);
+      journal[`pick:${file.sourcePhotoId}`] = mediaAssetId;
+      await writeJournal(journal);
       console.log(`Uploaded ${file.sourcePhotoId} -> ${mediaAssetId} (${Math.round((await stat(file.path)).size / 1024)} KB)`);
     } catch (error) {
       failed += 1;

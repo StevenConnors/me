@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { assertSecureSiteUrl, assertWithinLimits, buildSyncRequest, knownMedia, parseExportedPayload, planUploads } from '../../scripts/apple-photos-sync.mjs';
+import { assertSecureSiteUrl, assertWithinLimits, buildSyncRequest, knownMedia, parseExportedPayload, planExportedUploads, planUploads } from '../../scripts/apple-photos-sync.mjs';
 
 const photo = (sourcePhotoId: string, sourceVersion = 'original') => ({ sourcePhotoId, sourceVersion, cover: false });
 const albums = [
@@ -69,5 +69,16 @@ describe('Apple Photos sync script', () => {
     expect(parsed.errors).toHaveLength(1);
     expect(() => parseExportedPayload('{}')).toThrow(/files/);
     expect(() => parseExportedPayload(JSON.stringify({ files: [{ sourcePhotoId: 'UUID-1' }] }))).toThrow(/path/);
+  });
+
+  it('skips already-journaled picks when retrying --upload-exported', () => {
+    const files = [
+      { sourcePhotoId: 'UUID-1', path: '/tmp/UUID-1.jpg' },
+      { sourcePhotoId: 'UUID-2', path: '/tmp/UUID-2.jpg' },
+      { sourcePhotoId: 'UUID-2', path: '/tmp/UUID-2.jpg' },
+    ];
+    const { pending, skipped } = planExportedUploads(files, { 'pick:UUID-1': 'media-1' });
+    expect(skipped).toEqual([{ sourcePhotoId: 'UUID-1', path: '/tmp/UUID-1.jpg', mediaAssetId: 'media-1' }]);
+    expect(pending).toEqual([{ sourcePhotoId: 'UUID-2', path: '/tmp/UUID-2.jpg' }]);
   });
 });
