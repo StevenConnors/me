@@ -139,7 +139,7 @@ def main():
     export_command.add_argument("--uuid", action="append", default=[])
     export_command.add_argument("--out", required=True, type=Path)
     export_command.add_argument("--max-edge", type=int, default=4096)
-    export_command.add_argument("--library", type=Path, default=None, help="optional path to Photos library")
+    export_command.add_argument("--library", type=Path, default=argparse.SUPPRESS, help="optional path to Photos library")
     args = parser.parse_args()
 
     db = PhotosDB(dbfile=str(args.library)) if args.library else PhotosDB()
