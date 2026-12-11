@@ -97,7 +97,7 @@ test('travel selections persist across maps, mobile views, and public display', 
   assertDisposableMongoUri(mongoUri);
   const mongo = new MongoClient(mongoUri);
   await mongo.connect();
-  const collection = mongo.db().collection('travel');
+  const collection = mongo.db().collection<{ _id: string } & Record<string, unknown>>('travel');
   const original = await collection.findOne({ _id: 'travel' }) as TravelDocument;
   await collection.deleteOne({ _id: 'travel' });
 

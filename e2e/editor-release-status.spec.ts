@@ -79,7 +79,7 @@ test('journal separates local saves from the live revision across reloads', asyn
     await page.unrouteAll({ behavior: 'ignoreErrors' });
     await db.collection('journeys').deleteOne({ _id: id });
     await db.collection('journey_revisions').deleteMany({ journeyId: id });
-    await db.collection('media_assets').deleteOne({ _id: mediaId });
+    await db.collection<{ _id: string }>('media_assets').deleteOne({ _id: mediaId });
     await client.close();
   }
 });
