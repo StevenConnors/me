@@ -404,6 +404,14 @@ class ReviewServerTests(unittest.TestCase):
         self.assertIn("--library '/Volumes/Archive/Photos Library.photoslibrary'", cmd)
         self.assertTrue(cmd.startswith("/opt/venv/bin/python "))
 
+    def test_build_import_command_reads_apple_photos_python_from_env_local(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env_file = Path(tmp) / ".env.local"
+            env_file.write_text('APPLE_PHOTOS_PYTHON="/custom/venv/bin/python"\n', encoding="utf-8")
+            with mock.patch.dict("os.environ", {}, clear=True), mock.patch.object(review, "REPO_ROOT", Path(tmp)):
+                cmd = review.build_import_command(["UUID-1"], "batch-2026-09-11")
+            self.assertTrue(cmd.startswith("/custom/venv/bin/python "))
+
 
 if __name__ == "__main__":
     unittest.main()

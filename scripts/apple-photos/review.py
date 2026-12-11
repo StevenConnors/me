@@ -28,6 +28,23 @@ from urllib.parse import unquote, urlparse
 DEFAULT_ANALYSIS_DIR = Path("analysis")
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+
+
+def load_env_local(root=None):
+    """Populate unset environment variables from .env.local if present."""
+    env_path = Path(root if root is not None else REPO_ROOT) / ".env.local"
+    if not env_path.is_file():
+        return
+    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if key and key not in os.environ:
+            os.environ[key] = value
 
 
 def find_pending_batches(analysis_dir):
@@ -81,6 +98,8 @@ def build_import_command(uuids, batch_id, python_bin=None, library_path=None):
     """Build the export_folder.py | apple-photos-sync.mjs follow-up command for selected UUIDs."""
     if not uuids:
         return None
+    if not python_bin:
+        load_env_local()
     py = python_bin or os.environ.get("APPLE_PHOTOS_PYTHON", "").strip() or "python3"
     out_dir = f"/tmp/apple-photos-picks-{batch_id}"
     export_parts = [
