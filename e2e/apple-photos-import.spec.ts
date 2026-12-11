@@ -43,7 +43,7 @@ test('Mac import syncs Photos.app albums into the Photos draft without undoing a
   const mongo = new MongoClient(process.env.E2E_MONGODB_URI ?? 'mongodb://127.0.0.1:27018/journey_editor_e2e', { serverSelectionTimeoutMS: 10_000 });
   await mongo.connect();
   const db = mongo.db();
-  const pages = db.collection<{ _id: string } & Record<string, unknown>>('photos_pages');
+  const pages = db.collection<{ _id: string; draftVersion: number; draftDocument?: Record<string, unknown>; publishedDocument?: unknown; schemaVersion?: number; createdAt?: Date; updatedAt?: Date; publishedAt?: Date }>('photos_pages');
   const imports = db.collection<{ _id: string } & Record<string, unknown>>('apple_photos_imports');
   const mediaAssets = db.collection<{ _id: string } & Record<string, unknown>>('media_assets');
   const originalPage = await pages.findOne({ _id: 'photos' });
@@ -75,7 +75,7 @@ test('Mac import syncs Photos.app albums into the Photos draft without undoing a
       { id: new ObjectId().toHexString(), type: 'media', mediaAssetId: authorMedia, decorative: false, altText: 'Hill' },
     ] };
     const now = new Date();
-    await pages.replaceOne({ _id: 'photos' }, { _id: 'photos', schemaVersion: 1, draftDocument: published, draftVersion: 1,
+    await pages.replaceOne({ _id: 'photos' }, { schemaVersion: 1, draftDocument: published, draftVersion: 1,
       publishedDocument: published, createdAt: now, updatedAt: now, publishedAt: now }, { upsert: true });
     await imports.deleteOne({ _id: 'apple-photos' });
 

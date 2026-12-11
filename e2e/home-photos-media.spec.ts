@@ -22,7 +22,7 @@ test('home previews published photos, section navigation reaches later pages, an
     connected = true;
     const db = mongo.db();
     const now = new Date();
-    originalPhotosPage = await db.collection('photos_pages').findOne({ _id: 'photos' }) as Record<string, unknown> | null;
+    originalPhotosPage = await db.collection<{ _id: string }>('photos_pages').findOne({ _id: 'photos' }) as Record<string, unknown> | null;
     await db.collection<{ _id: string }>('media_assets').insertMany(mediaIds.map((id, index) => ({
       _id: id, schemaVersion: 1, provider: 'cloudinary', providerAssetId: `e2e-${id}`,
       providerPublicId: `e2e/${id}`, resourceType: 'image', deliveryType: 'upload', version: 1,
@@ -37,7 +37,7 @@ test('home previews published photos, section navigation reaches later pages, an
         { id: new ObjectId().toHexString(), type: 'media', mediaAssetId: id, decorative: false, altText: `E2E photo ${index + 1}`, ...(index === 5 ? { displayDate: '2024-04-18' } : {}) },
       ]),
     ] };
-    await db.collection('photos_pages').replaceOne({ _id: 'photos' }, {
+    await db.collection<{ _id: string }>('photos_pages').replaceOne({ _id: 'photos' }, {
       _id: 'photos', schemaVersion: 1, draftDocument: photosDocument, draftVersion: 1,
       publishedDocument: photosDocument, createdAt: now, updatedAt: now, publishedAt: now,
     }, { upsert: true });
@@ -97,9 +97,9 @@ test('home previews published photos, section navigation reaches later pages, an
   } finally {
     if (connected) {
       const db = mongo.db();
-      await db.collection('media_assets').deleteMany({ _id: { $in: mediaIds } });
-      if (originalPhotosPage) await db.collection('photos_pages').replaceOne({ _id: 'photos' }, originalPhotosPage);
-      else await db.collection('photos_pages').deleteOne({ _id: 'photos' });
+      await db.collection<{ _id: string }>('media_assets').deleteMany({ _id: { $in: mediaIds } });
+      if (originalPhotosPage) await db.collection<{ _id: string }>('photos_pages').replaceOne({ _id: 'photos' }, originalPhotosPage as { _id: string });
+      else await db.collection<{ _id: string }>('photos_pages').deleteOne({ _id: 'photos' });
       await mongo.close();
     }
     const artifactPath = test.info().outputPath('home-photos-media-result.json');

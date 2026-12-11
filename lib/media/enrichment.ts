@@ -120,7 +120,7 @@ export class MediaEnrichmentService {
       await this.enrichments.deleteOne({ mediaAssetId });
       return false;
     }
-    const protectedVisual = { status: 'ready', source: { $in: ['codex-vision', 'openai-vision'] } };
+    const protectedVisual = { status: 'ready' as const, source: { $in: ['codex-vision', 'openai-vision'] as const } };
     if (record.source !== 'codex-vision' && record.source !== 'openai-vision') {
       const current = await this.enrichments.findOne({ mediaAssetId });
       if (current?.status === 'ready' && (current.source === 'codex-vision' || current.source === 'openai-vision')) return true;
