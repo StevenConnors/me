@@ -42,7 +42,13 @@ def load_env_local(root=None):
             continue
         key, value = line.split("=", 1)
         key = key.strip()
-        value = value.strip().strip('"').strip("'")
+        value = value.strip()
+        if len(value) >= 2 and value[0] in ('"', "'"):
+            quote = value[0]
+            end_quote = value.find(quote, 1)
+            value = value[1:end_quote] if end_quote != -1 else value[1:]
+        elif "#" in value:
+            value = value.split("#", 1)[0].strip()
         if key and key not in os.environ:
             os.environ[key] = value
 

@@ -456,10 +456,10 @@ class ReviewServerTests(unittest.TestCase):
     def test_build_import_command_reads_apple_photos_python_from_env_local(self):
         with tempfile.TemporaryDirectory() as tmp:
             env_file = Path(tmp) / ".env.local"
-            env_file.write_text('APPLE_PHOTOS_PYTHON="/custom/venv/bin/python"\n', encoding="utf-8")
+            env_file.write_text('APPLE_PHOTOS_PYTHON=/custom/venv/bin/python # macOS osxphotos venv\n', encoding="utf-8")
             with mock.patch.dict("os.environ", {}, clear=True), mock.patch.object(review, "REPO_ROOT", Path(tmp)):
                 cmd = review.build_import_command(["UUID-1"], "batch-2026-09-11")
-            self.assertTrue(cmd.startswith("/custom/venv/bin/python "))
+            self.assertTrue(cmd.startswith("/custom/venv/bin/python scripts/apple-photos/export_folder.py"))
 
 
 if __name__ == "__main__":
