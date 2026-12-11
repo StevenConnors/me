@@ -12,11 +12,13 @@ function assertDisposableMongoUri(value: string) {
   }
 }
 
-async function withIsolatedTravelRecord(run: (request: APIRequestContext, collection: Collection<Document>) => Promise<void>, request: APIRequestContext) {
+type TravelDoc = Document & { _id: string };
+
+async function withIsolatedTravelRecord(run: (request: APIRequestContext, collection: Collection<TravelDoc>) => Promise<void>, request: APIRequestContext) {
   assertDisposableMongoUri(mongoUri);
   const mongo = new MongoClient(mongoUri);
   await mongo.connect();
-  const collection = mongo.db(mongoDatabaseName).collection<Document>('travel');
+  const collection = mongo.db(mongoDatabaseName).collection<TravelDoc>('travel');
   const original = await collection.findOne({ _id: 'travel' });
   await collection.deleteOne({ _id: 'travel' });
   try {

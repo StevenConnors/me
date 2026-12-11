@@ -16,7 +16,7 @@ describe('health route', () => {
     const response = await GET();
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('no-store');
-    expect(command).toHaveBeenCalledWith({ ping: 1 }, { maxTimeMS: 2000 });
+    expect(command).toHaveBeenCalledWith({ ping: 1 }, { timeoutMS: 2000 });
     expect(await response.json()).toEqual({ status: 'healthy', commit: 'abc', environment: 'production', checks: { mongodb: 'healthy' } });
   });
 

@@ -58,7 +58,7 @@ test('Codex worker exports pending uploads, imports validated vision output, and
     expect(manifest.items).toHaveLength(1);
     const outputs = manifest.items.map((item) => ({ mediaAssetId: item.mediaAssetId, concepts: ['coast', 'blue water'], description: 'A small blue coastal scene.' }));
     await writeFile(join(batch, 'results.json'), JSON.stringify({ schemaVersion: 1, results: outputs }, null, 2));
-    await db.collection('media_assets').updateOne({ _id: mediaId }, { $set: { updatedAt: new Date(Date.now() + 1000) } });
+    await db.collection<{ _id: string }>('media_assets').updateOne({ _id: mediaId }, { $set: { updatedAt: new Date(Date.now() + 1000) } });
     expect(runWorker('import', batch).status).toBe(0);
     expect((await db.collection('media_enrichments').findOne({ mediaAssetId: mediaId }))?.status).toBe('pending');
 
@@ -95,7 +95,7 @@ test('Codex worker exports pending uploads, imports validated vision output, and
     const suggestions = await page.request.get(`/api/admin/collections/${collectionId}/suggestions`);
     expect((await suggestions.json() as { suggestions: Array<{ media: { _id: string } }> }).suggestions.map(({ media }) => media._id)).toContain(mediaId);
 
-    await db.collection('media_assets').updateOne({ _id: mediaId }, { $set: { updatedAt: new Date(Date.now() + 1000) } });
+    await db.collection<{ _id: string }>('media_assets').updateOne({ _id: mediaId }, { $set: { updatedAt: new Date(Date.now() + 1000) } });
     await writeFile(join(retryBatch, 'results.json'), JSON.stringify({ schemaVersion: 1, results: [{ ...freshOutputs[0], concepts: ['changed'] }] }));
     expect(runWorker('import', retryBatch).status).toBe(0);
     expect((await db.collection('media_enrichments').findOne({ mediaAssetId: mediaId }))?.concepts).toEqual(['coast', 'blue water']);
