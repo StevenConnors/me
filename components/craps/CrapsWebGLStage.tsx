@@ -475,6 +475,10 @@ export function CrapsWebGLStage({
     if (lastAnimatedRollIdRef.current === lastRoll.id) return;
 
     lastAnimatedRollIdRef.current = lastRoll.id;
+    if (foulResetTimerRef.current) {
+      window.clearTimeout(foulResetTimerRef.current);
+      foulResetTimerRef.current = null;
+    }
     setFoulNotice(null);
     setLiveAim(null);
 
@@ -1020,7 +1024,9 @@ export function CrapsWebGLStage({
     });
 
     foulResetTimerRef.current = window.setTimeout(() => {
-      rollAnimRef.current = null;
+      if (rollAnimRef.current && rollAnimRef.current.kind !== 'valid') {
+        rollAnimRef.current = null;
+      }
       foulResetTimerRef.current = null;
     }, traj.flightDurationMs + 500);
   };
@@ -1032,7 +1038,11 @@ export function CrapsWebGLStage({
     } catch {
       // Ignore synthetic pointer events that cannot be captured
     }
-    // Cancel any lingering foul animation immediately so shooter can re-throw right away
+    // Cancel any lingering foul animation & timer immediately so shooter can re-throw right away
+    if (foulResetTimerRef.current) {
+      window.clearTimeout(foulResetTimerRef.current);
+      foulResetTimerRef.current = null;
+    }
     if (rollAnimRef.current && rollAnimRef.current.kind !== 'valid') {
       rollAnimRef.current = null;
     }
