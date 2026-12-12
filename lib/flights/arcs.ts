@@ -16,10 +16,16 @@ export type FlightMapAirport = {
 export type FlightMapRoute = {
   key: string;
   originIata: string;
+  originCity: string;
   destIata: string;
+  destCity: string;
   count: number;
   paths: string[];
 };
+
+export function flightRouteKey(originIata: string, destIata: string): string {
+  return originIata < destIata ? `${originIata}-${destIata}` : `${destIata}-${originIata}`;
+}
 
 export function projectLonLat(lat: number, lon: number): ProjectedPoint {
   return {
@@ -142,7 +148,7 @@ export function buildFlightMapData(flights: readonly Flight[]): {
     }
 
     const [a, b] = origin.iata < dest.iata ? [origin, dest] : [dest, origin];
-    const key = `${a.iata}-${b.iata}`;
+    const key = flightRouteKey(origin.iata, dest.iata);
     const existing = routeMap.get(key);
     if (existing) {
       existing.count += 1;
@@ -158,7 +164,9 @@ export function buildFlightMapData(flights: readonly Flight[]): {
       routes.push({
         key,
         originIata: entry.origin.iata,
+        originCity: entry.origin.city,
         destIata: entry.dest.iata,
+        destCity: entry.dest.city,
         count: entry.count,
         paths,
       });

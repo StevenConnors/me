@@ -183,6 +183,25 @@ test('travel page Flights tab switches with keyboard/click, renders stats, arcs,
     await page.getByRole('button', { name: 'Reset map' }).click();
     await expect(page.getByLabel('Map zoom')).toHaveText('100%');
 
+    // Clicking a route segment on the map filters the flight log to flights on that route.
+    await page.locator('[data-flight-map]').scrollIntoViewIfNeeded();
+    const jfkSfoMidpoint = await page.locator('[data-flight-route-group="JFK-SFO"] path').first().evaluate((el) => {
+      const path = el as SVGPathElement;
+      const point = path.getPointAtLength(path.getTotalLength() / 2);
+      const ctm = path.getScreenCTM();
+      if (!ctm) throw new Error('Missing screen CTM for flight route path');
+      const screen = new DOMPoint(point.x, point.y).matrixTransform(ctm);
+      return { x: screen.x, y: screen.y };
+    });
+    await page.mouse.click(jfkSfoMidpoint.x, jfkSfoMidpoint.y);
+    await expect(page.locator('[data-flight-route-group="JFK-SFO"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('heading', { name: 'JFK ↔ SFO' })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Flight log' }).getByRole('listitem')).toHaveCount(1);
+    await expect(page.locator('[data-flight-id="2025-01-10-SFO-JFK-B616"]')).toBeVisible();
+    await page.getByRole('button', { name: 'Show all flights' }).click();
+    await expect(page.getByRole('heading', { name: 'Flight log' })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Flight log' }).getByRole('listitem')).toHaveCount(3);
+
     // Flight list is sorted newest-first.
     const items = page.getByRole('list', { name: 'Flight log' }).getByRole('listitem');
     await expect(items).toHaveCount(3);

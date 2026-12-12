@@ -1,8 +1,8 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 
-import { buildFlightMapData } from '@/lib/flights/arcs';
+import { buildFlightMapData, flightRouteKey } from '@/lib/flights/arcs';
 import type { Flight, FlightEndpoint } from '@/lib/flights/schema';
 import { computeFlightStats, formatDuration, sortFlightsNewestFirst } from '@/lib/flights/stats';
 import { MapViewport } from './MapViewport';
@@ -84,9 +84,34 @@ function EndpointDetails({
 }
 
 export function FlightHistory({ flights }: { flights: Flight[] }) {
+  const [selectedRouteKey, setSelectedRouteKey] = useState<string | null>(null);
   const stats = useMemo(() => computeFlightStats(flights), [flights]);
   const sorted = useMemo(() => sortFlightsNewestFirst(flights), [flights]);
   const mapData = useMemo(() => buildFlightMapData(flights), [flights]);
+
+  const selectedRoute = useMemo(
+    () => (selectedRouteKey ? mapData.routes.find((route) => route.key === selectedRouteKey) ?? null : null),
+    [mapData.routes, selectedRouteKey],
+  );
+
+  const orderedRoutes = useMemo(() => {
+    if (!selectedRoute) return mapData.routes;
+    return [
+      ...mapData.routes.filter((route) => route.key !== selectedRoute.key),
+      selectedRoute,
+    ];
+  }, [mapData.routes, selectedRoute]);
+
+  const visibleFlights = useMemo(() => {
+    if (!selectedRoute) return sorted;
+    return sorted.filter(
+      (flight) => flightRouteKey(flight.departure.airport.iata, flight.arrival.airport.iata) === selectedRoute.key,
+    );
+  }, [selectedRoute, sorted]);
+
+  const toggleRoute = (key: string) => {
+    setSelectedRouteKey((previous) => (previous === key ? null : key));
+  };
 
   if (flights.length === 0) {
     return (
@@ -144,39 +169,87 @@ export function FlightHistory({ flights }: { flights: Flight[] }) {
               onInteract={() => {}}
             >
               <title id="flight-route-map-title">Great-circle flight routes map</title>
-              <use className={styles.mapBase} href="/travel/maps/countries.svg#map-base" />
+              <use
+                className={styles.mapBase}
+                href="/travel/maps/countries.svg#map-base"
+                onClick={selectedRoute ? () => setSelectedRouteKey(null) : undefined}
+              />
               <g data-flight-arcs>
-                {mapData.routes.map((route) =>
-                  route.paths.map((d, index) => (
-                    <path
-                      key={`${route.key}-${index}`}
-                      className={styles.arc}
-                      d={d}
-                      data-flight-route={route.key}
-                      strokeOpacity={Math.min(0.95, 0.55 + route.count * 0.12)}
-                      strokeWidth={Math.min(2.4, 1.15 + (route.count - 1) * 0.25)}
-                    />
-                  )),
-                )}
+                {orderedRoutes.map((route) => {
+                  const isSelected = selectedRoute?.key === route.key;
+                  const isDimmed = selectedRoute !== null && !isSelected;
+                  const routeLabel = `${route.originIata} (${route.originCity}) and ${route.destIata} (${route.destCity}): ${route.count} ${route.count === 1 ? 'flight' : 'flights'}`;
+                  return (
+                    <g
+                      key={route.key}
+                      aria-label={routeLabel}
+                      aria-pressed={isSelected}
+                      className={`${styles.routeGroup}${isSelected ? ` ${styles.routeSelected}` : ''}${isDimmed ? ` ${styles.routeDimmed}` : ''}`}
+                      data-flight-route-group={route.key}
+                      data-selected={isSelected || undefined}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => toggleRoute(route.key)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          toggleRoute(route.key);
+                        }
+                      }}
+                    >
+                      <title>{routeLabel}</title>
+                      {route.paths.map((d, index) => (
+                        <g key={`${route.key}-${index}`}>
+                          <path className={styles.arcHit} d={d} />
+                          <path
+                            className={styles.arc}
+                            d={d}
+                            data-flight-route={route.key}
+                            strokeOpacity={
+                              isSelected
+                                ? 1
+                                : isDimmed
+                                  ? 0.22
+                                  : Math.min(0.95, 0.55 + route.count * 0.12)
+                            }
+                            strokeWidth={
+                              isSelected
+                                ? 3
+                                : Math.min(2.4, 1.15 + (route.count - 1) * 0.25)
+                            }
+                          />
+                        </g>
+                      ))}
+                    </g>
+                  );
+                })}
               </g>
               <g data-flight-airports>
-                {mapData.airports.map((airport) => (
-                  <circle
-                    key={airport.iata}
-                    className={styles.airportDot}
-                    cx={airport.x}
-                    cy={airport.y}
-                    data-airport-iata={airport.iata}
-                    r={1.35}
-                  >
-                    <title>{`${airport.iata} — ${airport.city}`}</title>
-                  </circle>
-                ))}
+                {mapData.airports.map((airport) => {
+                  const isEndpoint =
+                    selectedRoute !== null &&
+                    (airport.iata === selectedRoute.originIata || airport.iata === selectedRoute.destIata);
+                  const isDimmed = selectedRoute !== null && !isEndpoint;
+                  return (
+                    <circle
+                      key={airport.iata}
+                      className={`${styles.airportDot}${isEndpoint ? ` ${styles.airportHighlighted}` : ''}${isDimmed ? ` ${styles.airportDimmed}` : ''}`}
+                      cx={airport.x}
+                      cy={airport.y}
+                      data-airport-iata={airport.iata}
+                      r={isEndpoint ? 2 : 1.35}
+                    >
+                      <title>{`${airport.iata} — ${airport.city}`}</title>
+                    </circle>
+                  );
+                })}
               </g>
             </MapViewport>
           </div>
           <figcaption className={styles.mapCaption}>
-            <span>{mapData.routes.length} unique {mapData.routes.length === 1 ? 'route' : 'routes'}</span>
+            <span>
+              {mapData.routes.length} unique {mapData.routes.length === 1 ? 'route' : 'routes'} · Click any route to filter flights
+            </span>
             <span>{mapData.airports.length} {mapData.airports.length === 1 ? 'airport' : 'airports'}</span>
           </figcaption>
         </figure>
@@ -184,11 +257,37 @@ export function FlightHistory({ flights }: { flights: Flight[] }) {
 
       <section className={styles.listSection} aria-labelledby="flight-log-heading">
         <div className={styles.listHeading}>
-          <h2 id="flight-log-heading">Flight log</h2>
-          <span>{sorted.length}</span>
+          <div className={styles.listTitleGroup}>
+            <h2 id="flight-log-heading">
+              {selectedRoute
+                ? `${selectedRoute.originIata} ↔ ${selectedRoute.destIata}`
+                : 'Flight log'}
+            </h2>
+            {selectedRoute ? (
+              <p className={styles.routeSubtitle} data-selected-route={selectedRoute.key}>
+                {selectedRoute.originCity} ↔ {selectedRoute.destCity}
+              </p>
+            ) : null}
+          </div>
+          <div className={styles.listActions}>
+            {selectedRoute ? (
+              <button
+                type="button"
+                className={styles.clearFilter}
+                onClick={() => setSelectedRouteKey(null)}
+              >
+                Show all flights
+              </button>
+            ) : null}
+            <span className={styles.listCount}>
+              {selectedRoute
+                ? `${visibleFlights.length} of ${sorted.length}`
+                : sorted.length}
+            </span>
+          </div>
         </div>
         <ul aria-label="Flight log" className={styles.flightList}>
-          {sorted.map((flight) => {
+          {visibleFlights.map((flight) => {
             const distanceMi = Math.round(flight.distanceKm * 0.621371);
             return (
               <li key={flight.id} className={styles.flightItem} data-flight-id={flight.id}>
