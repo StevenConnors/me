@@ -1,5 +1,5 @@
 .panel {
-  padding-top: 28px;
+  padding-top: 30px;
 }
 
 .empty {
@@ -11,66 +11,8 @@
   line-height: 1.5;
 }
 
-.stats {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 28px;
-  padding: 0 0 28px;
-  border-bottom: 1px solid #c9c6be;
-}
-
-.primaryStat {
-  display: grid;
-  gap: 7px;
-  margin: 0;
-}
-
-.primaryStat strong {
-  font: 400 58px/.9 Georgia, 'Times New Roman', serif;
-  letter-spacing: -.05em;
-  color: #161510;
-}
-
-.primaryStat span {
-  color: #615f58;
-  font-size: 12px;
-}
-
-.statGrid {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 16px 30px;
-}
-
-.statItem {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-}
-
-.statLabel {
-  color: #615f58;
-  font-size: 11px;
-  letter-spacing: .04em;
-  text-transform: uppercase;
-}
-
-.statValue {
-  color: #161510;
-  font: 400 22px/1.1 Georgia, 'Times New Roman', serif;
-  font-variant-numeric: tabular-nums;
-}
-
-.statSub {
-  color: #8d8981;
-  font: 12px/1 Arial, Helvetica, sans-serif;
-  margin-left: 6px;
-}
-
 .mapFigure {
-  margin: 28px 0 0;
+  margin: 0;
   padding-bottom: 28px;
   border-bottom: 1px solid #c9c6be;
 }
@@ -127,18 +69,47 @@
   transition: stroke 120ms ease, stroke-opacity 120ms ease;
 }
 
+.airportGroup {
+  cursor: pointer;
+}
+
+.airportGroup:focus {
+  outline: none;
+}
+
+.airportHit {
+  fill: transparent;
+}
+
 .airportDot {
   fill: #26251f;
   stroke: #fbf9f4;
-  stroke-width: .45;
   pointer-events: none;
+  transition: fill 120ms ease, opacity 120ms ease;
 }
 
-.airportHighlighted {
+.airportGroup:hover .airportDot,
+.airportGroup:focus-visible .airportDot,
+.airportHighlighted .airportDot {
   fill: #7c2e20;
 }
 
-.airportDimmed {
+.airportDimmed .airportDot {
+  opacity: .35;
+}
+
+.airportLabel {
+  fill: #161510;
+  stroke: #fbf9f4;
+  paint-order: stroke;
+  stroke-linejoin: round;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 600;
+  pointer-events: none;
+  user-select: none;
+}
+
+.airportDimmed .airportLabel {
   opacity: .35;
 }
 
@@ -417,17 +388,6 @@
 }
 
 @media (max-width: 760px) {
-  .stats {
-    flex-direction: column;
-    align-items: start;
-    gap: 20px;
-  }
-
-  .statGrid {
-    justify-content: flex-start;
-    gap: 14px 22px;
-  }
-
   .summary {
     grid-template-columns: minmax(0, 1fr) auto 18px;
     gap: 8px 12px;
@@ -463,10 +423,6 @@
 }
 
 @media (max-width: 420px) {
-  .primaryStat strong {
-    font-size: 48px;
-  }
-
   .mapCaption {
     flex-direction: column;
     gap: 4px;
@@ -475,6 +431,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .arc,
+  .airportDot,
   .chevron {
     transition: none;
   }

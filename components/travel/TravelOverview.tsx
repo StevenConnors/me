@@ -6,8 +6,11 @@ import { TRAVEL_PLACES, TRAVEL_REGION_LABELS, type TravelRegion, type TravelSele
 import { FlightHistory } from '@/components/travel/FlightHistory';
 import { TravelMap } from '@/components/travel/TravelMap';
 import type { Flight } from '@/lib/flights/schema';
+import { computeFlightStats, formatDuration } from '@/lib/flights/stats';
 import type { TravelJourneyLinks } from '@/lib/travel/journey-links';
 import styles from './travel-overview.module.css';
+
+const NUMBER_FORMAT = new Intl.NumberFormat('en-US');
 
 type TravelTab = TravelRegion | 'flights';
 
@@ -46,6 +49,7 @@ export function TravelOverview({
   })) as Record<TravelRegion, typeof TRAVEL_PLACES[TravelRegion]>, [selections]);
   const activeRegion = isTravelRegion(activeTab) ? activeTab : null;
   const activeCount = activeRegion ? visited[activeRegion].length : 0;
+  const flightStats = useMemo(() => computeFlightStats(flights), [flights]);
   const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, current: TravelTab) => {
     const currentIndex = TABS.indexOf(current);
     const nextIndex = event.key === 'ArrowRight' ? (currentIndex + 1) % TABS.length
@@ -76,6 +80,35 @@ export function TravelOverview({
         <section className={styles.summary} aria-label="Visited place totals">
           <p className={styles.total}><strong data-travel-count>{activeCount}</strong><span>{TRAVEL_REGION_LABELS[activeRegion]} visited</span></p>
           <div className={styles.breakdown}>{REGIONS.map((region) => <p key={region}><span>{TRAVEL_REGION_LABELS[region]}</span><strong>{visited[region].length}<small> / {LIMITS[region]}</small></strong></p>)}</div>
+        </section>
+      ) : null}
+      {activeTab === 'flights' && !flightsFailed ? (
+        <section className={styles.summary} aria-label="Flight statistics">
+          <p className={styles.total}>
+            <strong data-flight-stat="total-flights">{NUMBER_FORMAT.format(flightStats.totalFlights)}</strong>
+            <span>{flightStats.totalFlights === 1 ? 'Flight logged' : 'Flights logged'}</span>
+          </p>
+          <div className={styles.breakdown}>
+            <p>
+              <span>Distance</span>
+              <strong data-flight-stat="distance">
+                {NUMBER_FORMAT.format(flightStats.totalDistanceKm)} km
+                <small> {NUMBER_FORMAT.format(flightStats.totalDistanceMi)} mi</small>
+              </strong>
+            </p>
+            <p>
+              <span>Time in air</span>
+              <strong data-flight-stat="duration">{formatDuration(flightStats.totalDurationMinutes)}</strong>
+            </p>
+            <p>
+              <span>Airports</span>
+              <strong data-flight-stat="airports">{NUMBER_FORMAT.format(flightStats.uniqueAirports)}</strong>
+            </p>
+            <p>
+              <span>Airlines</span>
+              <strong data-flight-stat="airlines">{NUMBER_FORMAT.format(flightStats.uniqueAirlines)}</strong>
+            </p>
+          </div>
         </section>
       ) : null}
       {!failed || !flightsFailed ? (
