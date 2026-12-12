@@ -1188,7 +1188,13 @@ export function CrapsWebGLStage({
             </div>
             <div className={styles.webglSub}>
               Shooter: <strong>{shooterName}</strong> • Point:{' '}
-              <strong>{point ? `ON (${point})` : 'OFF (Come-Out)'}</strong>
+              <strong>
+                {mode === 'rolling'
+                  ? 'Rolling...'
+                  : point
+                    ? `ON (${point})`
+                    : 'OFF (Come-Out)'}
+              </strong>
             </div>
           </div>
 
@@ -1238,16 +1244,22 @@ export function CrapsWebGLStage({
                   <div className={styles.webglFallbackDie}>
                     <span>Left</span>
                     <strong>
-                      {mode === 'setting' ? diceSet.left.top : (lastRoll?.die1 ?? diceSet.left.top)}
+                      {mode === 'result'
+                        ? (lastRoll?.die1 ?? diceSet.left.top)
+                        : mode === 'rolling'
+                          ? '•'
+                          : diceSet.left.top}
                     </strong>
                     <small>Front {diceSet.left.front}</small>
                   </div>
                   <div className={styles.webglFallbackDie}>
                     <span>Right</span>
                     <strong>
-                      {mode === 'setting'
-                        ? diceSet.right.top
-                        : (lastRoll?.die2 ?? diceSet.right.top)}
+                      {mode === 'result'
+                        ? (lastRoll?.die2 ?? diceSet.right.top)
+                        : mode === 'rolling'
+                          ? '•'
+                          : diceSet.right.top}
                     </strong>
                     <small>Front {diceSet.right.front}</small>
                   </div>
