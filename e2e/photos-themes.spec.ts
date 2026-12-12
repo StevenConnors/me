@@ -38,7 +38,7 @@ test('theme wall filters published photos by shared tags and opens the viewer', 
 
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/photos');
-    await page.getByRole('link', { name: 'Browse by theme' }).click();
+    await page.getByRole('link', { name: 'Browse all photos' }).click();
     await expect(page).toHaveURL(/\/photos\/themes$/);
     const themes = page.getByRole('navigation', { name: 'Themes' });
     observations.themes = await themes.getByRole('link').allInnerTexts();
