@@ -226,10 +226,19 @@ export async function loadHomepagePhotos(
     seenFeatured.add(block.mediaAssetId);
     return true;
   });
-  if (!featuredBlocks.length) {
+  const seenFallback = new Set<string>();
+  const fallbackBlocks = featuredBlocks.length
+    ? []
+    : (page?.publishedDocument?.blocks ?? []).filter((block): block is PhotosMediaBlock => {
+        if (block.type !== 'media' || seenFallback.has(block.mediaAssetId)) return false;
+        seenFallback.add(block.mediaAssetId);
+        return true;
+      });
+  const chosen = featuredBlocks.length ? featuredBlocks : fallbackBlocks;
+  if (!chosen.length) {
     return (await loadPublicPhotosPage(page, mediaRepository, provider, { limit: 8 })).items;
   }
-  const blocks = featuredBlocks.slice(0, 8);
+  const blocks = chosen.slice(0, 8);
   const assets = await mediaRepository.findByIds(blocks.map((block) => block.mediaAssetId));
   return resolvePublishedPhotos({ schemaVersion: 1, blocks }, assets, provider).photos;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { loadPublicPhotosPage } from '@/lib/photos/gallery';
+import { loadHomepagePhotos, loadPublicPhotosPage } from '@/lib/photos/gallery';
 import type { MediaAsset } from '@/lib/media/schemas';
 import type { PhotosPage } from '@/lib/photos/schemas';
 
@@ -130,6 +130,9 @@ describe('loadPublicPhotosPage', () => {
     expect(first.items.map((item) => item.blockId)).toEqual(['block-a1', 'block-b1']);
     expect(second.items.map((item) => item.blockId)).toEqual(['block-b2']);
     expect(second.nextCursor).toBeNull();
+
+    const homepage = await loadHomepagePhotos(page, repository, provider);
+    expect(homepage.map((item) => item.id)).toEqual(['shared', 'only-night']);
   });
 
   it('rejects a cursor after the published document changes', async () => {
