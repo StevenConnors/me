@@ -206,8 +206,13 @@ export function MapViewport({ region, viewBox, titleId, children, onInteract }: 
         }}
         onFocusCapture={(event) => {
           const target = event.target as SVGGraphicsElement;
-          if (!target.hasAttribute('data-region-code') || !target.matches(':focus-visible') || currentView.current.zoom === 1) return;
-          const bounds = target.getBBox();
+          const isRegion = target.hasAttribute('data-region-code');
+          const isRoute = target.hasAttribute('data-flight-route-group');
+          if ((!isRegion && !isRoute) || !target.matches(':focus-visible') || currentView.current.zoom === 1) return;
+          const focusTarget = isRoute
+            ? (target.querySelector<SVGGraphicsElement>('path') ?? target)
+            : target;
+          const bounds = focusTarget.getBBox();
           const current = currentView.current;
           if (bounds.x >= current.x && bounds.y >= current.y && bounds.x + bounds.width <= current.x + width / current.zoom && bounds.y + bounds.height <= current.y + height / current.zoom) return;
           updateView({ ...current, x: bounds.x + bounds.width / 2 - width / current.zoom / 2, y: bounds.y + bounds.height / 2 - height / current.zoom / 2 });
