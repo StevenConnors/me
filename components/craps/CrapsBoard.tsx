@@ -278,7 +278,7 @@ export function CrapsBoard({
                     type="button"
                     className={`${styles.betZone} ${styles.dontPassZone}`}
                     data-testid="bet-zone-dont-pass"
-                    disabled={disabled}
+                    disabled={disabled || room.phase !== 'come_out'}
                     onClick={() => onPlaceBet('dont_pass')}
                   >
                     <div className={styles.lineInlineRow}>
@@ -288,6 +288,9 @@ export function CrapsBoard({
                         <MiniDie value={6} />
                       </span>
                     </div>
+                    <span className={styles.betZoneOdds}>
+                      {room.phase === 'come_out' ? 'Come-Out Only' : 'Locked • Use Lay Odds'}
+                    </span>
                     <ChipStacks bets={betsFor('dont_pass')} playersById={playersById} />
                   </button>
 
@@ -317,11 +320,13 @@ export function CrapsBoard({
                     type="button"
                     className={`${styles.betZone} ${styles.passLineZone}`}
                     data-testid="bet-zone-pass"
-                    disabled={disabled}
+                    disabled={disabled || room.phase !== 'come_out'}
                     onClick={() => onPlaceBet('pass')}
                   >
                     <span className={styles.passLineWordmark}>P A S S &nbsp; L I N E</span>
-                    <span className={styles.betZoneOdds}>Pays 1:1</span>
+                    <span className={styles.betZoneOdds}>
+                      {room.phase === 'come_out' ? 'Pays 1:1' : 'Locked • Use Odds'}
+                    </span>
                     <ChipStacks bets={betsFor('pass')} playersById={playersById} />
                   </button>
 

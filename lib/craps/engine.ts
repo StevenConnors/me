@@ -171,19 +171,46 @@ function placeSingleBet(
       `Not enough chips ($${player.bankroll} available, tried $${amount}).`,
     );
   }
+  if ((betType === 'pass' || betType === 'dont_pass') && room.phase !== 'come_out') {
+    throw new CrapsRuleError(
+      betType === 'pass'
+        ? 'Pass Line bets are locked once a point is ON — add Pass Odds behind the line instead.'
+        : "Don't Pass bets cannot be placed or increased once a point is ON — add Don't Pass Odds instead.",
+    );
+  }
   if ((betType === 'pass_odds' || betType === 'dont_pass_odds') && room.phase !== 'point') {
     throw new CrapsRuleError('Odds bets can only be placed once a point is ON.');
   }
   if (betType === 'pass_odds') {
-    const hasPass = room.bets.some((b) => b.playerId === playerId && b.type === 'pass');
-    if (!hasPass) {
+    const passBet = room.bets.find((b) => b.playerId === playerId && b.type === 'pass');
+    if (!passBet) {
       throw new CrapsRuleError('Place a Pass Line bet before adding Pass Odds.');
+    }
+    const existingOdds = room.bets
+      .filter((b) => b.playerId === playerId && b.type === 'pass_odds')
+      .reduce((sum, b) => sum + b.amount, 0);
+    const maxMult =
+      room.point === 6 || room.point === 8 ? 5 : room.point === 5 || room.point === 9 ? 4 : 3;
+    const maxOdds = passBet.amount * maxMult;
+    if (existingOdds + amount > maxOdds) {
+      throw new CrapsRuleError(
+        `Max Pass Odds on ${room.point} is ${maxMult}x your Pass Line ($${maxOdds} max).`,
+      );
     }
   }
   if (betType === 'dont_pass_odds') {
-    const hasDont = room.bets.some((b) => b.playerId === playerId && b.type === 'dont_pass');
-    if (!hasDont) {
+    const dontBet = room.bets.find((b) => b.playerId === playerId && b.type === 'dont_pass');
+    if (!dontBet) {
       throw new CrapsRuleError("Place a Don't Pass bet before adding Don't Pass Odds.");
+    }
+    const existingOdds = room.bets
+      .filter((b) => b.playerId === playerId && b.type === 'dont_pass_odds')
+      .reduce((sum, b) => sum + b.amount, 0);
+    const maxOdds = dontBet.amount * 6;
+    if (existingOdds + amount > maxOdds) {
+      throw new CrapsRuleError(
+        `Max Don't Pass Odds is 6x your Don't Pass bet ($${maxOdds} max).`,
+      );
     }
   }
   if ((betType === 'come' || betType === 'dont_come') && room.phase !== 'point') {
@@ -232,14 +259,27 @@ function placeSingleBet(
   };
 }
 
+function isContractBetLocked(bet: Bet, phase: CrapsRoom['phase']): boolean {
+  if (bet.type === 'pass' && phase === 'point') return true;
+  if (bet.type === 'come' && bet.comePoint !== null) return true;
+  return false;
+}
+
 function removeSingleBet(room: CrapsRoom, playerId: string, betType: BetType): CrapsRoom {
   const player = getSeatedActor(room, playerId);
   const matching = room.bets.filter((b) => b.playerId === playerId && b.type === betType);
   if (matching.length === 0) {
     throw new CrapsRuleError(`No active ${BET_LABELS[betType]} bet to remove.`);
   }
-  const refund = matching.reduce((sum, b) => sum + b.amount, 0);
-  const bets = room.bets.filter((b) => !(b.playerId === playerId && b.type === betType));
+  const removable = matching.filter((b) => !isContractBetLocked(b, room.phase));
+  if (removable.length === 0) {
+    throw new CrapsRuleError(
+      `${BET_LABELS[betType]} is a contract bet and cannot be removed while a point is ON.`,
+    );
+  }
+  const removableIds = new Set(removable.map((b) => b.id));
+  const refund = removable.reduce((sum, b) => sum + b.amount, 0);
+  const bets = room.bets.filter((b) => !removableIds.has(b.id));
   const players = room.players.map((p) =>
     p.id === playerId ? { ...p, bankroll: p.bankroll + refund } : p,
   );
@@ -261,8 +301,15 @@ function clearPlayerBets(room: CrapsRoom, playerId: string): CrapsRoom {
   if (mine.length === 0) {
     return room;
   }
-  const refund = mine.reduce((sum, b) => sum + b.amount, 0);
-  const bets = room.bets.filter((b) => b.playerId !== playerId);
+  const removable = mine.filter((b) => !isContractBetLocked(b, room.phase));
+  if (removable.length === 0) {
+    throw new CrapsRuleError(
+      'Contract bets (Pass Line / established Come) cannot be cleared while a point is ON.',
+    );
+  }
+  const removableIds = new Set(removable.map((b) => b.id));
+  const refund = removable.reduce((sum, b) => sum + b.amount, 0);
+  const bets = room.bets.filter((b) => !removableIds.has(b.id));
   const players = room.players.map((p) =>
     p.id === playerId ? { ...p, bankroll: p.bankroll + refund } : p,
   );
@@ -615,10 +662,12 @@ function resolveRoll(
       continue;
     }
 
-    // 7. PLACE BETS (stay up on win, lose on 7)
+    // 7. PLACE BETS (OFF on come-out roll by Vegas default; stay up on win, lose on 7)
     const placeNum = PLACE_POINT_NUMBERS[bet.type];
     if (placeNum !== undefined) {
-      if (total === placeNum) {
+      if (phaseBefore === 'come_out') {
+        remainingBets.push(bet);
+      } else if (total === placeNum) {
         const profit = placeWinProfit(placeNum, bet.amount);
         recordOutcome(
           bet.playerId,
@@ -672,10 +721,12 @@ function resolveRoll(
       continue;
     }
 
-    // 9. HARDWAYS (multi-roll)
+    // 9. HARDWAYS (OFF on come-out roll by Vegas default; multi-roll)
     const hardNum = HARD_NUMBERS[bet.type];
     if (hardNum !== undefined) {
-      if (total === hardNum && isHard) {
+      if (phaseBefore === 'come_out') {
+        remainingBets.push(bet);
+      } else if (total === hardNum && isHard) {
         const mult = hardNum === 4 || hardNum === 10 ? 7 : 9;
         const profit = bet.amount * mult;
         recordOutcome(
