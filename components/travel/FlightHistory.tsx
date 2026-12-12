@@ -28,12 +28,29 @@ function formatTerminalGate(endpoint: FlightEndpoint): string | null {
   return parts.length > 0 ? parts.join(' · ') : null;
 }
 
-function formatEndpointTime(value: string): string {
-  const isoMatch = /T(\d{2}:\d{2})(?::\d{2})?/.exec(value);
-  return isoMatch ? isoMatch[1] : value;
+function formatEndpointTime(value: string, flightDate: string): string {
+  const isoMatch = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::\d{2})?/.exec(value);
+  if (!isoMatch) return value;
+  const [, datePart, timePart] = isoMatch;
+  if (datePart === flightDate) return timePart;
+  const [, month, day] = datePart.split('-').map(Number);
+  const shortDate = new Date(Date.UTC(2000, month - 1, day)).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+  return `${timePart} (${shortDate})`;
 }
 
-function EndpointDetails({ label, endpoint }: { label: string; endpoint: FlightEndpoint }) {
+function EndpointDetails({
+  label,
+  endpoint,
+  flightDate,
+}: {
+  label: string;
+  endpoint: FlightEndpoint;
+  flightDate: string;
+}) {
   const terminalGate = formatTerminalGate(endpoint);
   return (
     <div className={styles.detailBlock}>
@@ -45,13 +62,13 @@ function EndpointDetails({ label, endpoint }: { label: string; endpoint: FlightE
         {endpoint.scheduled ? (
           <div className={styles.detailRow}>
             <dt>Scheduled</dt>
-            <dd>{formatEndpointTime(endpoint.scheduled)}</dd>
+            <dd>{formatEndpointTime(endpoint.scheduled, flightDate)}</dd>
           </div>
         ) : null}
         {endpoint.actual ? (
           <div className={styles.detailRow}>
             <dt>Actual</dt>
-            <dd>{formatEndpointTime(endpoint.actual)}</dd>
+            <dd>{formatEndpointTime(endpoint.actual, flightDate)}</dd>
           </div>
         ) : null}
         {terminalGate ? (
@@ -212,8 +229,8 @@ export function FlightHistory({ flights }: { flights: Flight[] }) {
                   </summary>
 
                   <div className={styles.expanded}>
-                    <EndpointDetails label="Departure" endpoint={flight.departure} />
-                    <EndpointDetails label="Arrival" endpoint={flight.arrival} />
+                    <EndpointDetails label="Departure" endpoint={flight.departure} flightDate={flight.date} />
+                    <EndpointDetails label="Arrival" endpoint={flight.arrival} flightDate={flight.date} />
 
                     <div className={styles.detailBlock}>
                       <p className={styles.detailTitle}>Flight details</p>
