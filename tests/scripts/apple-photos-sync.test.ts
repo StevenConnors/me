@@ -117,4 +117,18 @@ describe('Apple Photos sync script', () => {
       duplicatePublicIds: ['p/a1'],
     }]);
   });
+
+  it('does not collapse distinct edited versions of the same UUID when checksums differ', () => {
+    const merges = planMediaDeduplication({
+      assets: [
+        { _id: 'orig', status: 'ready', resourceType: 'image', originalFilename: '11111111-2222-3333-4444-555555555555.jpg', checksum: 'etag-orig', bytes: 100, width: 10, height: 10, providerPublicId: 'p/orig', createdAt: new Date('2026-01-01') },
+        { _id: 'edit', status: 'ready', resourceType: 'image', originalFilename: '11111111-2222-3333-4444-555555555555.jpg', checksum: 'etag-edit', bytes: 120, width: 10, height: 10, providerPublicId: 'p/edit', createdAt: new Date('2026-01-02') },
+      ],
+      journal: {
+        '11111111-2222-3333-4444-555555555555@original': 'orig',
+        '11111111-2222-3333-4444-555555555555@edited-2': 'edit',
+      },
+    });
+    expect(merges).toEqual([]);
+  });
 });

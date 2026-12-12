@@ -46,11 +46,20 @@ export function planMediaDeduplication({ assets, referencedIds = new Set(), jour
     groups.set(key, set);
   };
 
-  // Signal 1: local upload journal has both pick:<uuid> and <uuid>@<version>.
+  const contentFingerprint = (asset) => (
+    asset.checksum
+      ? `etag:${asset.checksum}`
+      : `size:${asset.bytes}:${asset.width}x${asset.height}`
+  );
+
+  // Signal 1: local upload journal has both pick:<uuid> and <uuid>@<version> for identical content.
   for (const [key, mediaAssetId] of Object.entries(journal)) {
     if (typeof mediaAssetId !== 'string') continue;
-    if (key.startsWith('pick:')) link(`uuid:${key.slice(5)}`, mediaAssetId);
-    else if (key.includes('@')) link(`uuid:${key.slice(0, key.indexOf('@'))}`, mediaAssetId);
+    const asset = byId.get(mediaAssetId);
+    if (!asset) continue;
+    const fp = contentFingerprint(asset);
+    if (key.startsWith('pick:')) link(`uuid:${key.slice(5)}:${fp}`, mediaAssetId);
+    else if (key.includes('@')) link(`uuid:${key.slice(0, key.indexOf('@'))}:${fp}`, mediaAssetId);
   }
 
   // Signal 2: identical Apple Photos UUID filename + checksum (or bytes + dimensions).
@@ -58,10 +67,7 @@ export function planMediaDeduplication({ assets, referencedIds = new Set(), jour
     if (asset.status !== 'ready' || asset.resourceType !== 'image') continue;
     if (typeof asset.originalFilename !== 'string' || !UUID_FILENAME_PATTERN.test(asset.originalFilename)) continue;
     const base = asset.originalFilename.toLowerCase();
-    const fingerprint = asset.checksum
-      ? `file:${base}:etag:${asset.checksum}`
-      : `file:${base}:size:${asset.bytes}:${asset.width}x${asset.height}`;
-    link(fingerprint, asset._id);
+    link(`file:${base}:${contentFingerprint(asset)}`, asset._id);
   }
 
   // Merge overlapping groups (union-find via adjacency).
