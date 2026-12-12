@@ -55,11 +55,19 @@ export class ApplePhotosImportService {
   async manifest() {
     const photos = (await this.loadState())?.photos ?? [];
     const ready = await this.readyMediaIds(photos.map((photo) => photo.mediaAssetId));
-    return {
-      photos: photos
-        .filter((photo) => ready.has(photo.mediaAssetId))
-        .map(({ sourcePhotoId, sourceVersion, mediaAssetId }) => ({ sourcePhotoId, sourceVersion, mediaAssetId })),
-    };
+    const unique = new Map<string, { sourcePhotoId: string; sourceVersion: string; mediaAssetId: string }>();
+    for (const photo of photos) {
+      if (!ready.has(photo.mediaAssetId)) continue;
+      const key = `${photo.sourcePhotoId}\0${photo.sourceVersion}`;
+      if (!unique.has(key)) {
+        unique.set(key, {
+          sourcePhotoId: photo.sourcePhotoId,
+          sourceVersion: photo.sourceVersion,
+          mediaAssetId: photo.mediaAssetId,
+        });
+      }
+    }
+    return { photos: Array.from(unique.values()) };
   }
 
   async sync(
@@ -86,9 +94,10 @@ export class ApplePhotosImportService {
       // writes is repaired by the next sync instead of duplicating sections.
       // Cover tags are only marked as seen once the draft has them.
       const now = options.now ?? new Date();
-      const seenCovers = new Set((state?.photos ?? []).filter((photo) => photo.cover).map((photo) => photo.sourcePhotoId));
+      const coverKey = (photo: { sourceAlbumId?: string; sourcePhotoId: string }) => `${photo.sourceAlbumId ?? ''}\0${photo.sourcePhotoId}`;
+      const seenCovers = new Set((state?.photos ?? []).filter((photo) => photo.cover).map(coverKey));
       const pendingPhotos = plan.photos.map(({ cover: _cover, ...photo }) => (
-        seenCovers.has(photo.sourcePhotoId) ? { ...photo, cover: true } : photo
+        seenCovers.has(coverKey(photo)) ? { ...photo, cover: true } : photo
       ));
       await this.saveState(plan.albums, pendingPhotos, now);
 

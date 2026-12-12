@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { loadPublicPhotosPage } from '@/lib/photos/gallery';
+import { loadHomepagePhotos, loadPublicPhotosPage } from '@/lib/photos/gallery';
 import type { MediaAsset } from '@/lib/media/schemas';
 import type { PhotosPage } from '@/lib/photos/schemas';
 
@@ -100,6 +100,39 @@ describe('loadPublicPhotosPage', () => {
     expect(first.nextCursor).not.toBeNull();
     expect(second.items.map((item) => item.id)).toEqual(['three']);
     expect(second.nextCursor).toBeNull();
+  });
+
+  it('paginates cleanly by blockId when the same media asset appears in two albums', async () => {
+    const page: PhotosPage = {
+      _id: 'photos', schemaVersion: 1, draftVersion: 1,
+      draftDocument: { schemaVersion: 1, blocks: [] },
+      publishedDocument: {
+        schemaVersion: 1,
+        blocks: [
+          { id: 'sec-1', type: 'section', title: 'Japan' },
+          { id: 'block-a1', type: 'media', mediaAssetId: 'shared', decorative: true },
+          { id: 'sec-2', type: 'section', title: 'Night' },
+          { id: 'block-b1', type: 'media', mediaAssetId: 'shared', decorative: true },
+          { id: 'block-b2', type: 'media', mediaAssetId: 'only-night', decorative: true },
+        ],
+      },
+      createdAt: now, updatedAt: now, publishedAt: now,
+    };
+    const assets = new Map([['shared', media('shared')], ['only-night', media('only-night')]]);
+    const repository = {
+      findByIds: async (ids: Iterable<string>) => Array.from(ids).flatMap((id) => assets.get(id) ?? []),
+      listPhotos: async () => [],
+    };
+
+    const first = await loadPublicPhotosPage(page, repository, provider, { limit: 2 });
+    const second = await loadPublicPhotosPage(page, repository, provider, { limit: 2, cursor: first.nextCursor! });
+
+    expect(first.items.map((item) => item.blockId)).toEqual(['block-a1', 'block-b1']);
+    expect(second.items.map((item) => item.blockId)).toEqual(['block-b2']);
+    expect(second.nextCursor).toBeNull();
+
+    const homepage = await loadHomepagePhotos(page, repository, provider);
+    expect(homepage.map((item) => item.id)).toEqual(['shared', 'only-night']);
   });
 
   it('rejects a cursor after the published document changes', async () => {

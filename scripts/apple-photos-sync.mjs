@@ -80,10 +80,9 @@ export function buildSyncRequest(albums, known, manifest = { photos: [] }) {
 /** The Photos page limits, checked before any upload so a too-large folder uploads nothing. */
 export function assertWithinLimits(albums) {
   if (albums.length > MAX_ALBUMS) throw new Error(`The folder has ${albums.length} albums; the Photos page holds at most ${MAX_ALBUMS} albums.`);
-  const photos = new Set(albums.flatMap((album) => album.photos.map((photo) => photo.sourcePhotoId)));
-  const largest = Math.max(0, ...albums.map((album) => album.photos.length));
-  if (photos.size > MAX_PHOTOS || largest > MAX_PHOTOS) {
-    throw new Error(`The folder has ${Math.max(photos.size, largest)} photos; the Photos page holds at most ${MAX_PHOTOS} photos.`);
+  const placements = albums.reduce((total, album) => total + new Set(album.photos.map((photo) => photo.sourcePhotoId)).size, 0);
+  if (placements > MAX_PHOTOS) {
+    throw new Error(`The folder has ${placements} photos across albums; the Photos page holds at most ${MAX_PHOTOS} photos.`);
   }
 }
 

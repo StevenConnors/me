@@ -62,7 +62,7 @@ export const PhotosPageDocumentSchema = z
   .strict()
   .superRefine((document, context) => {
     const blockIds = new Set<string>();
-    const mediaIds = new Set<string>();
+    let albumMediaIds = new Set<string>();
     let sectionCount = 0;
     let mediaCount = 0;
 
@@ -78,18 +78,19 @@ export const PhotosPageDocumentSchema = z
 
       if (block.type === 'section') {
         sectionCount += 1;
+        albumMediaIds = new Set<string>();
         return;
       }
 
       mediaCount += 1;
-      if (mediaIds.has(block.mediaAssetId)) {
+      if (albumMediaIds.has(block.mediaAssetId)) {
         context.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['blocks', index, 'mediaAssetId'],
-          message: 'A media asset may appear only once on the Photos page',
+          message: 'A media asset may appear only once in an album',
         });
       }
-      mediaIds.add(block.mediaAssetId);
+      albumMediaIds.add(block.mediaAssetId);
     });
 
     if (mediaCount > 500) {

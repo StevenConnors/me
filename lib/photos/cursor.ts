@@ -3,11 +3,13 @@ import 'server-only';
 import { z } from 'zod';
 
 import { MediaIdSchema } from '@/lib/media/schemas';
+import { PhotosBlockIdSchema } from '@/lib/photos/schemas';
 
 const GalleryCursorSchema = z.object({
   version: z.literal(1),
   publishedAt: z.string().datetime(),
   mediaAssetId: MediaIdSchema,
+  blockId: PhotosBlockIdSchema.optional(),
 }).strict();
 
 export type GalleryCursor = z.infer<typeof GalleryCursorSchema>;

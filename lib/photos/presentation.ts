@@ -8,6 +8,7 @@ export type PublicPhotoSectionBreak = { title?: string; text?: string };
 
 type PublicPhotoBase = {
   id: string;
+  blockId?: string;
   source: string;
   alt: string;
   width: number;
@@ -51,6 +52,7 @@ function isBookkeepingTag(tag: string): boolean {
 function publicPhotoFromAsset(
   asset: MediaAsset,
   options: {
+    blockId?: string;
     caption?: string;
     altText?: string;
     decorative?: boolean;
@@ -105,6 +107,7 @@ function publicPhotoFromAsset(
     })();
   return {
     id: asset._id,
+    ...(options.blockId ? { blockId: options.blockId } : {}),
     ...mediaUrls,
     alt: options.decorative ? '' : options.altText ?? options.caption ?? asset.altText ?? asset.caption ?? asset.originalFilename,
     width: asset.width,
@@ -156,6 +159,7 @@ export function resolvePublishedPhotos(
 
     photos.push(publicPhotoFromAsset(asset, {
       provider,
+      blockId: block.id,
       decorative: block.decorative,
       ...(block.caption ? { caption: block.caption } : {}),
       ...(block.altText ? { altText: block.altText } : {}),
