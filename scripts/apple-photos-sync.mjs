@@ -254,7 +254,7 @@ async function uploadExportedFromStdin(api, apply) {
       const mediaAssetId = await uploadJpeg(api, file.path);
       const key = sourceKey(file);
       journal[key] = mediaAssetId;
-      delete journal[`pick:${file.sourcePhotoId}`];
+      if (file.sourceVersion === 'original') delete journal[`pick:${file.sourcePhotoId}`];
       await writeJournal(journal);
       toRegister.push({ sourcePhotoId: file.sourcePhotoId, sourceVersion: file.sourceVersion, mediaAssetId });
       console.log(`Uploaded ${file.sourcePhotoId} -> ${mediaAssetId} (${Math.round((await stat(file.path)).size / 1024)} KB)`);
