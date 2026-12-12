@@ -11,7 +11,7 @@ import styles from './photos-workspace.module.css';
 const LibraryMediaItemSchema = z.object({
   _id: z.string(),
   originalFilename: z.string(),
-  previewUrl: z.string(),
+  previewUrl: z.string().optional(),
   resourceType: z.enum(['image', 'video']),
   width: z.number(),
   height: z.number(),
@@ -209,8 +209,12 @@ export function PhotosLibraryPanel({ albums, placedCounts, onAddToAlbum, onClose
                   onChange={() => toggleSelection(item._id)}
                   type="checkbox"
                 />
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img alt={item.altText || item.originalFilename} loading="lazy" src={item.previewUrl} />
+                {item.previewUrl ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img alt={item.altText || item.originalFilename} loading="lazy" src={item.previewUrl} />
+                ) : (
+                  <span className={styles.libraryEmpty}>Preview unavailable</span>
+                )}
                 <span className={styles.libraryCardMeta}>
                   <strong>{item.originalFilename}</strong>
                   <small>
