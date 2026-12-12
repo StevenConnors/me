@@ -599,12 +599,15 @@ export function PhotosWorkspace({
       captureDate: item.captureDate,
       caption: item.caption,
       altText: item.altText,
+      source: item.previewUrl || undefined,
       resourceType: item.resourceType,
     }));
     setMedia((current) => [...current, ...selected.filter((asset) => !current.some((known) => known.id === asset.id))]);
     setLoadedMediaIds((current) => {
       const next = new Set(current);
-      selected.forEach((asset) => next.add(asset.id));
+      selected.forEach((asset) => {
+        if (asset.source) next.add(asset.id);
+      });
       return next;
     });
     const { document: next, focusBlockId } = addMediaToAlbum(readDraft(), target, selected, newBlockId);
