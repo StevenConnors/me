@@ -488,8 +488,8 @@ export function CrapsWebGLStage({
     }
 
     setWebglUnavailable(false);
-    const width = Math.max(300, container.clientWidth);
-    const height = Math.max(220, container.clientHeight);
+    const width = Math.max(240, container.clientWidth);
+    const height = Math.max(120, container.clientHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height);
     renderer.shadowMap.enabled = true;
@@ -775,17 +775,21 @@ export function CrapsWebGLStage({
 
     const handleResize = () => {
       if (!container || !renderer) return;
-      const w = Math.max(300, container.clientWidth);
-      const h = Math.max(220, container.clientHeight);
+      const w = Math.max(240, container.clientWidth);
+      const h = Math.max(120, container.clientHeight);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
     };
     window.addEventListener('resize', handleResize);
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(handleResize) : null;
+    resizeObserver?.observe(container);
 
     return () => {
       window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', handleResize);
+      resizeObserver?.disconnect();
       feltTexture.dispose();
       dieTextures.forEach((t) => t.dispose());
       dieMaterials.forEach((m) => m.dispose());
