@@ -954,12 +954,24 @@
   margin-top: 2px;
 }
 
+@keyframes chipPopIn {
+  0% {
+    transform: scale(0.72) translateY(-6px);
+    opacity: 0.4;
+  }
+  100% {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+
 .casinoChipWrap {
   display: inline-flex;
   flex-direction: column;
   align-items: center;
   gap: 2px;
   max-width: 100%;
+  animation: chipPopIn 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .casinoChipName {
@@ -1141,6 +1153,115 @@
   color: #1a1202;
   font-size: 12px;
   font-weight: 900;
+}
+
+/* Pokémon GO-style Live Swipe Aim Arc & Power Gauge */
+.aimOverlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-bottom: 12px;
+}
+
+.aimSvg {
+  width: min(320px, 85%);
+  height: 75%;
+  filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.75));
+}
+
+.aimPowerPill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(5, 22, 15, 0.88);
+  border: 1.5px solid rgba(244, 214, 128, 0.65);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+}
+
+.aimLabelSoft {
+  font-size: 11px;
+  font-weight: 900;
+  color: #fbbf24;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.aimLabelSweet {
+  font-size: 11px;
+  font-weight: 900;
+  color: #34d399;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.aimLabelHot {
+  font-size: 11px;
+  font-weight: 900;
+  color: #f87171;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.aimPowerTrack {
+  width: 96px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+
+.aimPowerFill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 40ms linear;
+}
+
+.foulBannerHot,
+.foulBannerSoft {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  width: min(92%, 520px);
+  padding: 8px 14px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 800;
+  text-align: center;
+  pointer-events: none;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.65);
+}
+
+.foulBannerHot {
+  background: rgba(127, 29, 29, 0.94);
+  border: 1.5px solid #f87171;
+  color: #fef2f2;
+}
+
+.foulBannerSoft {
+  background: rgba(120, 53, 15, 0.94);
+  border: 1.5px solid #fbbf24;
+  color: #fffbeb;
+}
+
+.swipePromptBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(212, 175, 55, 0.24), rgba(52, 211, 153, 0.2));
+  border: 1.5px solid rgba(240, 210, 122, 0.75);
+  color: #fff6d6;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
 }
 
 .webglResultOverlay {

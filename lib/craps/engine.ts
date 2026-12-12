@@ -1,5 +1,3 @@
-import { randomBytes, randomInt } from 'node:crypto';
-
 import { parseDealerCommand } from './nlp';
 import {
   BET_LABELS,
@@ -28,8 +26,26 @@ export class CrapsRuleError extends Error {
 
 const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
+function secureRandomBytes(length: number): Uint8Array {
+  const bytes = new Uint8Array(length);
+  globalThis.crypto.getRandomValues(bytes);
+  return bytes;
+}
+
+function secureRandomInt(minInclusive: number, maxExclusive: number): number {
+  const range = maxExclusive - minInclusive;
+  const maxUnbiased = Math.floor(0x100000000 / range) * range;
+  const buf = new Uint32Array(1);
+  let val = 0;
+  do {
+    globalThis.crypto.getRandomValues(buf);
+    val = buf[0];
+  } while (val >= maxUnbiased);
+  return minInclusive + (val % range);
+}
+
 export function generateRoomId(): string {
-  const bytes = randomBytes(6);
+  const bytes = secureRandomBytes(6);
   let out = '';
   for (let i = 0; i < 6; i += 1) {
     out += ROOM_ALPHABET[bytes[i] % ROOM_ALPHABET.length];
@@ -38,7 +54,12 @@ export function generateRoomId(): string {
 }
 
 function makeId(prefix: string): string {
-  return `${prefix}_${randomBytes(5).toString('hex')}`;
+  const bytes = secureRandomBytes(5);
+  let hex = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    hex += bytes[i].toString(16).padStart(2, '0');
+  }
+  return `${prefix}_${hex}`;
 }
 
 function appendLog(room: CrapsRoom, message: string): string[] {
@@ -336,8 +357,8 @@ function resolveRoll(
     );
   }
 
-  const die1 = allowForcedDice && forcedDice ? forcedDice[0] : randomInt(1, 7);
-  const die2 = allowForcedDice && forcedDice ? forcedDice[1] : randomInt(1, 7);
+  const die1 = allowForcedDice && forcedDice ? forcedDice[0] : secureRandomInt(1, 7);
+  const die2 = allowForcedDice && forcedDice ? forcedDice[1] : secureRandomInt(1, 7);
   const total = die1 + die2;
   const isHard = die1 === die2;
   const phaseBefore = room.phase;
