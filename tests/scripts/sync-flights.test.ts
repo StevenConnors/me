@@ -73,7 +73,7 @@ describe('scripts/sync-flights.mjs', () => {
       await writeFile(targetPath, JSON.stringify([FLIGHT_A], null, 2), 'utf8');
       await writeFile(
         incomingPath,
-        JSON.stringify([FLIGHT_B, { ...FLIGHT_A, notes: 'Updated note' }], null, 2),
+        JSON.stringify([{ ...FLIGHT_B, id: '' }, { ...FLIGHT_A, notes: 'Updated note' }], null, 2),
         'utf8',
       );
 

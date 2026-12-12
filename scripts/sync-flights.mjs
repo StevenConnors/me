@@ -38,7 +38,7 @@ function normalizeIncomingFlight(item) {
     ? { ...item.arrival, airport: enrichAirport(item.arrival.airport) }
     : item.arrival;
 
-  let id = item.id;
+  let id = typeof item.id === 'string' && item.id.trim().length > 0 ? item.id.trim() : null;
   if (
     !id &&
     typeof item.date === 'string' &&
@@ -55,8 +55,8 @@ function normalizeIncomingFlight(item) {
   }
 
   return {
-    ...(id ? { id } : {}),
     ...item,
+    ...(id ? { id } : {}),
     departure,
     arrival,
   };
