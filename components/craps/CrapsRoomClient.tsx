@@ -99,6 +99,8 @@ export function CrapsRoomClient({ initialRoom }: CrapsRoomClientProps) {
   const seenRollIdRef = useRef<string | null>(initialRoom.lastRoll?.id ?? null);
   const betQueueRef = useRef<Promise<void>>(Promise.resolve());
   const nextPendingIdRef = useRef(0);
+  const inFlightBetsCountRef = useRef(0);
+  const deferredSseRoomRef = useRef<CrapsRoom | null>(null);
 
   // Compute instant optimistic display room from authoritative serverRoom + queued local bets
   const room = useMemo(() => {
@@ -149,7 +151,16 @@ export function CrapsRoomClient({ initialRoom }: CrapsRoomClientProps) {
       if (closed) return;
       try {
         const nextRoom = JSON.parse((event as MessageEvent<string>).data) as CrapsRoom;
-        setServerRoom((prev) => (nextRoom.version >= prev.version ? nextRoom : prev));
+        if (inFlightBetsCountRef.current > 0) {
+          if (
+            !deferredSseRoomRef.current ||
+            nextRoom.version >= deferredSseRoomRef.current.version
+          ) {
+            deferredSseRoomRef.current = nextRoom;
+          }
+        } else {
+          setServerRoom((prev) => (nextRoom.version >= prev.version ? nextRoom : prev));
+        }
         setConnected(true);
       } catch {
         // Ignore malformed frame
@@ -247,32 +258,60 @@ export function CrapsRoomClient({ initialRoom }: CrapsRoomClientProps) {
 
       playChipClick();
       const pendingId = `bet-${++nextPendingIdRef.current}`;
+      inFlightBetsCountRef.current += 1;
       setPendingBets((prev) => [...prev, { id: pendingId, action }]);
 
       betQueueRef.current = betQueueRef.current
         .then(async () => {
+          let nextAuthoritativeRoom: CrapsRoom | null = null;
+          let nextDealerReply: string | null = null;
+          let nextError: string | null = null;
           try {
             const { ok, data } = await postActionRequest(action);
             if (!ok || !data.room) {
-              setError(data.error ?? 'Bet could not be placed.');
-              return;
-            }
-            if (data.playerToken) {
-              saveRoomPlayerToken(data.room.roomId, data.playerToken);
-            }
-            setServerRoom((prev) =>
-              data.room && data.room.version >= prev.version ? data.room : prev,
-            );
-            if (data.dealerReply) {
-              setDealerReply(data.dealerReply);
+              nextError = data.error ?? 'Bet could not be placed.';
+            } else {
+              if (data.playerToken) {
+                saveRoomPlayerToken(data.room.roomId, data.playerToken);
+              }
+              nextAuthoritativeRoom = data.room;
+              if (data.dealerReply) {
+                nextDealerReply = data.dealerReply;
+              }
             }
           } catch {
-            setError('Connection error — bet could not be synced.');
-          } finally {
-            setPendingBets((prev) => prev.filter((item) => item.id !== pendingId));
+            nextError = 'Connection error — bet could not be synced.';
+          }
+
+          inFlightBetsCountRef.current = Math.max(0, inFlightBetsCountRef.current - 1);
+          const deferred =
+            inFlightBetsCountRef.current === 0 ? deferredSseRoomRef.current : null;
+          if (inFlightBetsCountRef.current === 0) {
+            deferredSseRoomRef.current = null;
+          }
+          const reconciledRoom =
+            nextAuthoritativeRoom && deferred
+              ? deferred.version >= nextAuthoritativeRoom.version
+                ? deferred
+                : nextAuthoritativeRoom
+              : nextAuthoritativeRoom ?? deferred;
+
+          // Batch pending removal + serverRoom update synchronously so bankroll never double-debits
+          setPendingBets((prev) => prev.filter((item) => item.id !== pendingId));
+          if (reconciledRoom) {
+            setServerRoom((prev) =>
+              reconciledRoom.version >= prev.version ? reconciledRoom : prev,
+            );
+          }
+          if (nextDealerReply) {
+            setDealerReply(nextDealerReply);
+          }
+          if (nextError) {
+            setError(nextError);
           }
         })
         .catch(() => {
+          inFlightBetsCountRef.current = Math.max(0, inFlightBetsCountRef.current - 1);
           setPendingBets((prev) => prev.filter((item) => item.id !== pendingId));
         });
     },

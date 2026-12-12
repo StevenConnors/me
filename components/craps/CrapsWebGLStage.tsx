@@ -154,70 +154,319 @@ function createFeltTexture(): THREE.CanvasTexture {
   canvas.height = height;
   const ctx = canvas.getContext('2d');
   if (ctx) {
+    // Deep authentic Vegas teal-forest baize felt
     const grad = ctx.createRadialGradient(
       width * 0.5,
-      height * 0.45,
+      height * 0.48,
       60,
       width * 0.5,
       height * 0.5,
-      width * 0.65,
+      width * 0.72,
     );
-    grad.addColorStop(0, '#166b4c');
-    grad.addColorStop(0.55, '#0e4c35');
-    grad.addColorStop(1, '#083021');
+    grad.addColorStop(0, '#195a49');
+    grad.addColorStop(0.62, '#134638');
+    grad.addColorStop(1, '#0b2d24');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, width, height);
 
     // Subtle baize weave grain
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.025)';
-    for (let y = 0; y < height; y += 6) {
-      for (let x = (y % 12 === 0 ? 0 : 3); x < width; x += 6) {
-        ctx.fillRect(x, y, 2, 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.024)';
+    for (let y = 0; y < height; y += 5) {
+      for (let x = y % 10 === 0 ? 0 : 2; x < width; x += 5) {
+        ctx.fillRect(x, y, 1.5, 1.5);
       }
     }
 
-    // Authentic painted gold/cream craps layout lines on the 3D table felt
-    ctx.strokeStyle = 'rgba(244, 214, 128, 0.55)';
-    ctx.lineWidth = 5;
-    ctx.strokeRect(56, 56, width - 112, height - 112);
+    const lineWhite = 'rgba(242, 247, 243, 0.86)';
+    const yellow = '#f6d32d';
+    const red = '#dc2626';
+    const orange = '#ea580c';
 
-    // Point boxes near far end
-    const boxY = 120;
-    const boxH = 170;
-    const boxW = (width - 180) / 6;
-    const labels = ['4', '5', 'SIX', 'EIGHT', '9', '10'];
-    ctx.font = 'bold 46px Georgia, serif';
+    // Helper: draw mini yellow die icon (used for Don't Pass / Don't Come Bar 6-6 & center props)
+    const drawMiniDie = (cx: number, cy: number, size: number, pips: number) => {
+      ctx.fillStyle = yellow;
+      ctx.fillRect(cx - size / 2, cy - size / 2, size, size);
+      ctx.strokeStyle = '#112a22';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(cx - size / 2, cy - size / 2, size, size);
+      ctx.fillStyle = '#111827';
+      const r = size * 0.1;
+      const off = size * 0.25;
+      const pts: Array<[number, number]> =
+        pips === 6
+          ? [
+              [-off, -off],
+              [off, -off],
+              [-off, 0],
+              [off, 0],
+              [-off, off],
+              [off, off],
+            ]
+          : pips === 4
+            ? [
+                [-off, -off],
+                [off, -off],
+                [-off, off],
+                [off, off],
+              ]
+            : pips === 5
+              ? [
+                  [-off, -off],
+                  [off, -off],
+                  [0, 0],
+                  [-off, off],
+                  [off, off],
+                ]
+              : pips === 3
+                ? [
+                    [-off, -off],
+                    [0, 0],
+                    [off, off],
+                  ]
+                : pips === 2
+                  ? [
+                      [-off, -off],
+                      [off, off],
+                    ]
+                  : [[0, 0]];
+      for (const [px, py] of pts) {
+        ctx.beginPath();
+        ctx.arc(cx + px, cy + py, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    };
+
+    // --- 1. FAR CENTER PROPOSITION BOXES (top of felt near pyramid wall) ---
+    const propX = 210;
+    const propY = 46;
+    const propW = 604;
+    const propH = 212;
+    ctx.strokeStyle = lineWhite;
+    ctx.lineWidth = 3.5;
+    ctx.strokeRect(propX, propY, propW, propH);
+
+    // Any Seven banner
+    ctx.strokeRect(propX, propY, propW, 44);
+    ctx.fillStyle = red;
+    ctx.font = 'bold 28px Georgia, serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    labels.forEach((lbl, i) => {
-      const bx = 90 + i * boxW;
-      ctx.strokeStyle = 'rgba(244, 214, 128, 0.55)';
-      ctx.lineWidth = 4;
-      ctx.strokeRect(bx, boxY, boxW, boxH);
-      ctx.fillStyle = 'rgba(255, 246, 214, 0.62)';
-      ctx.fillText(lbl, bx + boxW / 2, boxY + boxH / 2);
+    ctx.fillText('Any Seven', propX + propW / 2, propY + 23);
+    ctx.fillStyle = lineWhite;
+    ctx.font = 'bold 16px sans-serif';
+    ctx.fillText('4 to 1', propX + 70, propY + 23);
+    ctx.fillText('4 to 1', propX + propW - 70, propY + 23);
+
+    // Yellow Hardways & Horn grid (2 rows x 4 cols)
+    const cellW = propW / 4;
+    const cellH = 62;
+    const propPairs: Array<[number, number, string]> = [
+      [2, 2, '7 to 1'],
+      [5, 5, '7 to 1'],
+      [3, 3, '9 to 1'],
+      [4, 4, '9 to 1'],
+      [1, 1, '30 to 1'],
+      [6, 6, '30 to 1'],
+      [1, 2, '15 to 1'],
+      [5, 6, '15 to 1'],
+    ];
+    propPairs.forEach(([a, b, odds], idx) => {
+      const col = idx % 4;
+      const row = Math.floor(idx / 4);
+      const cx = propX + col * cellW;
+      const cy = propY + 44 + row * cellH;
+      ctx.strokeStyle = lineWhite;
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(cx, cy, cellW, cellH);
+      drawMiniDie(cx + cellW * 0.34, cy + 24, 24, a);
+      drawMiniDie(cx + cellW * 0.66, cy + 24, 24, b);
+      ctx.fillStyle = lineWhite;
+      ctx.font = 'bold 13px sans-serif';
+      ctx.fillText(odds, cx + cellW / 2, cy + 50);
     });
 
-    // COME band
-    ctx.strokeRect(90, 325, width - 180, 150);
-    ctx.fillStyle = 'rgba(244, 214, 128, 0.34)';
-    ctx.font = 'bold 74px Georgia, serif';
-    ctx.fillText('C O M E', width / 2, 402);
+    // Any Craps banner at bottom of prop box
+    const crapsY = propY + 44 + cellH * 2;
+    ctx.strokeStyle = lineWhite;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(propX, crapsY, propW, 44);
+    ctx.fillStyle = red;
+    ctx.font = 'bold 26px Georgia, serif';
+    ctx.fillText('Any Craps', propX + propW / 2, crapsY + 23);
+    ctx.fillStyle = lineWhite;
+    ctx.font = 'bold 16px sans-serif';
+    ctx.fillText('7 to 1', propX + 70, crapsY + 23);
+    ctx.fillText('7 to 1', propX + propW - 70, crapsY + 23);
 
-    // FIELD band
-    ctx.strokeRect(90, 505, width - 180, 140);
-    ctx.fillStyle = 'rgba(255, 246, 214, 0.45)';
+    // --- 2. MAIN SHOOTER-SIDE CRAPS LAYOUT (matches reference Vegas table) ---
+    const leftX = 76;
+    const rightX = 948;
+    const topY = 296;
+    const botY = 934;
+
+    // Outer PASS LINE L-wrap frame (left lane + bottom lane curving around corner)
+    ctx.strokeStyle = lineWhite;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(leftX, topY);
+    ctx.lineTo(rightX, topY);
+    ctx.lineTo(rightX, botY);
+    ctx.lineTo(leftX + 110, botY);
+    ctx.quadraticCurveTo(leftX, botY, leftX, botY - 110);
+    ctx.closePath();
+    ctx.stroke();
+
+    // Inner PASS LINE boundary
+    const passW = 74;
+    ctx.beginPath();
+    ctx.moveTo(leftX + passW, topY);
+    ctx.lineTo(leftX + passW, botY - 125);
+    ctx.quadraticCurveTo(leftX + passW, botY - passW, leftX + 145, botY - passW);
+    ctx.lineTo(rightX, botY - passW);
+    ctx.stroke();
+
+    // PASS LINE text along left rail and bottom rail
+    ctx.save();
+    ctx.translate(leftX + passW / 2, topY + 235);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillStyle = lineWhite;
     ctx.font = 'bold 34px Georgia, serif';
-    ctx.fillText('2  •  3  •  4  •  9  •  10  •  11  •  12', width / 2, 576);
+    ctx.fillText('P A S S   L I N E', 0, 0);
+    ctx.restore();
 
-    // PASS LINE near shooter
-    ctx.strokeRect(90, 680, width - 180, 120);
-    ctx.fillStyle = 'rgba(244, 214, 128, 0.48)';
-    ctx.font = 'bold 44px Georgia, serif';
-    ctx.fillText('P A S S   L I N E', width / 2, 742);
+    ctx.fillStyle = lineWhite;
+    ctx.font = 'bold 36px Georgia, serif';
+    ctx.fillText('P A S S   L I N E', (leftX + 145 + rightX) / 2, botY - passW / 2 + 2);
+
+    // DON'T PASS BAR (inside Pass Line along bottom & left)
+    const dpY = botY - passW - 58;
+    const dpX = leftX + passW + 58;
+    ctx.strokeStyle = lineWhite;
+    ctx.lineWidth = 3.5;
+    ctx.strokeRect(leftX + passW, topY, 58, dpY - topY);
+    ctx.strokeRect(dpX + 145, dpY, rightX - (dpX + 145), 58);
+
+    ctx.save();
+    ctx.translate(leftX + passW + 29, topY + 200);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillStyle = yellow;
+    ctx.font = 'bold 22px Georgia, serif';
+    ctx.fillText("Don't Pass Bar", 0, 0);
+    ctx.restore();
+    drawMiniDie(leftX + passW + 29, topY + 370, 22, 6);
+    drawMiniDie(leftX + passW + 29, topY + 402, 22, 6);
+
+    ctx.fillStyle = yellow;
+    ctx.font = 'bold 26px Georgia, serif';
+    ctx.fillText("Don't Pass Bar", dpX + 340, dpY + 30);
+    drawMiniDie(dpX + 495, dpY + 29, 26, 6);
+    drawMiniDie(dpX + 528, dpY + 29, 26, 6);
+
+    // BIG 6 & BIG 8 corner diagonal triangle
+    ctx.strokeStyle = lineWhite;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(leftX + passW, dpY);
+    ctx.lineTo(dpX + 145, dpY);
+    ctx.lineTo(dpX + 145, botY - passW);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(leftX + passW + 40, dpY + 6);
+    ctx.lineTo(dpX + 145, dpY + 58);
+    ctx.stroke();
+
+    ctx.fillStyle = red;
+    ctx.font = 'bold 56px Georgia, serif';
+    ctx.fillText('6', leftX + passW + 56, dpY + 34);
+    ctx.fillText('8', leftX + passW + 132, dpY + 34);
+    ctx.fillStyle = lineWhite;
+    ctx.font = 'bold 16px sans-serif';
+    ctx.fillText('BIG', leftX + passW + 94, dpY + 34);
+
+    // POINT BOXES along right side (4, 5, SIX, 8, NINE, 10 + Don't Come Bar)
+    const ptLeft = rightX - 188;
+    const ptW = 188;
+    const ptRows = ['4', '5', 'SIX', '8', 'NINE', '10', "DON'T COME"];
+    const ptRowH = (dpY - topY) / ptRows.length;
+    ptRows.forEach((label, idx) => {
+      const ry = topY + idx * ptRowH;
+      ctx.strokeStyle = lineWhite;
+      ctx.lineWidth = 3.5;
+      ctx.strokeRect(ptLeft, ry, ptW, ptRowH);
+      // Inner place-bet divider line
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(ptLeft, ry + ptRowH * 0.24);
+      ctx.lineTo(ptLeft + ptW, ry + ptRowH * 0.24);
+      ctx.stroke();
+
+      if (idx === ptRows.length - 1) {
+        ctx.fillStyle = yellow;
+        ctx.font = 'bold 20px Georgia, serif';
+        ctx.fillText("Don't Come", ptLeft + ptW * 0.5, ry + ptRowH * 0.45);
+        drawMiniDie(ptLeft + ptW * 0.38, ry + ptRowH * 0.78, 20, 6);
+        drawMiniDie(ptLeft + ptW * 0.62, ry + ptRowH * 0.78, 20, 6);
+      } else {
+        ctx.fillStyle = yellow;
+        ctx.font = 'bold 42px Georgia, serif';
+        ctx.fillText(label, ptLeft + ptW / 2, ry + ptRowH * 0.64);
+      }
+    });
+
+    // FIELD & COME vertical lanes between Don't Pass and Point Boxes
+    const midLeft = leftX + passW + 58;
+    const midRight = ptLeft;
+    const midW = midRight - midLeft;
+    const fieldW = midW * 0.48;
+
+    // FIELD box
+    ctx.strokeStyle = lineWhite;
+    ctx.lineWidth = 3.5;
+    ctx.strokeRect(midLeft, topY, fieldW, dpY - topY);
+
+    ctx.save();
+    ctx.translate(midLeft + fieldW * 0.28, topY + (dpY - topY) / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillStyle = orange;
+    ctx.font = 'bold 42px Georgia, serif';
+    ctx.fillText('F I E L D', 0, 0);
+    ctx.restore();
+
+    const fieldNums = ['2', '3', '4', '9', '10', '11', '12'];
+    const fieldStep = (dpY - topY - 40) / fieldNums.length;
+    fieldNums.forEach((n, i) => {
+      const fy = topY + 28 + i * fieldStep + fieldStep * 0.35;
+      const fx = midLeft + fieldW * 0.68;
+      if (n === '2' || n === '12') {
+        ctx.strokeStyle = orange;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(fx, fy, 24, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = yellow;
+        ctx.font = 'bold 28px Georgia, serif';
+        ctx.fillText(n, fx, fy + 1);
+      } else {
+        ctx.fillStyle = orange;
+        ctx.font = 'bold 30px Georgia, serif';
+        ctx.fillText(n, fx, fy + 1);
+      }
+    });
+
+    // COME box
+    ctx.strokeStyle = lineWhite;
+    ctx.lineWidth = 3.5;
+    ctx.strokeRect(midLeft + fieldW, topY, midW - fieldW, dpY - topY);
+    ctx.save();
+    ctx.translate(midLeft + fieldW + (midW - fieldW) / 2, topY + (dpY - topY) / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillStyle = red;
+    ctx.font = 'bold 76px Georgia, serif';
+    ctx.fillText('C O M E', 0, 0);
+    ctx.restore();
   }
   const tex = new THREE.CanvasTexture(canvas);
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
@@ -578,26 +827,26 @@ export function CrapsWebGLStage({
     scene.fog = new THREE.Fog('#06150f', 9, 19);
 
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 40);
-    camera.position.set(0, 3.6, 5.4);
-    camera.lookAt(0, 0.25, 0.8);
+    camera.position.set(0, 4.05, 5.75);
+    camera.lookAt(0, 0.2, 0.45);
 
-    // Casino overhead lighting
-    const hemiLight = new THREE.HemisphereLight('#fff4d6', '#0b2d1f', 0.72);
+    // Authentic Vegas overhead craps-table lighting
+    const hemiLight = new THREE.HemisphereLight('#fff5dc', '#0b2c23', 0.78);
     scene.add(hemiLight);
 
-    const spot = new THREE.SpotLight('#fff5db', 68, 22, Math.PI * 0.38, 0.45, 1.4);
-    spot.position.set(0.6, 8.2, 2.2);
+    const spot = new THREE.SpotLight('#fff6e0', 74, 24, Math.PI * 0.42, 0.48, 1.35);
+    spot.position.set(0.4, 8.6, 2.0);
     spot.castShadow = true;
     spot.shadow.mapSize.width = 1024;
     spot.shadow.mapSize.height = 1024;
     spot.shadow.bias = -0.0005;
     scene.add(spot);
 
-    const rimLight = new THREE.PointLight('#f5c85b', 14, 14, 1.8);
-    rimLight.position.set(-3.4, 3.5, -2.8);
+    const rimLight = new THREE.PointLight('#f5c85b', 16, 15, 1.7);
+    rimLight.position.set(-3.6, 3.6, -2.9);
     scene.add(rimLight);
 
-    // 1. Emerald Baize Felt Surface
+    // 1. Authentic Vegas Baize Felt Surface
     const feltTexture = createFeltTexture();
     const feltGeo = new THREE.PlaneGeometry(7.2, 8.2);
     const feltMat = new THREE.MeshStandardMaterial({
@@ -610,23 +859,28 @@ export function CrapsWebGLStage({
     feltMesh.receiveShadow = true;
     scene.add(feltMesh);
 
-    // 2. Dark Mahogany Wood Rails + Brass Trim
+    // 2. Varnished Mahogany Wood Rails + Chip Groove Slots + Padded Black Leather Armrest
     const woodMat = new THREE.MeshStandardMaterial({
-      color: '#4a1f10',
-      roughness: 0.35,
-      metalness: 0.15,
+      color: '#6b2716',
+      roughness: 0.3,
+      metalness: 0.14,
     });
-    const brassMat = new THREE.MeshStandardMaterial({
-      color: '#d9b34a',
-      roughness: 0.28,
-      metalness: 0.78,
+    const woodDarkMat = new THREE.MeshStandardMaterial({
+      color: '#43170c',
+      roughness: 0.38,
+      metalness: 0.1,
+    });
+    const leatherMat = new THREE.MeshStandardMaterial({
+      color: '#171c22',
+      roughness: 0.52,
+      metalness: 0.12,
     });
 
     const railConfigs: Array<[number, number, number, number, number, number]> = [
-      [0, 0.65, -3.75, 7.8, 1.3, 0.55], // back rail
-      [-3.75, 0.65, 0, 0.55, 1.3, 8.0], // left rail
-      [3.75, 0.65, 0, 0.55, 1.3, 8.0], // right rail
-      [0, 0.45, 3.85, 7.8, 0.9, 0.45], // near rail
+      [0, 0.66, -3.76, 7.9, 1.32, 0.56], // back mahogany wall
+      [-3.76, 0.66, 0, 0.56, 1.32, 8.05], // left mahogany wall
+      [3.76, 0.66, 0, 0.56, 1.32, 8.05], // right mahogany wall
+      [0, 0.44, 3.86, 7.9, 0.88, 0.48], // near shooter rail
     ];
     for (const [x, y, z, w, h, d] of railConfigs) {
       const rail = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), woodMat);
@@ -636,33 +890,112 @@ export function CrapsWebGLStage({
       scene.add(rail);
     }
 
-    const brassTrim = new THREE.Mesh(new THREE.BoxGeometry(7.3, 0.07, 0.07), brassMat);
-    brassTrim.position.set(0, 1.32, -3.48);
-    scene.add(brassTrim);
+    // Recessed mahogany chip-tray grooves along left & right player rails
+    for (const sideX of [-3.76, 3.76]) {
+      const groove = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, 7.4), woodDarkMat);
+      groove.position.set(sideX, 1.31, 0);
+      scene.add(groove);
+      for (let dz = -3.0; dz <= 3.0; dz += 1.5) {
+        const divider = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.18, 0.08), woodMat);
+        divider.position.set(sideX, 1.34, dz);
+        scene.add(divider);
+      }
+    }
 
-    // 3. Iconic Diamond-Pyramid Rubber Backwall
+    // Outer padded dark leather armrest rails
+    const armrestConfigs: Array<[number, number, number, number, number, number]> = [
+      [0, 1.35, -4.12, 8.7, 0.24, 0.34],
+      [-4.14, 1.35, 0, 0.34, 0.24, 8.6],
+      [4.14, 1.35, 0, 0.34, 0.24, 8.6],
+    ];
+    for (const [x, y, z, w, h, d] of armrestConfigs) {
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), leatherMat);
+      pad.position.set(x, y, z);
+      pad.castShadow = true;
+      scene.add(pad);
+    }
+
+    // 3. Authentic Dark Rubber Diamond-Pyramid Bumper Wall (back + far side cheeks)
     const rubberMat = new THREE.MeshStandardMaterial({
-      color: '#8e1b24',
-      roughness: 0.62,
+      color: '#202d2a',
+      roughness: 0.68,
       metalness: 0.08,
     });
-    const backWallPlate = new THREE.Mesh(new THREE.BoxGeometry(6.95, 1.15, 0.14), rubberMat);
-    backWallPlate.position.set(0, 0.58, -3.42);
+    const backWallPlate = new THREE.Mesh(new THREE.BoxGeometry(6.98, 1.18, 0.14), rubberMat);
+    backWallPlate.position.set(0, 0.59, -3.44);
     backWallPlate.receiveShadow = true;
     scene.add(backWallPlate);
 
-    const pyramidGeo = new THREE.ConeGeometry(0.16, 0.22, 4);
+    const pyramidGeo = new THREE.ConeGeometry(0.15, 0.2, 4);
     const pyramidGroup = new THREE.Group();
-    for (let row = 0; row < 3; row += 1) {
+    for (let row = 0; row < 4; row += 1) {
       for (let col = -11; col <= 11; col += 1) {
         const pyr = new THREE.Mesh(pyramidGeo, rubberMat);
         pyr.rotation.x = Math.PI / 2;
         pyr.rotation.z = Math.PI / 4;
-        pyr.position.set(col * 0.29, 0.24 + row * 0.34, -3.28);
+        pyr.position.set(col * 0.29, 0.18 + row * 0.28, -3.3);
         pyramidGroup.add(pyr);
       }
     }
+    // Side-cheek rubber pyramids near the far wall
+    for (const side of [-1, 1]) {
+      const sidePlate = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.16, 2.2), rubberMat);
+      sidePlate.position.set(side * 3.44, 0.58, -2.35);
+      scene.add(sidePlate);
+      for (let row = 0; row < 4; row += 1) {
+        for (let idx = 0; idx < 7; idx += 1) {
+          const sp = new THREE.Mesh(pyramidGeo, rubberMat);
+          sp.rotation.z = side > 0 ? Math.PI / 2 : -Math.PI / 2;
+          sp.position.set(side * 3.31, 0.18 + row * 0.28, -3.15 + idx * 0.3);
+          pyramidGroup.add(sp);
+        }
+      }
+    }
     scene.add(pyramidGroup);
+
+    // 3b. Vegas Table Props: Dealer Puck, Stickman's Wooden Hook & Background Chip Stacks
+    const puckGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.09, 28);
+    const puckMat = new THREE.MeshStandardMaterial({
+      color: '#f8fafc',
+      roughness: 0.25,
+      metalness: 0.1,
+    });
+    const puckMesh = new THREE.Mesh(puckGeo, puckMat);
+    puckMesh.position.set(2.45, 0.045, -1.65);
+    puckMesh.castShadow = true;
+    scene.add(puckMesh);
+
+    // Stickman's wooden rattan dice stick resting along the right center rail
+    const stickMat = new THREE.MeshStandardMaterial({
+      color: '#b88346',
+      roughness: 0.42,
+      metalness: 0.06,
+    });
+    const stickShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.03, 3.1, 10), stickMat);
+    stickShaft.rotation.z = Math.PI / 2;
+    stickShaft.rotation.y = 0.62;
+    stickShaft.position.set(2.15, 0.04, -1.05);
+    stickShaft.castShadow = true;
+    scene.add(stickShaft);
+
+    // Stacked dealer bank chips along the far-right rail
+    const chipGeo = new THREE.CylinderGeometry(0.14, 0.14, 0.04, 18);
+    const chipStackSpecs: Array<[number, number, number, string]> = [
+      [2.95, -2.65, 7, '#dc2626'],
+      [2.95, -2.3, 9, '#16a34a'],
+      [2.95, -1.95, 6, '#eab308'],
+      [2.6, -2.65, 5, '#1f2937'],
+      [2.6, -2.3, 8, '#f8fafc'],
+    ];
+    for (const [cx, cz, count, hex] of chipStackSpecs) {
+      const cMat = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.4, metalness: 0.1 });
+      for (let i = 0; i < count; i += 1) {
+        const chip = new THREE.Mesh(chipGeo, cMat);
+        chip.position.set(cx, 0.02 + i * 0.042, cz);
+        chip.castShadow = true;
+        scene.add(chip);
+      }
+    }
 
     // 4. Precision Casino Ruby-Red Dice (+X=3, -X=4, +Y=1, -Y=6, +Z=2, -Z=5)
     const faceOrder: DieFace[] = [3, 4, 1, 6, 2, 5];
@@ -712,9 +1045,9 @@ export function CrapsWebGLStage({
     scene.add(rightRing);
 
     let rafId = 0;
-    const camTargetPos = new THREE.Vector3(0, 3.6, 5.4);
-    const camLookTarget = new THREE.Vector3(0, 0.25, 0.8);
-    const currentLook = new THREE.Vector3(0, 0.25, 0.8);
+    const camTargetPos = new THREE.Vector3(0, 4.05, 5.75);
+    const camLookTarget = new THREE.Vector3(0, 0.2, 0.45);
+    const currentLook = new THREE.Vector3(0, 0.2, 0.45);
 
     const animate = (now: number) => {
       rafId = window.requestAnimationFrame(animate);
@@ -920,8 +1253,13 @@ export function CrapsWebGLStage({
       feltMat.dispose();
       dieGeo.dispose();
       woodMat.dispose();
-      brassMat.dispose();
+      woodDarkMat.dispose();
+      leatherMat.dispose();
       rubberMat.dispose();
+      puckGeo.dispose();
+      puckMat.dispose();
+      stickMat.dispose();
+      chipGeo.dispose();
       pyramidGeo.dispose();
       ringGeo.dispose();
       ringMat.dispose();

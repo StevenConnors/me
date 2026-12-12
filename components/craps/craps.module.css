@@ -540,26 +540,30 @@
   box-shadow: 0 0 0 3px #f0d27a;
 }
 
-/* Authentic Casino Craps Felt Table */
+/* Authentic Vegas Craps Table: Padded Black Leather Armrest + Mahogany Wood Rail + Baize Felt */
 .casinoTableRail {
-  border-radius: 26px;
-  padding: 12px;
-  background: linear-gradient(145deg, #5a2614 0%, #321208 48%, #4d1f10 100%);
-  border: 2px solid #d4af37;
+  border-radius: 34px;
+  padding: 10px;
+  background:
+    linear-gradient(155deg, #242b33 0%, #11151a 52%, #1d232b 100%);
+  border: 2px solid #333d48;
   box-shadow:
-    inset 0 2px 6px rgba(255, 224, 150, 0.25),
-    inset 0 -4px 12px rgba(0, 0, 0, 0.7),
-    0 22px 48px rgba(0, 0, 0, 0.52);
+    inset 0 2px 6px rgba(255, 255, 255, 0.14),
+    inset 0 -4px 10px rgba(0, 0, 0, 0.85),
+    0 24px 52px rgba(0, 0, 0, 0.62);
   margin-bottom: 16px;
 }
 
 .felt {
-  border-radius: 18px;
+  border-radius: 24px;
   padding: 14px;
   background:
-    radial-gradient(circle at 46% 38%, #187050 0%, #0e4c35 58%, #083021 100%);
-  border: 2.5px solid #e4c15a;
-  box-shadow: inset 0 0 42px rgba(0, 0, 0, 0.5);
+    radial-gradient(circle at 48% 44%, #1a5c4b 0%, #124538 56%, #0b2d24 100%);
+  border: 8px solid #642313;
+  box-shadow:
+    0 0 0 2px #3b1208,
+    inset 0 0 0 2px rgba(242, 248, 244, 0.25),
+    inset 0 0 46px rgba(0, 0, 0, 0.52);
 }
 
 .feltHeaderRow {
@@ -576,7 +580,8 @@
   font-weight: 800;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #e4c15a;
+  color: #f4f8f5;
+  opacity: 0.85;
   margin: 0 0 8px;
 }
 
@@ -595,19 +600,23 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+  border: 2px solid rgba(242, 248, 244, 0.85);
+  border-radius: 4px 4px 18px 18px;
+  overflow: hidden;
+  background: rgba(8, 36, 28, 0.2);
 }
 
 .innerFeltCore {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 0;
   height: 100%;
 }
 
 .pointRow {
   display: grid;
   grid-template-columns: 1.05fr repeat(6, minmax(0, 1fr));
-  gap: 6px;
+  gap: 0;
 }
 
 .betZone {
@@ -619,22 +628,22 @@
   gap: 4px;
   min-height: 78px;
   padding: 8px 6px;
-  border-radius: 8px;
-  border: 1.5px solid rgba(244, 214, 128, 0.52);
-  background: rgba(5, 28, 19, 0.28);
+  border-radius: 0;
+  border: 1px solid rgba(242, 248, 244, 0.8);
+  background: transparent;
   color: #fffdf5;
   cursor: pointer;
   text-align: center;
-  transition: background 120ms ease, border-color 120ms ease, transform 100ms ease;
+  transition: background 110ms ease, box-shadow 110ms ease, transform 80ms ease;
 }
 
 .betZone:hover:not(:disabled) {
-  background: rgba(244, 214, 128, 0.16);
-  border-color: #f6e2a1;
+  background: rgba(246, 211, 45, 0.14);
+  box-shadow: inset 0 0 0 1.5px rgba(246, 211, 45, 0.72);
 }
 
 .betZone:active:not(:disabled) {
-  transform: scale(0.99);
+  transform: scale(0.992);
 }
 
 .betZone:disabled {
@@ -643,15 +652,15 @@
 }
 
 .dontComeBox {
-  background: rgba(14, 42, 31, 0.55);
-  border-color: rgba(244, 214, 128, 0.65);
+  background: rgba(7, 30, 24, 0.32);
 }
 
 .dontComeTitle {
-  font-size: 10px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 11px;
   font-weight: 900;
-  letter-spacing: 0.06em;
-  color: #f6e2a1;
+  letter-spacing: 0.04em;
+  color: #f6d32d;
   line-height: 1.15;
 }
 
@@ -672,26 +681,27 @@
 
 .pointBox {
   min-height: 98px;
-  background: rgba(4, 26, 18, 0.36);
+  background: rgba(6, 30, 23, 0.22);
 }
 
 .pointBoxActive {
-  border-color: #ffffff;
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35), inset 0 0 18px rgba(244, 214, 128, 0.22);
+  background: rgba(246, 211, 45, 0.12);
+  box-shadow: inset 0 0 0 2px #ffffff, inset 0 0 20px rgba(246, 211, 45, 0.25);
 }
 
 .pointNumber {
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: 28px;
+  font-size: 30px;
   font-weight: 900;
-  color: #fff6d6;
+  color: #f6d32d;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
   line-height: 1;
 }
 
 .pointNumberSpelled {
-  font-size: 17px;
-  letter-spacing: 0.04em;
-  transform: rotate(-10deg);
+  font-size: 18px;
+  letter-spacing: 0.05em;
+  transform: rotate(-8deg);
 }
 
 .puckOnBadge {
@@ -713,24 +723,24 @@
 
 .comeBand {
   min-height: 70px;
-  border-width: 2px;
-  background: rgba(9, 48, 34, 0.35);
+  border-width: 1px;
+  background: rgba(9, 44, 34, 0.18);
 }
 
 .comeWordmark {
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: 24px;
+  font-size: 28px;
   font-weight: 900;
-  letter-spacing: 0.22em;
-  color: rgba(255, 246, 214, 0.92);
+  letter-spacing: 0.24em;
+  color: #e11d2a;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
 }
 
 .fieldBand {
   min-height: 66px;
-  border-radius: 14px;
-  border-width: 2px;
-  border-color: rgba(244, 214, 128, 0.72);
-  background: rgba(14, 58, 41, 0.45);
+  border-radius: 0;
+  border-width: 1px;
+  background: rgba(11, 46, 36, 0.26);
 }
 
 .fieldNumbersRow {
@@ -744,16 +754,18 @@
 
 .fieldNum {
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: 18px;
+  font-size: 19px;
   font-weight: 900;
-  color: #fff6d6;
+  color: #fb923c;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
 }
 
 .fieldWord {
-  font-size: 12px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 14px;
   font-weight: 900;
-  letter-spacing: 0.16em;
-  color: #f0d27a;
+  letter-spacing: 0.18em;
+  color: #f97316;
   padding: 0 4px;
 }
 
@@ -765,41 +777,37 @@
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  border: 1.5px solid #f0d27a;
+  border: 2px solid #f97316;
   font-family: Georgia, 'Times New Roman', serif;
   font-size: 13px;
   font-weight: 900;
   line-height: 1;
-  color: #fff6d6;
-  background: rgba(212, 175, 55, 0.18);
+  color: #f6d32d;
+  background: rgba(249, 115, 22, 0.14);
 }
 
 .fieldCircle small {
   font-family: -apple-system, BlinkMacSystemFont, sans-serif;
   font-size: 8px;
-  color: #f6e2a1;
+  color: #fed7aa;
 }
 
 .dontPassStrip,
 .passLineStrip {
   display: grid;
   grid-template-columns: 2.3fr 1fr;
-  gap: 6px;
+  gap: 0;
 }
 
 .dontPassZone {
   min-height: 54px;
-  border-color: rgba(244, 214, 128, 0.65);
-  background: rgba(6, 28, 20, 0.48);
+  background: rgba(6, 28, 21, 0.3);
 }
 
 .passLineZone {
   min-height: 60px;
-  border-width: 2px;
-  border-color: #f0d27a;
-  border-bottom-left-radius: 16px;
-  border-bottom-right-radius: 16px;
-  background: linear-gradient(180deg, rgba(212, 175, 55, 0.12) 0%, rgba(8, 36, 25, 0.5) 100%);
+  border-width: 1px;
+  background: rgba(12, 52, 41, 0.34);
 }
 
 .lineInlineRow {
@@ -812,18 +820,18 @@
 
 .lineWordmark {
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 900;
-  letter-spacing: 0.12em;
-  color: #f6e2a1;
+  letter-spacing: 0.08em;
+  color: #f6d32d;
 }
 
 .passLineWordmark {
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 900;
-  letter-spacing: 0.18em;
-  color: #fff6d6;
+  letter-spacing: 0.22em;
+  color: #f8faf9;
 }
 
 .oddsZone {
@@ -835,11 +843,12 @@
 .centerPropBox {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px;
-  border-radius: 12px;
-  border: 2px solid #d4af37;
-  background: linear-gradient(180deg, rgba(84, 17, 22, 0.55) 0%, rgba(16, 48, 35, 0.62) 100%);
+  gap: 0;
+  padding: 0;
+  border-radius: 4px;
+  border: 2px solid rgba(242, 248, 244, 0.88);
+  background: rgba(8, 34, 26, 0.42);
+  overflow: hidden;
 }
 
 .propBoxBanner {
@@ -847,35 +856,36 @@
   font-size: 10px;
   font-weight: 900;
   letter-spacing: 0.16em;
-  color: #f6e2a1;
-  padding-bottom: 2px;
-  border-bottom: 1px solid rgba(244, 214, 128, 0.35);
+  color: #f4f8f5;
+  padding: 5px 4px;
+  background: rgba(6, 26, 20, 0.55);
+  border-bottom: 1.5px solid rgba(242, 248, 244, 0.78);
 }
 
 .propBannerBtn {
-  min-height: 56px;
-  border-color: rgba(248, 113, 113, 0.65);
-  background: rgba(127, 29, 29, 0.36);
+  min-height: 54px;
+  background: rgba(14, 48, 38, 0.38);
 }
 
 .propRedLabel {
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 900;
-  letter-spacing: 0.1em;
-  color: #fecaca;
+  letter-spacing: 0.08em;
+  color: #ef4444;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
 }
 
 .hardwaysGrid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 6px;
+  gap: 0;
   flex: 1;
 }
 
 .hardwayBtn {
   min-height: 82px;
-  background: rgba(9, 34, 24, 0.52);
+  background: rgba(9, 36, 28, 0.34);
 }
 
 .hardwayDicePair {
