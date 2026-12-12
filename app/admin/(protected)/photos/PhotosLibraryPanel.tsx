@@ -31,7 +31,9 @@ type LibraryFilter = 'unplaced' | 'all';
 
 type Props = {
   albums: PhotosSectionBlock[];
+  deletedMediaIds: Set<string>;
   placedCounts: Map<string, number>;
+  refreshToken: number;
   onAddToAlbum: (
     items: PickerMedia[],
     target: { albumBlockId: string } | { newAlbumTitle: string },
@@ -39,7 +41,7 @@ type Props = {
   onClose: () => void;
 };
 
-export function PhotosLibraryPanel({ albums, placedCounts, onAddToAlbum, onClose }: Props) {
+export function PhotosLibraryPanel({ albums, deletedMediaIds, placedCounts, refreshToken, onAddToAlbum, onClose }: Props) {
   const [filter, setFilter] = useState<LibraryFilter>('unplaced');
   const [query, setQuery] = useState('');
   const [items, setItems] = useState<PickerMedia[]>([]);
@@ -75,13 +77,11 @@ export function PhotosLibraryPanel({ albums, placedCounts, onAddToAlbum, onClose
   useEffect(() => {
     const timer = window.setTimeout(() => { void load(filter, query); }, query ? 180 : 0);
     return () => window.clearTimeout(timer);
-  }, [filter, query, load]);
+  }, [filter, query, refreshToken, load]);
 
   const visibleItems = useMemo(() => (
-    filter === 'unplaced'
-      ? items.filter((item) => !placedCounts.has(item._id))
-      : items
-  ), [filter, items, placedCounts]);
+    items.filter((item) => !deletedMediaIds.has(item._id) && (filter === 'all' || !placedCounts.has(item._id)))
+  ), [deletedMediaIds, filter, items, placedCounts]);
 
   const selectedItems = useMemo(
     () => visibleItems.filter((item) => selectedIds.has(item._id)),

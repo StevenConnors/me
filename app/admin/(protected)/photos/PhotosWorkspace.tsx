@@ -190,6 +190,8 @@ export function PhotosWorkspace({
   const [uploadMessage, setUploadMessage] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
+  const [libraryRefreshToken, setLibraryRefreshToken] = useState(0);
+  const [deletedMediaIds, setDeletedMediaIds] = useState<Set<string>>(() => new Set());
   const [deletionPlan, setDeletionPlan] = useState<DeletionPlanItem[] | null>(null);
   const [deletionMessage, setDeletionMessage] = useState('');
   const [visiblePhotoCount, setVisiblePhotoCount] = useState(PHOTO_BATCH_SIZE);
@@ -653,6 +655,14 @@ export function PhotosWorkspace({
       if (!response.ok) throw new Error(payload?.error?.message ?? 'Unable to delete these uploads');
       const results = payload.results as DeletionPlanItem[];
       const deleted = new Set(results.filter((item) => item.result === 'deleted').map((item) => item.id));
+      if (deleted.size) {
+        setDeletedMediaIds((current) => {
+          const next = new Set(current);
+          deleted.forEach((id) => next.add(id));
+          return next;
+        });
+        setLibraryRefreshToken((current) => current + 1);
+      }
       setMedia((current) => current.filter((item) => !deleted.has(item.id)));
       setSelectedMediaBlockIds((current) => new Set(Array.from(current).filter((id) => !blocksToRemove.includes(id))));
       setDeletionPlan(results);
@@ -896,7 +906,7 @@ export function PhotosWorkspace({
     {publishError ? <aside className={styles.publishError} role="alert"><p>{publishError}</p>{publishIssues.length ? <ul>{publishIssues.map((issue, index) => <li key={`${issue.blockId}-${index}`}><button onClick={() => revealBlock(issue.blockId, readDraft(), true)} type="button">Edit: {issue.message}</button></li>)}</ul> : null}</aside> : null}
     {uploadMessage ? <p className={styles.uploadStatus} data-error={uploadState === 'error' || undefined}>{uploadMessage}</p> : null}
     {saveState === 'conflict' ? <aside className={styles.conflict} role="alert">Another editor saved this page. Your local layout is preserved. <button disabled={releaseState !== 'idle'} onClick={() => void recoverDraft('reload')} type="button">Reload server draft</button><button disabled={releaseState !== 'idle'} onClick={() => void recoverDraft('replace')} type="button">Replace server draft with mine</button></aside> : null}
-    {libraryOpen ? <PhotosLibraryPanel albums={albums} onAddToAlbum={addLibraryMediaToAlbum} onClose={() => setLibraryOpen(false)} placedCounts={placedCounts} /> : null}
+    {libraryOpen ? <PhotosLibraryPanel albums={albums} deletedMediaIds={deletedMediaIds} onAddToAlbum={addLibraryMediaToAlbum} onClose={() => setLibraryOpen(false)} placedCounts={placedCounts} refreshToken={libraryRefreshToken} /> : null}
     <div className={styles.authoringShell} data-viewport={viewport}><div className={styles.canvasFrame} ref={canvasRef}>{canvas.sections.length ? <PhotosPageView intro="A collection of moments, arranged in the order they belong." onOpen={() => undefined} photos={photos} renderSection={renderSection} renderTile={renderTile} sectionGroups={displayedSections} /> : <section className={styles.emptyCanvas}><h2>Photos, soon.</h2><p>Open Library, add uploads, or create a new album to start shaping this page.</p></section>}
       {(visiblePhotoCount < totalPhotoCount || mediaLoadState !== 'idle') ? <div className={styles.canvasLoader} ref={sentinelRef}>
         <p aria-live="polite">{mediaLoadState === 'loading' ? 'Loading photos…' : mediaLoadState === 'error' ? 'More photos could not be loaded.' : `${Math.min(visiblePhotoCount, totalPhotoCount)} of ${totalPhotoCount} photos loaded`}</p>
