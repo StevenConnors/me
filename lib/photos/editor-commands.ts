@@ -180,9 +180,36 @@ export function removeMediaBlocks(document: PhotosPageDocument, blockIds: Iterab
   return copy(document, document.blocks.filter((block) => !removed.has(block.id)));
 }
 
+/** Keep at most one placement per mediaAssetId within each album run (and at most one cover). */
+function dedupeAlbumRuns(blocks: PhotosPageDocument['blocks']): PhotosPageDocument['blocks'] {
+  let seen = new Set<string>();
+  let hasCover = false;
+  const next: PhotosPageDocument['blocks'] = [];
+  for (const block of blocks) {
+    if (block.type === 'section') {
+      seen = new Set<string>();
+      hasCover = false;
+      next.push(block);
+      continue;
+    }
+    if (seen.has(block.mediaAssetId)) continue;
+    seen.add(block.mediaAssetId);
+    if (block.albumRole === 'cover') {
+      if (hasCover) {
+        const { albumRole: _drop, ...rest } = block;
+        next.push(rest);
+        continue;
+      }
+      hasCover = true;
+    }
+    next.push(block);
+  }
+  return next;
+}
+
 /** Removing a section only removes the break, merging its following media into the previous run. */
 export function removeSection(document: PhotosPageDocument, sectionId: string): PhotosPageDocument {
-  return copy(document, document.blocks.filter((block) => block.id !== sectionId));
+  return copy(document, dedupeAlbumRuns(document.blocks.filter((block) => block.id !== sectionId)));
 }
 
 export function moveMedia(document: PhotosPageDocument, blockId: string, direction: 'before' | 'after'): PhotosPageDocument {
@@ -193,7 +220,7 @@ export function moveMedia(document: PhotosPageDocument, blockId: string, directi
   const blocks = [...document.blocks];
   const [block] = blocks.splice(from, 1);
   blocks.splice(to, 0, block);
-  return copy(document, blocks);
+  return copy(document, dedupeAlbumRuns(blocks));
 }
 
 /** Move one media block relative to any other block, including a section boundary. */
@@ -211,7 +238,7 @@ export function moveMediaTo(
   const [block] = blocks.splice(from, 1);
   const targetAfterRemoval = blocks.findIndex((candidate) => candidate.id === targetBlockId);
   blocks.splice(targetAfterRemoval + (position === 'after' ? 1 : 0), 0, block);
-  return copy(document, blocks);
+  return copy(document, dedupeAlbumRuns(blocks));
 }
 
 /** Move a media selection as one ordered group relative to any block. */
@@ -233,7 +260,7 @@ export function moveMediaBlocksTo(
   const target = blocks.findIndex((block) => block.id === targetBlockId);
   if (target < 0) return document;
   blocks.splice(target + (position === 'after' ? 1 : 0), 0, ...moving);
-  return copy(document, blocks);
+  return copy(document, dedupeAlbumRuns(blocks));
 }
 
 function groupRanges(document: PhotosPageDocument): Array<{ sectionId?: string; start: number; end: number }> {
