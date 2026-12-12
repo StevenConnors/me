@@ -49,10 +49,11 @@ export function PhotosGallery({
   const selectPhoto = useCallback((photo: PublicPhoto) => {
     const url = new URL(window.location.href);
     url.searchParams.set('photo', photo.id);
-    window.history.pushState(null, '', `${url.pathname}${url.search}${url.hash}`);
+    const placementKey = photoPlacementKey(photo);
+    window.history.pushState({ placementKey }, '', `${url.pathname}${url.search}${url.hash}`);
     setPendingNextIndex(null);
     setRequestedPhotoId(photo.id);
-    setSelectedPlacementKey(photoPlacementKey(photo));
+    setSelectedPlacementKey(placementKey);
   }, []);
   const openPhoto = useCallback((photo: PublicPhoto) => {
     triggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -93,7 +94,11 @@ export function PhotosGallery({
   useEffect(() => {
     const syncFromUrl = () => {
       setPendingNextIndex(null);
-      setSelectedPlacementKey(null);
+      const historyState = window.history.state;
+      const placementKey = historyState && typeof historyState === 'object' && 'placementKey' in historyState && typeof historyState.placementKey === 'string'
+        ? historyState.placementKey
+        : null;
+      setSelectedPlacementKey(placementKey);
       setRequestedPhotoId(new URL(window.location.href).searchParams.get('photo'));
     };
     syncFromUrl();
