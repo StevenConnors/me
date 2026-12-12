@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 
-import { extractGlassAlbumBlocks } from '@/lib/glass/gallery';
+import { extractGlassAlbumBlocks, resolveGlassItemMetadata } from '@/lib/glass/gallery';
 import type { PhotosPageBlock } from '@/lib/photos/schemas';
 
 describe('extractGlassAlbumBlocks', () => {
@@ -27,5 +27,32 @@ describe('extractGlassAlbumBlocks', () => {
     ];
 
     expect(extractGlassAlbumBlocks(blocks)).toEqual([]);
+  });
+});
+
+describe('resolveGlassItemMetadata', () => {
+  const baseAsset = {
+    altText: 'Asset alt',
+    title: 'Asset title',
+    captureDate: '2026-01-15',
+    createdAt: new Date('2026-02-01T00:00:00Z'),
+  };
+
+  it('honors decorative blocks with empty alt text and prefers block displayDate', () => {
+    expect(resolveGlassItemMetadata(baseAsset, 0, {
+      decorative: true,
+      altText: 'Ignored alt',
+      displayDate: '2026-06-10',
+    })).toEqual({
+      alt: '',
+      group: 'June 2026',
+    });
+  });
+
+  it('falls back to asset metadata when no block override is provided', () => {
+    expect(resolveGlassItemMetadata(baseAsset, 0)).toEqual({
+      alt: 'Asset alt',
+      group: 'January 2026',
+    });
   });
 });
