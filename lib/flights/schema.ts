@@ -78,3 +78,26 @@ export function buildFlightId(flight: Pick<Flight, 'date' | 'flightNumber' | 'de
   const normalizedFlightNumber = flight.flightNumber.replace(/\s+/g, '');
   return `${flight.date}-${flight.departure.airport.iata}-${flight.arrival.airport.iata}-${normalizedFlightNumber}`;
 }
+
+function parseMinutesSinceMidnight(value: string | null | undefined): number | null {
+  if (!value) return null;
+  const match = /(?:^|T)(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(value.trim());
+  if (!match) return null;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  const seconds = match[3] ? Number(match[3]) : 0;
+  if (hours > 23 || minutes > 59 || seconds > 59) return null;
+  return hours * 3600 + minutes * 60 + seconds;
+}
+
+export function compareScheduledTime(
+  a: string | null | undefined,
+  b: string | null | undefined,
+): number {
+  const aSeconds = parseMinutesSinceMidnight(a);
+  const bSeconds = parseMinutesSinceMidnight(b);
+  if (aSeconds !== null && bSeconds !== null) {
+    return aSeconds - bSeconds;
+  }
+  return (a ?? '').localeCompare(b ?? '');
+}

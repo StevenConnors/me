@@ -1,4 +1,4 @@
-import type { Flight } from '@/lib/flights/schema';
+import { compareScheduledTime, type Flight } from '@/lib/flights/schema';
 
 const KM_TO_MILES = 0.621371;
 
@@ -49,9 +49,8 @@ export function formatDuration(minutes: number): string {
 export function sortFlightsNewestFirst(flights: readonly Flight[]): Flight[] {
   return [...flights].sort((a, b) => {
     if (a.date !== b.date) return b.date.localeCompare(a.date);
-    const aSched = a.departure.scheduled ?? '';
-    const bSched = b.departure.scheduled ?? '';
-    if (aSched !== bSched) return bSched.localeCompare(aSched);
+    const timeDiff = compareScheduledTime(b.departure.scheduled, a.departure.scheduled);
+    if (timeDiff !== 0) return timeDiff;
     return b.id.localeCompare(a.id);
   });
 }

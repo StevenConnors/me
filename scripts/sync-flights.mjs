@@ -13,7 +13,7 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { FlightSchema, FlightsArraySchema } from '../lib/flights/schema.ts';
+import { compareScheduledTime, FlightSchema, FlightsArraySchema } from '../lib/flights/schema.ts';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_TARGET = resolve(REPO_ROOT, 'content', 'flights.json');
@@ -97,9 +97,8 @@ export function mergeFlights(existing, incoming) {
 
   const merged = Array.from(byId.values()).sort((a, b) => {
     if (a.date !== b.date) return a.date.localeCompare(b.date);
-    const aSched = a.departure.scheduled ?? '';
-    const bSched = b.departure.scheduled ?? '';
-    if (aSched !== bSched) return aSched.localeCompare(bSched);
+    const timeDiff = compareScheduledTime(a.departure.scheduled, b.departure.scheduled);
+    if (timeDiff !== 0) return timeDiff;
     return a.id.localeCompare(b.id);
   });
 

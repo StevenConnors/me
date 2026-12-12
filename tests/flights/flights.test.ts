@@ -135,10 +135,21 @@ describe('flight stats and sorting', () => {
     expect(formatDuration(892)).toBe('14h 52m');
   });
 
-  it('sorts flights newest-first without mutating input', () => {
-    const sorted = sortFlightsNewestFirst(SAMPLE_FLIGHTS);
+  it('sorts flights newest-first without mutating input, handling unpadded same-day times', () => {
+    const earlySameDay: Flight = {
+      ...SAMPLE_FLIGHTS[1],
+      id: '2025-01-10-SFO-LAX-UA100',
+      departure: { ...SAMPLE_FLIGHTS[1].departure, scheduled: '9:05' },
+    };
+    const laterSameDay: Flight = {
+      ...SAMPLE_FLIGHTS[1],
+      id: '2025-01-10-LAX-JFK-UA200',
+      departure: { ...SAMPLE_FLIGHTS[1].departure, scheduled: '10:15' },
+    };
+    const sorted = sortFlightsNewestFirst([SAMPLE_FLIGHTS[0], earlySameDay, laterSameDay]);
     expect(sorted.map((f) => f.id)).toEqual([
-      '2025-01-10-SFO-JFK-B616',
+      '2025-01-10-LAX-JFK-UA200',
+      '2025-01-10-SFO-LAX-UA100',
       '2024-03-15-NRT-SFO-NH8',
     ]);
     expect(SAMPLE_FLIGHTS[0].id).toBe('2024-03-15-NRT-SFO-NH8');
