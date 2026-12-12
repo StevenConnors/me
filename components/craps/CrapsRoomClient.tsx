@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { DEFAULT_DICE_SET, type DicePairSet } from '@/lib/craps/diceSet';
 import { applyRoomAction, CrapsRuleError } from '@/lib/craps/engine';
+import { parseDealerCommand } from '@/lib/craps/nlp';
 import type { BetType, CrapsRoom, RoomAction } from '@/lib/craps/schemas';
 import type { ThrowTrajectory } from '@/lib/craps/throwPhysics';
 
@@ -653,6 +654,17 @@ export function CrapsRoomClient({ initialRoom }: CrapsRoomClientProps) {
         dealerReply={dealerReply}
         error={error}
         onSendCommand={async (command) => {
+          const parsed = parseDealerCommand(command, roomRef.current.settings.minBet);
+          const includesRoll =
+            parsed.ok && parsed.operations.some((op) => op.kind === 'roll');
+          if (includesRoll) {
+            await sendAction({
+              kind: 'dealer_command',
+              actorId: playerId,
+              command,
+            });
+            return;
+          }
           sendOptimisticBetAction({
             kind: 'dealer_command',
             actorId: playerId,
