@@ -94,14 +94,6 @@ export function FlightHistory({ flights }: { flights: Flight[] }) {
     [mapData.routes, selectedRouteKey],
   );
 
-  const orderedRoutes = useMemo(() => {
-    if (!selectedRoute) return mapData.routes;
-    return [
-      ...mapData.routes.filter((route) => route.key !== selectedRoute.key),
-      selectedRoute,
-    ];
-  }, [mapData.routes, selectedRoute]);
-
   const visibleFlights = useMemo(() => {
     if (!selectedRoute) return sorted;
     return sorted.filter(
@@ -175,7 +167,7 @@ export function FlightHistory({ flights }: { flights: Flight[] }) {
                 onClick={selectedRoute ? () => setSelectedRouteKey(null) : undefined}
               />
               <g data-flight-arcs>
-                {orderedRoutes.map((route) => {
+                {mapData.routes.map((route) => {
                   const isSelected = selectedRoute?.key === route.key;
                   const isDimmed = selectedRoute !== null && !isSelected;
                   const routeLabel = `${route.originIata} (${route.originCity}) and ${route.destIata} (${route.destCity}): ${route.count} ${route.count === 1 ? 'flight' : 'flights'}`;
@@ -224,6 +216,19 @@ export function FlightHistory({ flights }: { flights: Flight[] }) {
                   );
                 })}
               </g>
+              {selectedRoute ? (
+                <g aria-hidden="true" className={styles.routeSelected}>
+                  {selectedRoute.paths.map((d, index) => (
+                    <path
+                      key={`selected-${selectedRoute.key}-${index}`}
+                      className={styles.arc}
+                      d={d}
+                      strokeOpacity={1}
+                      strokeWidth={3}
+                    />
+                  ))}
+                </g>
+              ) : null}
               <g data-flight-airports>
                 {mapData.airports.map((airport) => {
                   const isEndpoint =
