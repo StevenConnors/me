@@ -75,12 +75,9 @@
   border-bottom: 1px solid #c9c6be;
 }
 
-.mapSvg {
-  display: block;
+.mapWrap {
   width: min(100%, 960px);
   margin: 0 auto;
-  aspect-ratio: 2 / 1;
-  overflow: hidden;
 }
 
 .mapBase {
@@ -249,18 +246,13 @@
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 4px;
+  justify-content: center;
   min-width: 0;
 }
 
-.seatNumber {
-  color: #161510;
-  font: 500 13px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
-}
-
 .seatClass {
-  color: #77736b;
-  font: 11px/1.2 Arial, Helvetica, sans-serif;
+  color: #615f58;
+  font: 12px/1.2 Arial, Helvetica, sans-serif;
   text-transform: capitalize;
 }
 

@@ -5,6 +5,7 @@ import { useMemo } from 'react';
 import { buildFlightMapData } from '@/lib/flights/arcs';
 import type { Flight, FlightEndpoint } from '@/lib/flights/schema';
 import { computeFlightStats, formatDuration, sortFlightsNewestFirst } from '@/lib/flights/stats';
+import { MapViewport } from './MapViewport';
 import styles from './FlightHistory.module.css';
 
 const NUMBER_FORMAT = new Intl.NumberFormat('en-US');
@@ -134,46 +135,46 @@ export function FlightHistory({ flights }: { flights: Flight[] }) {
       </section>
 
       {mapData.routes.length > 0 ? (
-        <figure className={styles.mapFigure}>
-          <svg
-            aria-labelledby="flight-route-map-title"
-            className={styles.mapSvg}
-            data-flight-map
-            role="img"
-            viewBox="0 0 360 180"
-            xmlns="http://www.w3.org/2000/svg"
-          >
-            <title id="flight-route-map-title">Great-circle flight routes map</title>
-            <use className={styles.mapBase} href="/travel/maps/countries.svg#map-base" />
-            <g data-flight-arcs>
-              {mapData.routes.map((route) =>
-                route.paths.map((d, index) => (
-                  <path
-                    key={`${route.key}-${index}`}
-                    className={styles.arc}
-                    d={d}
-                    data-flight-route={route.key}
-                    strokeOpacity={Math.min(0.95, 0.55 + route.count * 0.12)}
-                    strokeWidth={Math.min(2.4, 1.15 + (route.count - 1) * 0.25)}
-                  />
-                )),
-              )}
-            </g>
-            <g data-flight-airports>
-              {mapData.airports.map((airport) => (
-                <circle
-                  key={airport.iata}
-                  className={styles.airportDot}
-                  cx={airport.x}
-                  cy={airport.y}
-                  data-airport-iata={airport.iata}
-                  r={1.35}
-                >
-                  <title>{`${airport.iata} — ${airport.city}`}</title>
-                </circle>
-              ))}
-            </g>
-          </svg>
+        <figure className={styles.mapFigure} data-flight-map>
+          <div className={styles.mapWrap}>
+            <MapViewport
+              region="countries"
+              titleId="flight-route-map-title"
+              viewBox="0 0 360 180"
+              onInteract={() => {}}
+            >
+              <title id="flight-route-map-title">Great-circle flight routes map</title>
+              <use className={styles.mapBase} href="/travel/maps/countries.svg#map-base" />
+              <g data-flight-arcs>
+                {mapData.routes.map((route) =>
+                  route.paths.map((d, index) => (
+                    <path
+                      key={`${route.key}-${index}`}
+                      className={styles.arc}
+                      d={d}
+                      data-flight-route={route.key}
+                      strokeOpacity={Math.min(0.95, 0.55 + route.count * 0.12)}
+                      strokeWidth={Math.min(2.4, 1.15 + (route.count - 1) * 0.25)}
+                    />
+                  )),
+                )}
+              </g>
+              <g data-flight-airports>
+                {mapData.airports.map((airport) => (
+                  <circle
+                    key={airport.iata}
+                    className={styles.airportDot}
+                    cx={airport.x}
+                    cy={airport.y}
+                    data-airport-iata={airport.iata}
+                    r={1.35}
+                  >
+                    <title>{`${airport.iata} — ${airport.city}`}</title>
+                  </circle>
+                ))}
+              </g>
+            </MapViewport>
+          </div>
           <figcaption className={styles.mapCaption}>
             <span>{mapData.routes.length} unique {mapData.routes.length === 1 ? 'route' : 'routes'}</span>
             <span>{mapData.airports.length} {mapData.airports.length === 1 ? 'airport' : 'airports'}</span>
@@ -217,9 +218,6 @@ export function FlightHistory({ flights }: { flights: Flight[] }) {
                     </span>
 
                     <span className={styles.seatCol}>
-                      {flight.seat?.number ? (
-                        <span className={styles.seatNumber}>{flight.seat.number}</span>
-                      ) : null}
                       {flight.seat?.class ? (
                         <span className={styles.seatClass}>{flight.seat.class}</span>
                       ) : null}

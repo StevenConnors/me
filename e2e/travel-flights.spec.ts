@@ -173,10 +173,15 @@ test('travel page Flights tab switches with keyboard/click, renders stats, arcs,
     await expect(page.locator('[data-flight-stat="airports"]')).toHaveText('5');
     await expect(page.locator('[data-flight-stat="airlines"]')).toHaveText('3');
 
-    // Great-circle arc map renders 5 airport markers and 4 path segments (NRT-SFO splits at antimeridian).
+    // Great-circle arc map renders 5 airport markers, 4 path segments, and supports zoom/reset controls.
     await expect(page.locator('[data-flight-map]')).toBeVisible();
     await expect(page.locator('[data-flight-map] [data-airport-iata]')).toHaveCount(5);
     await expect(page.locator('[data-flight-map] [data-flight-route]')).toHaveCount(4);
+    await expect(page.getByLabel('Map zoom')).toHaveText('100%');
+    await page.getByRole('button', { name: 'Zoom in' }).click();
+    await expect(page.getByLabel('Map zoom')).toHaveText('150%');
+    await page.getByRole('button', { name: 'Reset map' }).click();
+    await expect(page.getByLabel('Map zoom')).toHaveText('100%');
 
     // Flight list is sorted newest-first.
     const items = page.getByRole('list', { name: 'Flight log' }).getByRole('listitem');
@@ -188,7 +193,7 @@ test('travel page Flights tab switches with keyboard/click, renders stats, arcs,
       '2023-11-02-HND-ITM-JL113',
     ]);
 
-    // Summary row shows IATA codes, cities, date, flight number + airline, aircraft, seat.
+    // Summary row shows IATA codes, cities, date, flight number + airline, aircraft, cabin class (without seat number).
     const nh8Row = page.locator('[data-flight-id="2024-03-15-NRT-SFO-NH8"]');
     await expect(nh8Row).toContainText('NRT');
     await expect(nh8Row).toContainText('SFO');
@@ -197,7 +202,8 @@ test('travel page Flights tab switches with keyboard/click, renders stats, arcs,
     await expect(nh8Row).toContainText('All Nippon Airways');
     await expect(nh8Row).toContainText('Mar 15, 2024');
     await expect(nh8Row).toContainText('Boeing 777-300ER');
-    await expect(nh8Row).toContainText('12A');
+    await expect(nh8Row).toContainText('business');
+    await expect(nh8Row).not.toContainText('12A');
 
     // Expanding row reveals times, terminals/gates, registration, and notes.
     await expect(nh8Row.getByText('JA795A')).toBeHidden();
