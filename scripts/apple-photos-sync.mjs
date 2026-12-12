@@ -218,7 +218,9 @@ export function planExportedUploads(files, known, legacyJournal = {}) {
     const key = sourceKey(normalized);
     if (seen.has(key)) continue;
     seen.add(key);
-    const existing = knownMap.get(key) ?? knownMap.get(`pick:${normalized.sourcePhotoId}`) ?? legacyJournal[`pick:${normalized.sourcePhotoId}`];
+    const legacyKey = `pick:${normalized.sourcePhotoId}`;
+    const existing = knownMap.get(key)
+      ?? (normalized.sourceVersion === 'original' ? (knownMap.get(legacyKey) ?? legacyJournal[legacyKey]) : undefined);
     if (existing) skipped.push({ ...normalized, mediaAssetId: existing });
     else pending.push(normalized);
   }

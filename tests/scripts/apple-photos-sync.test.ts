@@ -101,6 +101,16 @@ describe('Apple Photos sync script', () => {
     expect(pending).toEqual([{ sourcePhotoId: 'UUID-3', sourceVersion: 'original', path: '/tmp/UUID-3.jpg' }]);
   });
 
+  it('does not reuse a legacy pick:<uuid> entry when the exported photo has an edited sourceVersion', () => {
+    const files = [
+      { sourcePhotoId: 'UUID-1', sourceVersion: 'edited-2026', path: '/tmp/UUID-1.jpg' },
+    ];
+    const known = knownMedia({ photos: [] }, { 'pick:UUID-1': 'media-old' });
+    const { pending, skipped } = planExportedUploads(files, known, { 'pick:UUID-1': 'media-old' });
+    expect(skipped).toEqual([]);
+    expect(pending).toEqual([{ sourcePhotoId: 'UUID-1', sourceVersion: 'edited-2026', path: '/tmp/UUID-1.jpg' }]);
+  });
+
   it('plans media_assets deduplication preferring referenced assets and matching journal + checksum duplicates', () => {
     const merges = planMediaDeduplication({
       assets: [
