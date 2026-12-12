@@ -829,6 +829,11 @@ export function CrapsWebGLStage({
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (mode !== 'setting' || !canRoll) return;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore synthetic pointer events that cannot be captured
+    }
     const rect = e.currentTarget.getBoundingClientRect();
     const relX = e.clientX - rect.left;
     const side: 'left' | 'right' = relX < rect.width / 2 ? 'left' : 'right';
@@ -841,7 +846,25 @@ export function CrapsWebGLStage({
     };
   };
 
+  const handlePointerCancel = (e: React.PointerEvent<HTMLDivElement>) => {
+    dragStartRef.current = null;
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore synthetic pointer events
+    }
+  };
+
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore synthetic pointer events
+    }
     if (mode !== 'setting' || !canRoll || !dragStartRef.current) return;
     const start = dragStartRef.current;
     dragStartRef.current = null;
@@ -924,6 +947,7 @@ export function CrapsWebGLStage({
           className={styles.webglCanvasWrap}
           onPointerDown={handlePointerDown}
           onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerCancel}
           data-testid="webgl-swipe-surface"
         >
           {!webglUnavailable ? (
