@@ -970,31 +970,33 @@ export function CrapsWebGLStage({
               )}
             </div>
           ) : null}
-
-          {lastRoll && mode !== 'setting' ? (
-            <div className={styles.webglResultOverlay} data-testid="webgl-roll-result">
-              <div className={styles.webglResultBig}>
-                {lastRoll.die1} + {lastRoll.die2} = {lastRoll.total}
-              </div>
-              <div className={styles.webglResultCallout}>{lastRoll.callout}</div>
-              {lastRoll.playerSummaries.length > 0 ? (
-                <div className={styles.payoutRow} style={{ justifyContent: 'center' }}>
-                  {lastRoll.playerSummaries.map((ps) => {
-                    const isWin = ps.profit >= 0;
-                    return (
-                      <span
-                        key={ps.playerId}
-                        className={isWin ? styles.payoutChipWin : styles.payoutChipLoss}
-                      >
-                        {ps.nickname}: {isWin ? `+$${ps.profit}` : `-$${Math.abs(ps.profit)}`}
-                      </span>
-                    );
-                  })}
-                </div>
-              ) : null}
-            </div>
-          ) : null}
         </div>
+
+        {lastRoll && mode !== 'setting' ? (
+          <div className={styles.webglResultOverlay} data-testid="webgl-roll-result">
+            <div className={styles.webglResultHeader}>
+              <span className={styles.webglResultBig}>
+                {lastRoll.die1} + {lastRoll.die2} = {lastRoll.total}
+              </span>
+              <span className={styles.webglResultCallout}>{lastRoll.callout}</span>
+            </div>
+            {lastRoll.playerSummaries.length > 0 ? (
+              <div className={styles.payoutRow} style={{ justifyContent: 'center' }}>
+                {lastRoll.playerSummaries.map((ps) => {
+                  const isWin = ps.profit >= 0;
+                  return (
+                    <span
+                      key={ps.playerId}
+                      className={isWin ? styles.payoutChipWin : styles.payoutChipLoss}
+                    >
+                      {ps.nickname}: {isWin ? `+$${ps.profit}` : `-$${Math.abs(ps.profit)}`}
+                    </span>
+                  );
+                })}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
 
         {/* Superstitious Dice-Setting Controls */}
         <div className={styles.webglFooter}>
