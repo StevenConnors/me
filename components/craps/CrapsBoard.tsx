@@ -21,8 +21,8 @@ const PLACE_BETS: Array<{
   { type: 'place_4', num: 4, display: '4', odds: '9:5' },
   { type: 'place_5', num: 5, display: '5', odds: '7:5' },
   { type: 'place_6', num: 6, display: 'SIX', angled: true, odds: '7:6' },
-  { type: 'place_8', num: 8, display: 'EIGHT', angled: true, odds: '7:6' },
-  { type: 'place_9', num: 9, display: '9', odds: '7:5' },
+  { type: 'place_8', num: 8, display: '8', odds: '7:6' },
+  { type: 'place_9', num: 9, display: 'NINE', angled: true, odds: '7:5' },
   { type: 'place_10', num: 10, display: '10', odds: '9:5' },
 ];
 
@@ -86,13 +86,13 @@ function MiniDie({ value }: { value: number }) {
         y="4"
         width="92"
         height="92"
-        rx="18"
-        fill="#b91c1c"
-        stroke="#fca5a5"
+        rx="14"
+        fill="#f6d32d"
+        stroke="#112a22"
         strokeWidth="6"
       />
       {pips.map(([cx, cy], idx) => (
-        <circle key={idx} cx={cx} cy={cy} r="11" fill="#fffdf5" />
+        <circle key={idx} cx={cx} cy={cy} r="11" fill="#111827" />
       ))}
     </svg>
   );
@@ -278,7 +278,7 @@ export function CrapsBoard({
                     type="button"
                     className={`${styles.betZone} ${styles.dontPassZone}`}
                     data-testid="bet-zone-dont-pass"
-                    disabled={disabled}
+                    disabled={disabled || room.phase !== 'come_out'}
                     onClick={() => onPlaceBet('dont_pass')}
                   >
                     <div className={styles.lineInlineRow}>
@@ -288,6 +288,9 @@ export function CrapsBoard({
                         <MiniDie value={6} />
                       </span>
                     </div>
+                    <span className={styles.betZoneOdds}>
+                      {room.phase === 'come_out' ? 'Come-Out Only' : 'Locked • Use Lay Odds'}
+                    </span>
                     <ChipStacks bets={betsFor('dont_pass')} playersById={playersById} />
                   </button>
 
@@ -317,11 +320,13 @@ export function CrapsBoard({
                     type="button"
                     className={`${styles.betZone} ${styles.passLineZone}`}
                     data-testid="bet-zone-pass"
-                    disabled={disabled}
+                    disabled={disabled || room.phase !== 'come_out'}
                     onClick={() => onPlaceBet('pass')}
                   >
                     <span className={styles.passLineWordmark}>P A S S &nbsp; L I N E</span>
-                    <span className={styles.betZoneOdds}>Pays 1:1</span>
+                    <span className={styles.betZoneOdds}>
+                      {room.phase === 'come_out' ? 'Pays 1:1' : 'Locked • Use Odds'}
+                    </span>
                     <ChipStacks bets={betsFor('pass')} playersById={playersById} />
                   </button>
 

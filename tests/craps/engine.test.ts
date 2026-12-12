@@ -203,7 +203,7 @@ describe('craps engine', () => {
     expect(room.players.find((p) => p.id === 'host-1')?.bankroll).toBe(475);
     expect(room.players.find((p) => p.id === 'guest-1')?.bankroll).toBe(370);
 
-    // Roll 4 (2+2): Point becomes 4; Alex's Place 4 pays 9:5 = $54 profit and bet stays up!
+    // Roll 4 (2+2) on come-out: Point becomes 4; Place bets are OFF on come-out (stay safely on felt)
     room = applyRoomAction(
       room,
       { kind: 'roll_dice', actorId: 'host-1', forcedDice: [2, 2] },
@@ -212,14 +212,14 @@ describe('craps engine', () => {
 
     expect(room.phase).toBe('point');
     expect(room.point).toBe(4);
-    expect(room.players.find((p) => p.id === 'guest-1')?.bankroll).toBe(370 + 54);
-    expect(room.houseNet).toBe(-54);
-    // Alex's Place 4 bet stays active on the table
+    expect(room.players.find((p) => p.id === 'guest-1')?.bankroll).toBe(370);
+    expect(room.houseNet).toBe(0);
+    // Alex's Place 4 bet stays active on the table and is now working
     expect(room.bets.some((b) => b.playerId === 'guest-1' && b.type === 'place_4')).toBe(
       true,
     );
 
-    // Roll 4 again (3+1): Host hits point (+$25 profit, $50 returned), Alex wins another $54!
+    // Roll 4 again (3+1) while point is ON: Host hits point (+$25 profit, $50 returned), Alex wins $54 (9:5)!
     room = applyRoomAction(
       room,
       { kind: 'roll_dice', actorId: 'host-1', forcedDice: [3, 1] },
@@ -229,8 +229,8 @@ describe('craps engine', () => {
     expect(room.phase).toBe('come_out');
     expect(room.point).toBeNull();
     expect(room.players.find((p) => p.id === 'host-1')?.bankroll).toBe(475 + 50);
-    expect(room.players.find((p) => p.id === 'guest-1')?.bankroll).toBe(370 + 54 + 54);
-    expect(room.houseNet).toBe(-54 - 54 - 25);
+    expect(room.players.find((p) => p.id === 'guest-1')?.bankroll).toBe(370 + 54);
+    expect(room.houseNet).toBe(-54 - 25);
   });
 
   it('enforces minBet, disabled bet toggles, and rotates shooter on seven-out', () => {
@@ -399,5 +399,111 @@ describe('craps engine', () => {
     }).room;
     expect(room.settings.designatedShooterId).toBe('host-1');
     expect(room.settings.designatedHouseId).toBe('host-1');
+  });
+
+  it('enforces official Vegas craps contract bets, 3-4-5x max odds, and OFF-on-come-out Place/Hardways rules', () => {
+    let room = createInitialRoom(
+      { hostId: 'host-1', nickname: 'Yuji', minBet: 10, defaultBuyIn: 1000 },
+      'VEG123',
+    );
+
+    // Place $20 Pass Line, $30 Place 6, and $10 Hard 6 on come-out
+    room = applyRoomAction(room, {
+      kind: 'place_bet',
+      actorId: 'host-1',
+      betType: 'pass',
+      amount: 20,
+    }).room;
+    room = applyRoomAction(room, {
+      kind: 'place_bet',
+      actorId: 'host-1',
+      betType: 'place_6',
+      amount: 30,
+    }).room;
+    room = applyRoomAction(room, {
+      kind: 'place_bet',
+      actorId: 'host-1',
+      betType: 'hard_6',
+      amount: 10,
+    }).room;
+
+    // Come-out 7: Pass Line wins +$20, while Place 6 and Hard 6 are OFF on come-out (stay safely on felt!)
+    room = applyRoomAction(
+      room,
+      { kind: 'roll_dice', actorId: 'host-1', forcedDice: [3, 4] },
+      { allowForcedDice: true },
+    ).room;
+    expect(room.phase).toBe('come_out');
+    expect(room.bets.some((b) => b.type === 'place_6')).toBe(true);
+    expect(room.bets.some((b) => b.type === 'hard_6')).toBe(true);
+
+    // Place $20 Pass Line and establish Point = 4
+    room = applyRoomAction(room, {
+      kind: 'place_bet',
+      actorId: 'host-1',
+      betType: 'pass',
+      amount: 20,
+    }).room;
+    room = applyRoomAction(
+      room,
+      { kind: 'roll_dice', actorId: 'host-1', forcedDice: [1, 3] },
+      { allowForcedDice: true },
+    ).room;
+    expect(room.phase).toBe('point');
+    expect(room.point).toBe(4);
+
+    // Cannot place or increase Pass Line or Don't Pass once point is ON
+    expect(() =>
+      applyRoomAction(room, {
+        kind: 'place_bet',
+        actorId: 'host-1',
+        betType: 'pass',
+        amount: 10,
+      }),
+    ).toThrowError(/locked once a point is ON/i);
+    expect(() =>
+      applyRoomAction(room, {
+        kind: 'place_bet',
+        actorId: 'host-1',
+        betType: 'dont_pass',
+        amount: 10,
+      }),
+    ).toThrowError(/cannot be placed or increased once a point is ON/i);
+
+    // Pass Line is a contract bet and cannot be removed while point is ON
+    expect(() =>
+      applyRoomAction(room, {
+        kind: 'remove_bet',
+        actorId: 'host-1',
+        betType: 'pass',
+      }),
+    ).toThrowError(/contract bet/i);
+
+    // Clear bets refunds non-contract bets (Place 6 & Hard 6) while keeping locked Pass Line on felt
+    room = applyRoomAction(room, {
+      kind: 'clear_bets',
+      actorId: 'host-1',
+    }).room;
+    expect(room.bets.some((b) => b.type === 'pass')).toBe(true);
+    expect(room.bets.some((b) => b.type === 'place_6')).toBe(false);
+    expect(room.bets.some((b) => b.type === 'hard_6')).toBe(false);
+
+    // 3-4-5x max Pass Odds on Point 4 is 3x ($60 max for $20 Pass Line)
+    expect(() =>
+      applyRoomAction(room, {
+        kind: 'place_bet',
+        actorId: 'host-1',
+        betType: 'pass_odds',
+        amount: 70,
+      }),
+    ).toThrowError(/3x your Pass Line/i);
+
+    room = applyRoomAction(room, {
+      kind: 'place_bet',
+      actorId: 'host-1',
+      betType: 'pass_odds',
+      amount: 60,
+    }).room;
+    expect(room.bets.some((b) => b.type === 'pass_odds' && b.amount === 60)).toBe(true);
   });
 });

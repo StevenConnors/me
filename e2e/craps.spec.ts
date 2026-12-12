@@ -150,11 +150,15 @@ test.describe('Multiplayer Craps (/craps)', () => {
       });
       expectingValidation400 = false;
 
-      // 6. Open 3D WebGL Dice Table, superstitiously reface & swap dice, then throw!
+      // 6. Open 3D WebGL Dice Table, superstitiously reface & swap dice, test overpowered foul, then swipe to throw!
       await hostPage.getByTestId('open-3d-dice-btn').click();
       await expect(hostPage.getByTestId('craps-webgl-stage')).toBeVisible({
         timeout: 10_000,
       });
+      // Primary roll interaction is swipe-to-throw (no Throw Dice button)
+      await expect(hostPage.getByTestId('swipe-to-roll-cue')).toBeVisible();
+      await expect(hostPage.getByTestId('webgl-throw-btn')).toHaveCount(0);
+
       const initialReadout = await hostPage.getByTestId('dice-set-readout').textContent();
       await hostPage.getByTestId('reface-left-btn').click();
       const refacedReadout = await hostPage.getByTestId('dice-set-readout').textContent();
@@ -164,8 +168,32 @@ test.describe('Multiplayer Craps (/craps)', () => {
       const swappedReadout = await hostPage.getByTestId('dice-set-readout').textContent();
       expect(swappedReadout).not.toBe(refacedReadout);
 
-      // Throw dice from the 3D WebGL stage
-      await hostPage.getByTestId('webgl-throw-btn').click();
+      const swipeBox = await hostPage.getByTestId('webgl-swipe-surface').boundingBox();
+      expect(swipeBox).not.toBeNull();
+      if (!swipeBox) throw new Error('Missing swipe surface box');
+
+      // 6a. Overpowered ultra-fast swipe sends dice off the table without settling bets
+      const centerX = swipeBox.x + swipeBox.width * 0.5;
+      const startY = swipeBox.y + swipeBox.height * 0.92;
+      await hostPage.mouse.move(centerX, startY);
+      await hostPage.mouse.down();
+      await hostPage.mouse.move(centerX + 8, swipeBox.y - 160, { steps: 3 });
+      await hostPage.mouse.up();
+      await expect(hostPage.getByTestId('webgl-foul-banner')).toContainText(/off the table/i, {
+        timeout: 5_000,
+      });
+      await expect(hostPage.getByTestId('webgl-roll-result')).toHaveCount(0);
+
+      // 6b. Sweet-spot Pokémon GO upward swipe throws the dice cleanly!
+      await hostPage.mouse.move(centerX, swipeBox.y + swipeBox.height * 0.85);
+      await hostPage.mouse.down();
+      await hostPage.mouse.move(centerX + 26, swipeBox.y + swipeBox.height * 0.25, {
+        steps: 8,
+      });
+      await hostPage.mouse.up();
+
+      // Result must NOT spoil immediately while dice are mid-air; wait for dice to settle
+      await expect(hostPage.getByTestId('webgl-roll-result')).toHaveCount(0);
       await expect(hostPage.getByTestId('webgl-roll-result')).toBeVisible({
         timeout: 10_000,
       });

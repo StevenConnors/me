@@ -28,7 +28,9 @@
 ## WebGL 3D Craps Table & Superstitious Dice Setting
 - Opening the 3D dice-setting table fails to render the craps table canvas (or fails to fall back gracefully without `pageerror`/`console.error` when WebGL is unavailable).
 - Swiping/rotating a die to reface it or swapping/reordering the left and right dice does not update the displayed dice orientation or preserve valid opposite-face die geometry (opposite faces must always sum to 7).
-- Throwing the dice from the 3D table fails to submit the server roll, animate the roll to the authoritative server result, or broadcast the live 3D roll and payout banner to other seated players.
+- Swiping upward on the 3D table does not capture speed, strength, and direction to control the dice trajectory, fails to flag an overpowered swipe as dice off the table (or a weak swipe as a short roll) without settling bets, or requires a primary "Throw Dice" button instead of swiping.
+- The roll result and payout banner appear before the 3D dice animation has finished settling on the felt.
+- Placing a bet on the felt or via the dealer bar waits on a full network roundtrip or locks the board before showing the player's chip and updated bankroll.
 
 ## Mobile, Runtime, and Performance
 - At `390x844` (mobile portrait) or `844x390` (mobile landscape), `/craps` or `/craps/<roomId>` overflows horizontally (`document.documentElement.scrollWidth > window.innerWidth`) or hides the bet/dealer controls.
