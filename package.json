@@ -33,6 +33,7 @@
     "@tiptap/react": "^3.31.3",
     "@tiptap/starter-kit": "^3.31.3",
     "@types/mdx": "^2.0.13",
+    "@types/three": "^0.187.0",
     "@vercel/analytics": "^2.0.1",
     "autoprefixer": "^10.4.21",
     "dotenv": "^16.5.0",
@@ -45,6 +46,7 @@
     "react-dom": "^19.1.0",
     "server-only": "^0.0.1",
     "tailwindcss": "^4.1.14",
+    "three": "^0.187.0",
     "zod": "4.6.6"
   },
   "overrides": {

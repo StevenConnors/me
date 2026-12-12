@@ -540,15 +540,35 @@
   box-shadow: 0 0 0 3px #f0d27a;
 }
 
-/* Craps Felt Table */
+/* Authentic Casino Craps Felt Table */
+.casinoTableRail {
+  border-radius: 26px;
+  padding: 12px;
+  background: linear-gradient(145deg, #5a2614 0%, #321208 48%, #4d1f10 100%);
+  border: 2px solid #d4af37;
+  box-shadow:
+    inset 0 2px 6px rgba(255, 224, 150, 0.25),
+    inset 0 -4px 12px rgba(0, 0, 0, 0.7),
+    0 22px 48px rgba(0, 0, 0, 0.52);
+  margin-bottom: 16px;
+}
+
 .felt {
   border-radius: 18px;
-  padding: 16px;
+  padding: 14px;
   background:
-    radial-gradient(circle at 50% 35%, #156245 0%, #0d4631 62%, #093223 100%);
-  border: 3px solid #c9a13c;
-  box-shadow: inset 0 0 36px rgba(0, 0, 0, 0.45), 0 18px 40px rgba(0, 0, 0, 0.4);
-  margin-bottom: 16px;
+    radial-gradient(circle at 46% 38%, #187050 0%, #0e4c35 58%, #083021 100%);
+  border: 2.5px solid #e4c15a;
+  box-shadow: inset 0 0 42px rgba(0, 0, 0, 0.5);
+}
+
+.feltHeaderRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .feltSectionTitle {
@@ -560,11 +580,34 @@
   margin: 0 0 8px;
 }
 
-.placeGrid {
+.casinoLayoutGrid {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 8px;
-  margin-bottom: 12px;
+  grid-template-columns: minmax(0, 1.78fr) minmax(220px, 0.82fr);
+  gap: 10px;
+  align-items: stretch;
+}
+
+.casinoLayoutGridFull {
+  grid-template-columns: 1fr;
+}
+
+.mainFeltArea {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.innerFeltCore {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  height: 100%;
+}
+
+.pointRow {
+  display: grid;
+  grid-template-columns: 1.05fr repeat(6, minmax(0, 1fr));
+  gap: 6px;
 }
 
 .betZone {
@@ -573,26 +616,282 @@
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  min-height: 92px;
-  padding: 10px 8px;
-  border-radius: 12px;
-  border: 1.5px solid rgba(240, 210, 122, 0.42);
-  background: rgba(5, 28, 19, 0.35);
+  gap: 4px;
+  min-height: 78px;
+  padding: 8px 6px;
+  border-radius: 8px;
+  border: 1.5px solid rgba(244, 214, 128, 0.52);
+  background: rgba(5, 28, 19, 0.28);
   color: #fffdf5;
   cursor: pointer;
   text-align: center;
-  transition: background 120ms ease, border-color 120ms ease;
+  transition: background 120ms ease, border-color 120ms ease, transform 100ms ease;
 }
 
 .betZone:hover:not(:disabled) {
-  background: rgba(240, 210, 122, 0.14);
-  border-color: #f0d27a;
+  background: rgba(244, 214, 128, 0.16);
+  border-color: #f6e2a1;
+}
+
+.betZone:active:not(:disabled) {
+  transform: scale(0.99);
 }
 
 .betZone:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+.dontComeBox {
+  background: rgba(14, 42, 31, 0.55);
+  border-color: rgba(244, 214, 128, 0.65);
+}
+
+.dontComeTitle {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #f6e2a1;
+  line-height: 1.15;
+}
+
+.barDiceRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #fff6d6;
+}
+
+.miniDieSvg {
+  display: inline-block;
+  flex-shrink: 0;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55));
+}
+
+.pointBox {
+  min-height: 98px;
+  background: rgba(4, 26, 18, 0.36);
+}
+
+.pointBoxActive {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35), inset 0 0 18px rgba(244, 214, 128, 0.22);
+}
+
+.pointNumber {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 28px;
+  font-weight: 900;
+  color: #fff6d6;
+  line-height: 1;
+}
+
+.pointNumberSpelled {
+  font-size: 17px;
+  letter-spacing: 0.04em;
+  transform: rotate(-10deg);
+}
+
+.puckOnBadge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #111827;
+  font-size: 9px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+}
+
+.comeBand {
+  min-height: 70px;
+  border-width: 2px;
+  background: rgba(9, 48, 34, 0.35);
+}
+
+.comeWordmark {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: 0.22em;
+  color: rgba(255, 246, 214, 0.92);
+}
+
+.fieldBand {
+  min-height: 66px;
+  border-radius: 14px;
+  border-width: 2px;
+  border-color: rgba(244, 214, 128, 0.72);
+  background: rgba(14, 58, 41, 0.45);
+}
+
+.fieldNumbersRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+
+.fieldNum {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 18px;
+  font-weight: 900;
+  color: #fff6d6;
+}
+
+.fieldWord {
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  color: #f0d27a;
+  padding: 0 4px;
+}
+
+.fieldCircle {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1.5px solid #f0d27a;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1;
+  color: #fff6d6;
+  background: rgba(212, 175, 55, 0.18);
+}
+
+.fieldCircle small {
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 8px;
+  color: #f6e2a1;
+}
+
+.dontPassStrip,
+.passLineStrip {
+  display: grid;
+  grid-template-columns: 2.3fr 1fr;
+  gap: 6px;
+}
+
+.dontPassZone {
+  min-height: 54px;
+  border-color: rgba(244, 214, 128, 0.65);
+  background: rgba(6, 28, 20, 0.48);
+}
+
+.passLineZone {
+  min-height: 60px;
+  border-width: 2px;
+  border-color: #f0d27a;
+  border-bottom-left-radius: 16px;
+  border-bottom-right-radius: 16px;
+  background: linear-gradient(180deg, rgba(212, 175, 55, 0.12) 0%, rgba(8, 36, 25, 0.5) 100%);
+}
+
+.lineInlineRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.lineWordmark {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  color: #f6e2a1;
+}
+
+.passLineWordmark {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  color: #fff6d6;
+}
+
+.oddsZone {
+  min-height: 54px;
+  border-style: dashed;
+}
+
+/* Right-hand Center Stickman Proposition Box */
+.centerPropBox {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 12px;
+  border: 2px solid #d4af37;
+  background: linear-gradient(180deg, rgba(84, 17, 22, 0.55) 0%, rgba(16, 48, 35, 0.62) 100%);
+}
+
+.propBoxBanner {
+  text-align: center;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  color: #f6e2a1;
+  padding-bottom: 2px;
+  border-bottom: 1px solid rgba(244, 214, 128, 0.35);
+}
+
+.propBannerBtn {
+  min-height: 56px;
+  border-color: rgba(248, 113, 113, 0.65);
+  background: rgba(127, 29, 29, 0.36);
+}
+
+.propRedLabel {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: #fecaca;
+}
+
+.hardwaysGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  flex: 1;
+}
+
+.hardwayBtn {
+  min-height: 82px;
+  background: rgba(9, 34, 24, 0.52);
+}
+
+.hardwayDicePair {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.bonusRailWrap {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(244, 214, 128, 0.35);
+}
+
+.bonusZone {
+  min-height: 68px;
 }
 
 .betZoneNumber {
@@ -604,7 +903,7 @@
 }
 
 .betZoneLabel {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -621,11 +920,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 2px 8px;
+  padding: 3px 10px;
   border-radius: 999px;
   background: #ffffff;
   color: #111827;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 900;
   letter-spacing: 0.08em;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
@@ -645,50 +944,54 @@
   letter-spacing: 0.08em;
 }
 
+/* Authentic Circular Casino Chip Stacks with Nickname Tag */
 .chipStackList {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 4px;
+  gap: 5px;
   width: 100%;
+  margin-top: 2px;
 }
 
-.chipTag {
+.casinoChipWrap {
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 2px 7px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 800;
-  color: #ffffff;
-  border: 1.5px solid rgba(255, 255, 255, 0.85);
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.4);
+  gap: 2px;
   max-width: 100%;
+}
+
+.casinoChipName {
+  font-size: 9px;
+  font-weight: 800;
+  color: #fffdf5;
+  background: rgba(0, 0, 0, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  padding: 1px 6px;
+  max-width: 82px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.midGrid {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1.6fr;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.lineGrid {
-  display: grid;
-  grid-template-columns: 1.4fr 1fr 1.4fr 1fr;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.propsGrid {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 8px;
-  margin-bottom: 12px;
+.casinoChipDisc {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 5px;
+  border-radius: 50%;
+  border: 2.5px dashed rgba(255, 255, 255, 0.9);
+  font-size: 10px;
+  font-weight: 900;
+  color: #ffffff;
+  box-shadow:
+    0 3px 0 rgba(0, 0, 0, 0.55),
+    0 5px 10px rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
 }
 
 .bonusGrid {
@@ -722,6 +1025,311 @@
   background: #e4c15a;
   color: #1a1202;
   border-color: #fff6d6;
+}
+
+/* 3D WebGL Craps Table Overlay */
+.webglBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(3, 12, 8, 0.84);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+}
+
+.webglModal {
+  width: min(980px, 100%);
+  max-height: 94vh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px;
+  background: #071f16;
+  border: 2px solid #d4af37;
+  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.7);
+  overflow: hidden;
+}
+
+.webglHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  background: rgba(4, 18, 12, 0.92);
+  border-bottom: 1px solid rgba(212, 175, 55, 0.32);
+  flex-wrap: wrap;
+}
+
+.webglEyebrow {
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: #f6e2a1;
+}
+
+.webglSub {
+  font-size: 12px;
+  color: #b7cfc3;
+}
+
+.webglHeaderActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.webglCanvasWrap {
+  position: relative;
+  width: 100%;
+  height: clamp(240px, 48vh, 460px);
+  background: #06150f;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  overflow: hidden;
+}
+
+.webglCanvasWrap:active {
+  cursor: grabbing;
+}
+
+.webglCanvasHost {
+  width: 100%;
+  height: 100%;
+}
+
+.webglHudTop {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.webglPill {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(5, 22, 15, 0.82);
+  border: 1px solid rgba(244, 214, 128, 0.5);
+  color: #fff6d6;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.webglHintPill {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(5, 22, 15, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #d2e4da;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.webglFeedbackPill {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(212, 175, 55, 0.92);
+  color: #1a1202;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.webglResultOverlay {
+  padding: 10px 16px;
+  background: rgba(5, 22, 15, 0.94);
+  border-top: 1.5px solid rgba(240, 210, 122, 0.7);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.webglResultHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.webglResultBig {
+  font-size: 19px;
+  font-weight: 900;
+  color: #f6e2a1;
+}
+
+.webglResultCallout {
+  font-size: 13px;
+  font-weight: 700;
+  color: #fffdf5;
+}
+
+.webglFooter {
+  padding: 12px 16px;
+  background: rgba(4, 18, 12, 0.96);
+  border-top: 1px solid rgba(212, 175, 55, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.presetRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.presetBtnActive {
+  background: rgba(212, 175, 55, 0.26);
+  border-color: #f0d27a;
+  color: #fff6d6;
+  font-weight: 800;
+}
+
+.webglThrowRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.webglFallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: radial-gradient(circle at 50% 45%, #166b4c 0%, #093223 70%, #06150f 100%);
+}
+
+.webglFallbackFelt {
+  width: min(460px, 100%);
+  border-radius: 14px;
+  border: 2px solid #d4af37;
+  padding: 18px;
+  background: rgba(6, 30, 21, 0.65);
+  text-align: center;
+}
+
+.webglFallbackWall {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  color: #fca5a5;
+  background: rgba(142, 27, 36, 0.65);
+  border-radius: 6px;
+  padding: 5px;
+  margin-bottom: 16px;
+}
+
+.webglFallbackDiceRow {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+}
+
+.webglFallbackDie {
+  width: 92px;
+  height: 92px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #dc2626 0%, #8f1414 100%);
+  border: 2px solid #fca5a5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #fffdf5;
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.45);
+}
+
+.webglFallbackDie strong {
+  font-size: 28px;
+  line-height: 1.1;
+}
+
+.webglFallbackDie span,
+.webglFallbackDie small {
+  font-size: 10px;
+  opacity: 0.85;
+}
+
+/* Mobile Portrait Rotate-to-Landscape Prompt (hidden on desktop & landscape) */
+.landscapePrompt {
+  display: none;
+}
+
+.landscapePromptCard {
+  width: min(360px, 100%);
+  padding: 22px 18px;
+  border-radius: 18px;
+  background: #082319;
+  border: 2px solid #d4af37;
+  text-align: center;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+}
+
+.rotatePhoneIcon {
+  width: 54px;
+  height: 54px;
+  margin: 0 auto 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rotatePhoneBody {
+  display: block;
+  width: 28px;
+  height: 46px;
+  border-radius: 6px;
+  border: 3px solid #f0d27a;
+  background: rgba(240, 210, 122, 0.14);
+  animation: rotatePhoneHint 2.2s ease-in-out infinite;
+}
+
+@keyframes rotatePhoneHint {
+  0%,
+  20% {
+    transform: rotate(0deg);
+  }
+  50%,
+  80% {
+    transform: rotate(-90deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+.landscapePromptTitle {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 800;
+  color: #fff6d6;
+}
+
+.landscapePromptSub {
+  margin: 0 0 16px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #b7cfc3;
+}
+
+.landscapePromptActions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 /* Seat selector */
@@ -823,7 +1431,21 @@
   background: rgba(255, 255, 255, 0.04);
 }
 
-/* Mobile 390px responsive rules */
+/* Mobile Portrait: prompt user to rotate to landscape + clean portrait fallback */
+@media (max-width: 900px) and (orientation: portrait) {
+  .landscapePrompt {
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(3, 14, 10, 0.9);
+    backdrop-filter: blur(8px);
+  }
+}
+
 @media (max-width: 760px) {
   .container {
     padding: 12px 10px 48px;
@@ -835,8 +1457,33 @@
 
   .lobbyGrid,
   .fieldGrid,
-  .bottomGrid {
+  .bottomGrid,
+  .casinoLayoutGrid {
     grid-template-columns: 1fr;
+  }
+
+  .casinoTableRail {
+    padding: 8px;
+    border-radius: 18px;
+  }
+
+  .felt {
+    padding: 10px;
+    border-radius: 12px;
+  }
+
+  .pointRow {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .dontComeBox {
+    grid-column: 1 / -1;
+    min-height: 54px;
+  }
+
+  .dontPassStrip,
+  .passLineStrip {
+    grid-template-columns: 1.5fr 1fr;
   }
 
   .diceSection {
@@ -858,27 +1505,176 @@
     flex-wrap: wrap;
   }
 
-  .placeGrid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .midGrid {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .lineGrid {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .propsGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .bonusGrid {
     grid-template-columns: 1fr;
   }
 
   .seatGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Mobile Landscape (e.g. 844x390 / 667x375): full authentic side-by-side casino table */
+@media (max-height: 540px) and (orientation: landscape) {
+  .container {
+    padding: 8px 10px 28px;
+  }
+
+  .topBar {
+    padding: 7px 12px;
+    margin-bottom: 8px;
+    gap: 8px;
+  }
+
+  .tableTitle {
+    font-size: 15px;
+  }
+
+  .statBox {
+    padding: 3px 9px;
+  }
+
+  .statValue {
+    font-size: 13px;
+  }
+
+  .playersRail {
+    margin-bottom: 8px;
+    gap: 6px;
+  }
+
+  .playerPill {
+    padding: 4px 9px;
+    font-size: 12px;
+  }
+
+  .diceSection {
+    padding: 8px 12px;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+
+  .dieWrap {
+    width: 40px;
+    height: 40px;
+  }
+
+  .rollCallout {
+    font-size: 14px;
+  }
+
+  .dealerBar {
+    padding: 8px 10px;
+    margin-bottom: 8px;
+  }
+
+  .chipRack {
+    margin-bottom: 8px;
+  }
+
+  .chipDenom {
+    width: 36px;
+    height: 36px;
+    font-size: 11px;
+  }
+
+  .casinoTableRail {
+    padding: 7px;
+    border-radius: 18px;
+  }
+
+  .felt {
+    padding: 8px;
+    border-radius: 12px;
+  }
+
+  .casinoLayoutGrid {
+    grid-template-columns: minmax(0, 1.82fr) minmax(190px, 0.85fr);
+    gap: 7px;
+  }
+
+  .pointRow {
+    grid-template-columns: 1fr repeat(6, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .pointBox {
+    min-height: 74px;
+    padding: 5px 4px;
+  }
+
+  .pointNumber {
+    font-size: 20px;
+  }
+
+  .pointNumberSpelled {
+    font-size: 13px;
+  }
+
+  .comeBand {
+    min-height: 52px;
+  }
+
+  .comeWordmark {
+    font-size: 18px;
+  }
+
+  .fieldBand {
+    min-height: 50px;
+  }
+
+  .fieldNum {
+    font-size: 14px;
+  }
+
+  .fieldCircle {
+    width: 28px;
+    height: 28px;
+    font-size: 11px;
+  }
+
+  .hardwayBtn {
+    min-height: 62px;
+    padding: 5px 4px;
+  }
+
+  .casinoChipDisc {
+    min-width: 28px;
+    height: 28px;
+    font-size: 9px;
+  }
+
+  .webglBackdrop {
+    padding: 6px;
+  }
+
+  .webglModal {
+    max-height: 96vh;
+  }
+
+  .webglHeader {
+    padding: 7px 12px;
+  }
+
+  .webglCanvasWrap {
+    height: clamp(150px, 44vh, 210px);
+  }
+
+  .webglResultOverlay {
+    padding: 6px 12px;
+    gap: 4px;
+  }
+
+  .webglResultBig {
+    font-size: 15px;
+  }
+
+  .webglResultCallout {
+    font-size: 12px;
+  }
+
+  .webglFooter {
+    padding: 7px 12px;
+    gap: 6px;
   }
 }

@@ -79,6 +79,7 @@ interface DiceTrayProps {
   room: CrapsRoom;
   canRoll: boolean;
   isSubmitting: boolean;
+  onOpenSetDice: () => void;
   onRoll: () => void;
   onPassDice: () => void;
 }
@@ -87,6 +88,7 @@ export function DiceTray({
   room,
   canRoll,
   isSubmitting,
+  onOpenSetDice,
   onRoll,
   onPassDice,
 }: DiceTrayProps) {
@@ -163,9 +165,20 @@ export function DiceTray({
       </div>
 
       <div className={styles.diceActions}>
+        {canRoll ? (
+          <button
+            type="button"
+            className={styles.primaryBtn}
+            disabled={isSubmitting}
+            onClick={onOpenSetDice}
+            data-testid="open-3d-dice-btn"
+          >
+            Set Dice (3D)
+          </button>
+        ) : null}
         <button
           type="button"
-          className={styles.primaryBtn}
+          className={canRoll ? styles.secondaryBtn : styles.primaryBtn}
           disabled={!canRoll || isSubmitting}
           onClick={onRoll}
         >
