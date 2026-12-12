@@ -1,0 +1,63 @@
+import { z } from 'zod';
+
+export const AirportSchema = z.object({
+  iata: z.string().regex(/^[A-Z]{3}$/, 'Airport IATA must be 3 uppercase letters'),
+  name: z.string().min(1),
+  city: z.string().min(1),
+  country: z.string().min(2),
+  lat: z.number().min(-90).max(90),
+  lon: z.number().min(-180).max(180),
+});
+
+export const AirlineSchema = z.object({
+  iata: z.string().regex(/^[A-Z0-9]{2,3}$/, 'Airline IATA must be 2-3 uppercase alphanumeric characters'),
+  name: z.string().min(1),
+});
+
+export const FlightEndpointSchema = z.object({
+  airport: AirportSchema,
+  scheduled: z.string().nullable().optional(),
+  actual: z.string().nullable().optional(),
+  terminal: z.string().nullable().optional(),
+  gate: z.string().nullable().optional(),
+});
+
+export const AircraftSchema = z.object({
+  type: z.string().nullable().optional(),
+  icao: z.string().nullable().optional(),
+  registration: z.string().nullable().optional(),
+});
+
+export const SeatSchema = z.object({
+  number: z.string().nullable().optional(),
+  class: z.string().nullable().optional(),
+});
+
+export const FlightSchema = z.object({
+  id: z.string().min(1),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be YYYY-MM-DD'),
+  flightNumber: z.string().min(1),
+  airline: AirlineSchema,
+  departure: FlightEndpointSchema,
+  arrival: FlightEndpointSchema,
+  aircraft: AircraftSchema.nullable().optional(),
+  seat: SeatSchema.nullable().optional(),
+  distanceKm: z.number().nonnegative(),
+  durationMinutes: z.number().int().nonnegative(),
+  reason: z.string().nullable().optional(),
+  notes: z.string().nullable().optional(),
+});
+
+export const FlightsArraySchema = z.array(FlightSchema);
+
+export type Airport = z.infer<typeof AirportSchema>;
+export type Airline = z.infer<typeof AirlineSchema>;
+export type FlightEndpoint = z.infer<typeof FlightEndpointSchema>;
+export type Aircraft = z.infer<typeof AircraftSchema>;
+export type Seat = z.infer<typeof SeatSchema>;
+export type Flight = z.infer<typeof FlightSchema>;
+
+export function buildFlightId(flight: Pick<Flight, 'date' | 'flightNumber' | 'departure' | 'arrival'>): string {
+  const normalizedFlightNumber = flight.flightNumber.replace(/\s+/g, '');
+  return `${flight.date}-${flight.departure.airport.iata}-${flight.arrival.airport.iata}-${normalizedFlightNumber}`;
+}

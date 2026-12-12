@@ -1,0 +1,151 @@
+#!/usr/bin/env node
+
+/**
+ * Validates and merges new flight records into content/flights.json.
+ * Deduplicates by flight `id`, sorts by `date` ascending, and pretty-prints JSON.
+ *
+ * Usage:
+ *   node scripts/sync-flights.mjs <new-flights.json>
+ *   node scripts/sync-flights.mjs <new-flights.json> --target <flights.json>
+ */
+
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+import { FlightSchema, FlightsArraySchema } from '../lib/flights/schema.ts';
+
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const DEFAULT_TARGET = resolve(REPO_ROOT, 'content', 'flights.json');
+
+export function parseArgs(argv) {
+  let inputPath = null;
+  let targetPath = DEFAULT_TARGET;
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--target') {
+      const next = argv[i + 1];
+      if (!next || next.startsWith('-')) {
+        throw new Error('Missing value for --target');
+      }
+      targetPath = resolve(next);
+      i += 1;
+    } else if (arg === '-h' || arg === '--help') {
+      return { help: true, inputPath: null, targetPath };
+    } else if (arg.startsWith('-')) {
+      throw new Error(`Unknown option: ${arg}`);
+    } else if (!inputPath) {
+      inputPath = resolve(arg);
+    } else {
+      throw new Error(`Unexpected argument: ${arg}`);
+    }
+  }
+
+  return { help: false, inputPath, targetPath };
+}
+
+export function validateIncomingFlights(raw) {
+  if (!Array.isArray(raw)) {
+    throw new Error('Input JSON must be an array of flight objects.');
+  }
+
+  const valid = [];
+  const errors = [];
+
+  for (let index = 0; index < raw.length; index += 1) {
+    const item = raw[index];
+    const result = FlightSchema.safeParse(item);
+    if (result.success) {
+      valid.push(result.data);
+    } else {
+      const label =
+        item && typeof item === 'object' && 'id' in item && typeof item.id === 'string'
+          ? `index ${index} (id: ${item.id})`
+          : `index ${index}`;
+      const issues = result.error.issues
+        .map((issue) => `${issue.path.join('.') || '<root>'}: ${issue.message}`)
+        .join('; ');
+      errors.push(`Flight at ${label} is invalid: ${issues}`);
+    }
+  }
+
+  if (errors.length > 0) {
+    throw new Error(errors.join('\n'));
+  }
+
+  return valid;
+}
+
+export function mergeFlights(existing, incoming) {
+  const byId = new Map();
+  for (const flight of existing) {
+    byId.set(flight.id, flight);
+  }
+
+  let added = 0;
+  let updated = 0;
+
+  for (const flight of incoming) {
+    if (byId.has(flight.id)) {
+      updated += 1;
+    } else {
+      added += 1;
+    }
+    byId.set(flight.id, flight);
+  }
+
+  const merged = Array.from(byId.values()).sort((a, b) => {
+    if (a.date !== b.date) return a.date.localeCompare(b.date);
+    const aSched = a.departure.scheduled ?? '';
+    const bSched = b.departure.scheduled ?? '';
+    if (aSched !== bSched) return aSched.localeCompare(bSched);
+    return a.id.localeCompare(b.id);
+  });
+
+  return { merged, added, updated, total: merged.length };
+}
+
+async function readExistingFlights(targetPath) {
+  try {
+    const raw = await readFile(targetPath, 'utf8');
+    return FlightsArraySchema.parse(JSON.parse(raw));
+  } catch (error) {
+    if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') {
+      return [];
+    }
+    throw error;
+  }
+}
+
+export async function syncFlightsFile(inputPath, targetPath = DEFAULT_TARGET) {
+  const rawInput = await readFile(inputPath, 'utf8');
+  const incoming = validateIncomingFlights(JSON.parse(rawInput));
+  const existing = await readExistingFlights(targetPath);
+  const summary = mergeFlights(existing, incoming);
+
+  await mkdir(dirname(targetPath), { recursive: true });
+  await writeFile(targetPath, `${JSON.stringify(summary.merged, null, 2)}\n`, 'utf8');
+  return summary;
+}
+
+async function main() {
+  const { help, inputPath, targetPath } = parseArgs(process.argv.slice(2));
+  if (help || !inputPath) {
+    console.log('Usage: node scripts/sync-flights.mjs <new-flights.json> [--target <flights.json>]');
+    if (!help) process.exitCode = 1;
+    return;
+  }
+
+  const summary = await syncFlightsFile(inputPath, targetPath);
+  console.log(
+    `Synced ${summary.total} flight(s) to ${targetPath} (${summary.added} added, ${summary.updated} updated).`,
+  );
+}
+
+if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
+  main().catch((error) => {
+    console.error(error instanceof Error ? error.message : error);
+    process.exitCode = 1;
+  });
+}
