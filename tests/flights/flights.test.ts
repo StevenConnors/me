@@ -135,27 +135,33 @@ describe('flight stats and sorting', () => {
     expect(formatDuration(892)).toBe('14h 52m');
   });
 
-  it('sorts flights newest-first without mutating input, handling unpadded, 12-hour AM/PM, and space-separated times', () => {
+  it('sorts flights newest-first without mutating input, handling unpadded, AM/PM, UTC Z, and missing times', () => {
+    const missingTime: Flight = {
+      ...SAMPLE_FLIGHTS[1],
+      id: '2025-01-10-SFO-OAK-UA050',
+      departure: { ...SAMPLE_FLIGHTS[1].departure, scheduled: null },
+    };
     const morning: Flight = {
       ...SAMPLE_FLIGHTS[1],
       id: '2025-01-10-SFO-LAX-UA100',
       departure: { ...SAMPLE_FLIGHTS[1].departure, scheduled: '9:05 AM' },
     };
-    const midday: Flight = {
+    const middayUtc: Flight = {
       ...SAMPLE_FLIGHTS[1],
       id: '2025-01-10-LAX-DEN-UA150',
-      departure: { ...SAMPLE_FLIGHTS[1].departure, scheduled: '2025-01-10 10:15' },
+      departure: { ...SAMPLE_FLIGHTS[1].departure, scheduled: '2025-01-10T10:15Z' },
     };
     const afternoon: Flight = {
       ...SAMPLE_FLIGHTS[1],
       id: '2025-01-10-DEN-JFK-UA200',
       departure: { ...SAMPLE_FLIGHTS[1].departure, scheduled: '1:15 PM' },
     };
-    const sorted = sortFlightsNewestFirst([SAMPLE_FLIGHTS[0], morning, afternoon, midday]);
+    const sorted = sortFlightsNewestFirst([SAMPLE_FLIGHTS[0], missingTime, morning, afternoon, middayUtc]);
     expect(sorted.map((f) => f.id)).toEqual([
       '2025-01-10-DEN-JFK-UA200',
       '2025-01-10-LAX-DEN-UA150',
       '2025-01-10-SFO-LAX-UA100',
+      '2025-01-10-SFO-OAK-UA050',
       '2024-03-15-NRT-SFO-NH8',
     ]);
     expect(SAMPLE_FLIGHTS[0].id).toBe('2024-03-15-NRT-SFO-NH8');
