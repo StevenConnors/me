@@ -9,7 +9,7 @@
  *   node scripts/sync-flights.mjs <new-flights.json> --target <flights.json>
  */
 
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -125,7 +125,14 @@ export async function syncFlightsFile(inputPath, targetPath = DEFAULT_TARGET) {
   const summary = mergeFlights(existing, incoming);
 
   await mkdir(dirname(targetPath), { recursive: true });
-  await writeFile(targetPath, `${JSON.stringify(summary.merged, null, 2)}\n`, 'utf8');
+  const tmpPath = `${targetPath}.${process.pid}.${Date.now()}.tmp`;
+  try {
+    await writeFile(tmpPath, `${JSON.stringify(summary.merged, null, 2)}\n`, 'utf8');
+    await rename(tmpPath, targetPath);
+  } catch (error) {
+    await rm(tmpPath, { force: true }).catch(() => {});
+    throw error;
+  }
   return summary;
 }
 
