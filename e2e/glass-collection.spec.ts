@@ -15,7 +15,7 @@ test('the public Glass gallery renders assets referenced by its media collection
 
   try {
     await page.goto('/admin/media');
-    await expect(page.getByRole('heading', { name: 'Media' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Photos' })).toBeVisible();
     const finalizedResponse = page.waitForResponse((response) =>
       response.url().endsWith('/api/admin/media/finalize') && response.request().method() === 'POST',
     );

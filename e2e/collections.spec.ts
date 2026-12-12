@@ -13,7 +13,7 @@ test('an author can organize media in ordered reusable collections', async ({ pa
 
   try {
     await page.goto('/admin/media');
-    await expect(page.getByRole('heading', { name: 'Media' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Photos' })).toBeVisible();
     for (let index = 1; index <= 2; index += 1) {
       const finalizedResponse = page.waitForResponse((response) =>
         response.url().endsWith('/api/admin/media/finalize') && response.request().method() === 'POST',

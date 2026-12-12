@@ -21,7 +21,6 @@ export function AdminHeader({ email }: { email?: string | null }) {
         <Link href="/admin/travel" className={styles.navLink}>Travel</Link>
         <Link href="/admin/trips" className={styles.navLink}>Trips</Link>
         <Link href="/admin/bets" className={styles.navLink}>Bets</Link>
-        <Link href="/admin/media" className={styles.navLink}>Media</Link>
         <Link href="/" className={styles.navLink}>View site ↗</Link>
       </nav>
       <div className={styles.headerActions}>

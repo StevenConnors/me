@@ -254,3 +254,29 @@
 .libraryCardMeta small { color: rgba(28, 37, 42, .68); }
 .libraryEmpty { margin: .5rem 0; color: rgba(28, 37, 42, .72); font-size: .9rem; }
 .libraryFooter { display: flex; justify-content: center; }
+
+.pageTabs {
+  display: flex;
+  gap: .5rem;
+  margin: 0 0 1.25rem;
+  border-bottom: 1px solid rgba(28, 37, 42, .14);
+  padding-bottom: .6rem;
+}
+.pageTab {
+  padding: .42rem .9rem;
+  border-radius: 999px;
+  border: 1px solid rgba(28, 37, 42, .18);
+  background: transparent;
+  color: #1c252a;
+  font-size: .9rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+.pageTab:hover {
+  background: rgba(28, 37, 42, .06);
+}
+.pageTab[aria-current="page"] {
+  background: #1c252a;
+  border-color: #1c252a;
+  color: #f7f4ee;
+}

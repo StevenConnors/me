@@ -23,7 +23,7 @@ test('uploaded GPS metadata enriches media and drives country suggestions withou
     await mongo.connect();
     connected = true;
     await page.goto('/admin/media');
-    await expect(page.getByRole('heading', { name: 'Media' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Photos' })).toBeVisible();
 
     for (const filename of filenames) {
       const finalizedResponse = page.waitForResponse((response) =>
