@@ -39,17 +39,30 @@ export function insertSection(
   return copy(document, [...document.blocks.slice(0, index), block, ...document.blocks.slice(index)]);
 }
 
-export function insertMedia(
-  document: PhotosPageDocument,
-  activeBlockId: string | null,
-  media: EditorMediaSeed[],
-  createBlockId: () => string,
-): PhotosPageDocument {
+/** Return the mediaAssetIds already in the album run where insertionIndex() lands. */
+export function albumMediaIdsAtInsertion(document: PhotosPageDocument, activeBlockId: string | null): Set<string> {
   const index = insertionIndex(document, activeBlockId);
-  const blocks: PhotosMediaBlock[] = media.map((asset) => {
+  let start = index;
+  while (start > 0 && document.blocks[start - 1].type === 'media') start -= 1;
+  let end = index;
+  while (end < document.blocks.length && document.blocks[end].type === 'media') end += 1;
+  const ids = new Set<string>();
+  for (let i = start; i < end; i += 1) {
+    const block = document.blocks[i];
+    if (block.type === 'media') ids.add(block.mediaAssetId);
+  }
+  return ids;
+}
+
+function buildMediaBlocks(media: EditorMediaSeed[], createBlockId: () => string, skipIds: Set<string>): PhotosMediaBlock[] {
+  const seen = new Set(skipIds);
+  const blocks: PhotosMediaBlock[] = [];
+  for (const asset of media) {
+    if (seen.has(asset.id)) continue;
+    seen.add(asset.id);
     const altText = asset.altText?.trim();
     const caption = asset.caption?.trim();
-    return {
+    blocks.push({
       id: createBlockId(),
       type: 'media',
       mediaAssetId: asset.id,
@@ -57,8 +70,60 @@ export function insertMedia(
       ...(caption ? { caption } : {}),
       ...(altText ? { altText } : {}),
       ...(asset.captureDate ? { displayDate: asset.captureDate } : {}),
+    });
+  }
+  return blocks;
+}
+
+/** Add selected media to a new album at the end, or append them into an existing album (skipping same-album duplicates). */
+export function addMediaToAlbum(
+  document: PhotosPageDocument,
+  target: { albumBlockId: string } | { newAlbumTitle: string },
+  media: EditorMediaSeed[],
+  createBlockId: () => string,
+): { document: PhotosPageDocument; focusBlockId: string | null } {
+  if ('newAlbumTitle' in target) {
+    const title = target.newAlbumTitle.trim();
+    const section: PhotosSectionBlock = {
+      id: createBlockId(),
+      type: 'section',
+      ...(title ? { title } : {}),
     };
-  });
+    const blocks = buildMediaBlocks(media, createBlockId, new Set());
+    return {
+      document: copy(document, [...document.blocks, section, ...blocks]),
+      focusBlockId: section.id,
+    };
+  }
+  const albumIndex = indexOfBlock(document, target.albumBlockId);
+  if (albumIndex < 0 || document.blocks[albumIndex].type !== 'section') {
+    return { document, focusBlockId: null };
+  }
+  const existingInAlbum = new Set<string>();
+  let end = albumIndex + 1;
+  while (end < document.blocks.length && document.blocks[end].type === 'media') {
+    const block = document.blocks[end];
+    if (block.type === 'media') existingInAlbum.add(block.mediaAssetId);
+    end += 1;
+  }
+  const blocks = buildMediaBlocks(media, createBlockId, existingInAlbum);
+  if (!blocks.length) return { document, focusBlockId: target.albumBlockId };
+  return {
+    document: copy(document, [...document.blocks.slice(0, end), ...blocks, ...document.blocks.slice(end)]),
+    focusBlockId: blocks[0].id,
+  };
+}
+
+export function insertMedia(
+  document: PhotosPageDocument,
+  activeBlockId: string | null,
+  media: EditorMediaSeed[],
+  createBlockId: () => string,
+): PhotosPageDocument {
+  const index = insertionIndex(document, activeBlockId);
+  const existingInAlbum = albumMediaIdsAtInsertion(document, activeBlockId);
+  const blocks = buildMediaBlocks(media, createBlockId, existingInAlbum);
+  if (!blocks.length) return document;
   return copy(document, [...document.blocks.slice(0, index), ...blocks, ...document.blocks.slice(index)]);
 }
 

@@ -9,6 +9,8 @@ import { PhotosPageView, type PhotoSection, type PublicPhoto } from '@/component
 import { uploadMedia } from '@/lib/client/upload-media';
 import { useDraftSave } from '@/lib/client/use-draft-save';
 import {
+  addMediaToAlbum,
+  albumMediaIdsAtInsertion,
   insertMedia,
   moveMedia,
   moveMediaBlocksTo,
@@ -24,6 +26,7 @@ import type { PhotosAlbumRole, PhotosMediaBlock, PhotosPageDocument, PhotosSecti
 import type { MediaDeletionPlanItem } from '@/lib/media/bulk-delete-service';
 
 import { MediaPicker, type PickerMedia } from './MediaPicker';
+import { PhotosLibraryPanel } from './PhotosLibraryPanel';
 import styles from './photos-workspace.module.css';
 
 type EditorMedia = {
@@ -186,6 +189,7 @@ export function PhotosWorkspace({
   const [uploadState, setUploadState] = useState<UploadState>('idle');
   const [uploadMessage, setUploadMessage] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [libraryOpen, setLibraryOpen] = useState(false);
   const [deletionPlan, setDeletionPlan] = useState<DeletionPlanItem[] | null>(null);
   const [deletionMessage, setDeletionMessage] = useState('');
   const [visiblePhotoCount, setVisiblePhotoCount] = useState(PHOTO_BATCH_SIZE);
@@ -208,6 +212,21 @@ export function PhotosWorkspace({
   const previousPositionsRef = useRef(new Map<string, DOMRect>());
 
   const mediaById = useMemo(() => new Map(media.map((asset) => [asset.id, asset])), [media]);
+  const albums = useMemo(
+    () => document.blocks.filter((block): block is PhotosSectionBlock => block.type === 'section'),
+    [document.blocks],
+  );
+  const placedCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const block of document.blocks) {
+      if (block.type === 'media') counts.set(block.mediaAssetId, (counts.get(block.mediaAssetId) ?? 0) + 1);
+    }
+    return counts;
+  }, [document.blocks]);
+  const placedInTargetAlbum = useMemo(
+    () => albumMediaIdsAtInsertion(document, activeBlockId),
+    [document, activeBlockId],
+  );
   const totalPhotoCount = document.blocks.filter(isMediaBlock).length;
   const featuredPhotoCount = document.blocks.filter((block) => block.type === 'media' && block.featuredOnHome).length;
   const visibleDocument = useMemo(() => {
@@ -568,6 +587,32 @@ export function PhotosWorkspace({
     if (await flushDraft()) router.refresh();
   }
 
+  async function addLibraryMediaToAlbum(
+    items: PickerMedia[],
+    target: { albumBlockId: string } | { newAlbumTitle: string },
+  ) {
+    const selected = items.map((item) => ({
+      id: item._id,
+      originalFilename: item.originalFilename,
+      width: item.width,
+      height: item.height,
+      captureDate: item.captureDate,
+      caption: item.caption,
+      altText: item.altText,
+      resourceType: item.resourceType,
+    }));
+    setMedia((current) => [...current, ...selected.filter((asset) => !current.some((known) => known.id === asset.id))]);
+    setLoadedMediaIds((current) => {
+      const next = new Set(current);
+      selected.forEach((asset) => next.add(asset.id));
+      return next;
+    });
+    const { document: next, focusBlockId } = addMediaToAlbum(readDraft(), target, selected, newBlockId);
+    applyDocument(next);
+    if (focusBlockId) revealBlock(focusBlockId, next);
+    if (await flushDraft()) router.refresh();
+  }
+
   async function requestDeletionPlan() {
     const mediaIds = readDraft().blocks.flatMap((block) => (
       block.type === 'media' && selectedMediaBlockIds.has(block.id) ? [block.mediaAssetId] : []
@@ -806,12 +851,12 @@ export function PhotosWorkspace({
     const currentDrop = dropTarget?.blockId === block.id ? dropTarget.position : undefined;
     return <div className={styles.sectionEditor} data-block-id={block.id} data-block-type="section" data-collapsed={collapsed || undefined} data-drag-active={draggedMediaBlockId ? true : undefined} data-drop-position={currentDrop} data-selected={selected || undefined} onDragOver={(event) => dragOverSection(event, block.id)} onDrop={(event) => completeMediaDrop(event, block.id, 'after')}>
       {selected ? <>
-        <label>Section heading<input autoFocus maxLength={500} onChange={(event) => editSection(block, 'title', event.target.value)} placeholder="Optional heading" value={sectionDraft?.blockId === block.id ? sectionDraft.title : block.title ?? ''} /></label>
-        <label>Section note<textarea maxLength={2_000} onChange={(event) => editSection(block, 'text', event.target.value)} placeholder="Optional note" value={sectionDraft?.blockId === block.id ? sectionDraft.text : block.text ?? ''} /></label>
-        <span className={styles.inlineActions}><button className={styles.doneButton} onClick={() => selectBlock(null)} type="button">Done</button><button onClick={() => applyDocument(moveSectionGroup(readDraft(), block.id, 'before'))} type="button">Move earlier</button><button onClick={() => applyDocument(moveSectionGroup(readDraft(), block.id, 'after'))} type="button">Move later</button><button onClick={() => { applyDocument(removeSection(readDraft(), block.id)); setActiveBlockId(null); }} type="button">Remove section break</button></span>
+        <label>Album heading<input autoFocus maxLength={500} onChange={(event) => editSection(block, 'title', event.target.value)} placeholder="Optional heading" value={sectionDraft?.blockId === block.id ? sectionDraft.title : block.title ?? ''} /></label>
+        <label>Album note<textarea maxLength={2_000} onChange={(event) => editSection(block, 'text', event.target.value)} placeholder="Optional note" value={sectionDraft?.blockId === block.id ? sectionDraft.text : block.text ?? ''} /></label>
+        <span className={styles.inlineActions}><button className={styles.doneButton} onClick={() => selectBlock(null)} type="button">Done</button><button onClick={() => applyDocument(moveSectionGroup(readDraft(), block.id, 'before'))} type="button">Move earlier</button><button onClick={() => applyDocument(moveSectionGroup(readDraft(), block.id, 'after'))} type="button">Move later</button><button onClick={() => { applyDocument(removeSection(readDraft(), block.id)); setActiveBlockId(null); }} type="button">Remove album break</button></span>
       </> : <div className={styles.sectionHeader}>
-        <button className={styles.sectionSelect} onClick={() => selectBlock(block.id)} type="button">{block.title ? <h2>{block.title}</h2> : <span className={styles.blankSection}>Blank section break</span>}{block.text ? <p>{block.text}</p> : null}</button>
-        <button aria-expanded={!collapsed} aria-label={`${collapsed ? 'Expand' : 'Collapse'} section ${sectionName}`} className={styles.foldSection} onClick={() => setCollapsedSectionIds((current) => {
+        <button className={styles.sectionSelect} onClick={() => selectBlock(block.id)} type="button">{block.title ? <h2>{block.title}</h2> : <span className={styles.blankSection}>Untitled album</span>}{block.text ? <p>{block.text}</p> : null}</button>
+        <button aria-expanded={!collapsed} aria-label={`${collapsed ? 'Expand' : 'Collapse'} album ${sectionName}`} className={styles.foldSection} onClick={() => setCollapsedSectionIds((current) => {
           const next = new Set(current);
           if (next.has(block.id)) next.delete(block.id); else next.add(block.id);
           return next;
@@ -828,7 +873,7 @@ export function PhotosWorkspace({
         <span aria-live="polite" className={styles.saveState} data-state={saveState}>{saveState === 'saving' ? 'Saving…' : saveState === 'conflict' ? 'Draft changed elsewhere' : saveState === 'error' ? 'Could not save' : saveState === 'dirty' ? 'Local changes · not saved' : 'Draft saved'}</span>
         {saveState === 'error' ? <button disabled={releaseState !== 'idle'} onClick={() => void flushDraft()} type="button">Retry save</button> : null}
         <span className={styles.primaryActions}>
-          <button disabled={uploadState === 'uploading'} onClick={() => setPickerOpen(true)} type="button">{uploadState === 'uploading' ? 'Uploading…' : 'Add media'}</button><button onClick={addSection} type="button">Insert section at top</button><button disabled={releaseState !== 'idle' || saveState === 'conflict' || !hasUnpublishedChanges} onClick={() => void publish()} type="button">{releaseState === 'publishing' ? 'Publishing…' : 'Publish'}</button>{publishedDocument ? <button disabled={releaseState !== 'idle' || saveState === 'saving' || saveState === 'conflict' || !hasUnpublishedChanges} onClick={() => void discard()} type="button">{releaseState === 'restoring' ? 'Restoring…' : 'Restore last published'}</button> : null}
+          <button aria-expanded={libraryOpen} onClick={() => setLibraryOpen((current) => !current)} type="button">Library</button><button disabled={uploadState === 'uploading'} onClick={() => setPickerOpen(true)} type="button">{uploadState === 'uploading' ? 'Uploading…' : 'Add media'}</button><button onClick={addSection} type="button">New album</button><button disabled={releaseState !== 'idle' || saveState === 'conflict' || !hasUnpublishedChanges} onClick={() => void publish()} type="button">{releaseState === 'publishing' ? 'Publishing…' : 'Publish'}</button>{publishedDocument ? <button disabled={releaseState !== 'idle' || saveState === 'saving' || saveState === 'conflict' || !hasUnpublishedChanges} onClick={() => void discard()} type="button">{releaseState === 'restoring' ? 'Restoring…' : 'Restore last published'}</button> : null}
         </span>
       </div>
       <div className={styles.releaseStatus}>
@@ -837,18 +882,19 @@ export function PhotosWorkspace({
       </div>
       <div className={styles.toolbarContext}>
         <p className={styles.homeSelectionHint}>Homepage: {featuredPhotoCount}/8 selected. Edit a photo to include it. Picks follow the Photos order when published; until then, the first eight photos appear.</p>
-        {insertionTarget ? <div className={styles.insertionNotice} role="status">Section will be inserted {insertionTarget.position} {mediaFilename(insertionTarget.blockId)}.<button onClick={addSection} type="button">Insert section here</button><button onClick={() => setInsertionTarget(null)} type="button">Cancel</button></div> : selectedMediaBlockIds.size ? <>
+        {insertionTarget ? <div className={styles.insertionNotice} role="status">Album will be inserted {insertionTarget.position} {mediaFilename(insertionTarget.blockId)}.<button onClick={addSection} type="button">Insert album here</button><button onClick={() => setInsertionTarget(null)} type="button">Cancel</button></div> : selectedMediaBlockIds.size ? <>
           <strong>{selectedMediaBlockIds.size} selected</strong>
           <span>Drag any selected photo to move the selection together.</span>
-          <span className={styles.moveToSection}><label htmlFor="photos-move-to-section">Move to</label><select id="photos-move-to-section" onChange={(event) => setMoveTargetSectionId(event.target.value)} value={moveTargetSectionId}><option value="">Choose a section…</option>{document.blocks.filter((block): block is PhotosSectionBlock => block.type === 'section').map((section, index) => <option key={section.id} value={section.id}>{section.title || `Untitled section ${index + 1}`}</option>)}</select><button disabled={!moveTargetSectionId} onClick={moveSelectionToSection} type="button">Move</button></span>
+          <span className={styles.moveToSection}><label htmlFor="photos-move-to-section">Move to</label><select id="photos-move-to-section" onChange={(event) => setMoveTargetSectionId(event.target.value)} value={moveTargetSectionId}><option value="">Choose an album…</option>{albums.map((section, index) => <option key={section.id} value={section.id}>{section.title || `Untitled album ${index + 1}`}</option>)}</select><button disabled={!moveTargetSectionId} onClick={moveSelectionToSection} type="button">Move</button></span>
           <span className={styles.bulkActions}><button onClick={() => { applyDocument(removeMediaBlocks(readDraft(), selectedMediaBlockIds)); setSelectedMediaBlockIds(new Set()); setActiveBlockId(null); }} type="button">Remove selected from page</button><button onClick={() => void requestDeletionPlan()} type="button">Delete selected uploads…</button><button onClick={() => { setSelectedMediaBlockIds(new Set()); setMoveTargetSectionId(''); }} type="button">Clear selection</button></span>
-        </> : <p className={styles.editorHint}>Click photos to select them. Press Edit to change photo details. Use + at a photo edge to insert a section there; “Insert section at top” starts one at the beginning.</p>}
+        </> : <p className={styles.editorHint}>Open Library to group unplaced or existing photos into albums. Click photos to select, Edit for details, or + at a photo edge to start a new album there.</p>}
       </div>
     </div>
     {publishError ? <aside className={styles.publishError} role="alert"><p>{publishError}</p>{publishIssues.length ? <ul>{publishIssues.map((issue, index) => <li key={`${issue.blockId}-${index}`}><button onClick={() => revealBlock(issue.blockId, readDraft(), true)} type="button">Edit: {issue.message}</button></li>)}</ul> : null}</aside> : null}
     {uploadMessage ? <p className={styles.uploadStatus} data-error={uploadState === 'error' || undefined}>{uploadMessage}</p> : null}
     {saveState === 'conflict' ? <aside className={styles.conflict} role="alert">Another editor saved this page. Your local layout is preserved. <button disabled={releaseState !== 'idle'} onClick={() => void recoverDraft('reload')} type="button">Reload server draft</button><button disabled={releaseState !== 'idle'} onClick={() => void recoverDraft('replace')} type="button">Replace server draft with mine</button></aside> : null}
-    <div className={styles.authoringShell} data-viewport={viewport}><div className={styles.canvasFrame} ref={canvasRef}>{canvas.sections.length ? <PhotosPageView intro="A collection of moments, arranged in the order they belong." onOpen={() => undefined} photos={photos} renderSection={renderSection} renderTile={renderTile} sectionGroups={displayedSections} /> : <section className={styles.emptyCanvas}><h2>Photos, soon.</h2><p>Add uploads or insert a section to start shaping this page.</p></section>}
+    {libraryOpen ? <PhotosLibraryPanel albums={albums} onAddToAlbum={addLibraryMediaToAlbum} onClose={() => setLibraryOpen(false)} placedCounts={placedCounts} /> : null}
+    <div className={styles.authoringShell} data-viewport={viewport}><div className={styles.canvasFrame} ref={canvasRef}>{canvas.sections.length ? <PhotosPageView intro="A collection of moments, arranged in the order they belong." onOpen={() => undefined} photos={photos} renderSection={renderSection} renderTile={renderTile} sectionGroups={displayedSections} /> : <section className={styles.emptyCanvas}><h2>Photos, soon.</h2><p>Open Library, add uploads, or create a new album to start shaping this page.</p></section>}
       {(visiblePhotoCount < totalPhotoCount || mediaLoadState !== 'idle') ? <div className={styles.canvasLoader} ref={sentinelRef}>
         <p aria-live="polite">{mediaLoadState === 'loading' ? 'Loading photos…' : mediaLoadState === 'error' ? 'More photos could not be loaded.' : `${Math.min(visiblePhotoCount, totalPhotoCount)} of ${totalPhotoCount} photos loaded`}</p>
         <button disabled={mediaLoadState === 'loading'} onClick={() => mediaLoadState === 'error' ? setMediaRetry((current) => current + 1) : setVisiblePhotoCount((current) => Math.min(current + PHOTO_BATCH_SIZE, totalPhotoCount))} type="button">{mediaLoadState === 'error' ? 'Retry loading photos' : 'Load more photos'}</button>
@@ -870,7 +916,7 @@ export function PhotosWorkspace({
       <span className={styles.inspectorActions}><button onClick={() => applyDocument(moveMedia(readDraft(), activeMediaBlock.id, 'before'))} type="button">Move earlier</button><button onClick={() => applyDocument(moveMedia(readDraft(), activeMediaBlock.id, 'after'))} type="button">Move later</button><button onClick={() => { applyDocument(removeMediaBlocks(readDraft(), [activeMediaBlock.id])); setActiveBlockId(null); }} type="button">Remove from page</button></span>
     </aside> : null}
     <p aria-live="polite" className="sr-only">{reorderMessage || (selectedMediaBlockIds.size ? `${selectedMediaBlockIds.size} photos selected` : '')}</p>
-    <MediaPicker onClose={() => setPickerOpen(false)} onInsert={(items) => void insertPickedMedia(items)} onUpload={(files) => { setPickerOpen(false); void uploadBatch(files); }} open={pickerOpen} placedMediaIds={new Set(document.blocks.flatMap((block) => block.type === 'media' ? [block.mediaAssetId] : []))} />
+    <MediaPicker onClose={() => setPickerOpen(false)} onInsert={(items) => void insertPickedMedia(items)} onUpload={(files) => { setPickerOpen(false); void uploadBatch(files); }} open={pickerOpen} placedMediaIds={placedInTargetAlbum} />
     {deletionPlan ? <div aria-label="Confirm permanent upload deletion" aria-modal="true" className={styles.dialogBackdrop} role="dialog"><section className={styles.deleteDialog}>
       <header><div><p className={styles.inspectorEyebrow}>Permanent deletion</p><h2>Delete uploads?</h2></div><button aria-label="Close deletion confirmation" onClick={() => setDeletionPlan(null)} type="button">×</button></header>
       <p>Ready to delete: {deletionPlan.filter(canDeleteFromPhotosDraft).length}. This permanently removes the Cloudinary originals and cannot be undone.</p>
