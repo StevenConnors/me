@@ -21,10 +21,12 @@ export function PhotosAdminTabs({
 }) {
   const searchParams = useSearchParams();
   const resolvedTab: PhotosAdminTab = searchParams.get('tab') === 'library' ? 'library' : 'albums';
+  const [albumsVisited, setAlbumsVisited] = useState(initialTab === 'albums' || resolvedTab === 'albums');
   const [libraryVisited, setLibraryVisited] = useState(initialTab === 'library' || resolvedTab === 'library');
   const previousTabRef = useRef<PhotosAdminTab>(resolvedTab);
 
   useEffect(() => {
+    if (resolvedTab === 'albums') setAlbumsVisited(true);
     if (resolvedTab === 'library') setLibraryVisited(true);
     if (previousTabRef.current === 'library' && resolvedTab === 'albums') {
       window.dispatchEvent(new Event(PHOTOS_LIBRARY_REFRESH_EVENT));
@@ -66,7 +68,7 @@ export function PhotosAdminTabs({
         Library
       </a>
     </nav>
-    <div hidden={resolvedTab !== 'albums'}>{albumsContent}</div>
+    {albumsVisited ? <div hidden={resolvedTab !== 'albums'}>{albumsContent}</div> : null}
     {libraryVisited ? <div hidden={resolvedTab !== 'library'}><MediaLibraryWorkspace /></div> : null}
   </>;
 }
