@@ -211,13 +211,24 @@ export function MapViewport({ region, viewBox, titleId, children, onInteract, ma
           const isRoute = target.hasAttribute('data-flight-route-group');
           const isAirport = target.hasAttribute('data-airport-button');
           if ((!isRegion && !isRoute && !isAirport) || !target.matches(':focus-visible') || currentView.current.zoom === 1) return;
-          const focusTarget = isRoute
-            ? (target.querySelector<SVGGraphicsElement>('path') ?? target)
-            : target;
-          const bounds = focusTarget.getBBox();
           const current = currentView.current;
-          if (bounds.x >= current.x && bounds.y >= current.y && bounds.x + bounds.width <= current.x + width / current.zoom && bounds.y + bounds.height <= current.y + height / current.zoom) return;
-          updateView({ ...current, x: bounds.x + bounds.width / 2 - width / current.zoom / 2, y: bounds.y + bounds.height / 2 - height / current.zoom / 2 });
+          const viewWidth = width / current.zoom;
+          const viewHeight = height / current.zoom;
+          if (isRoute) {
+            const path = target.querySelector<SVGPathElement>('path');
+            if (path && typeof path.getTotalLength === 'function') {
+              const totalLength = path.getTotalLength();
+              if (totalLength > 0) {
+                const point = path.getPointAtLength(totalLength / 2);
+                if (point.x >= current.x && point.y >= current.y && point.x <= current.x + viewWidth && point.y <= current.y + viewHeight) return;
+                updateView({ ...current, x: point.x - viewWidth / 2, y: point.y - viewHeight / 2 });
+                return;
+              }
+            }
+          }
+          const bounds = target.getBBox();
+          if (bounds.x >= current.x && bounds.y >= current.y && bounds.x + bounds.width <= current.x + viewWidth && bounds.y + bounds.height <= current.y + viewHeight) return;
+          updateView({ ...current, x: bounds.x + bounds.width / 2 - viewWidth / 2, y: bounds.y + bounds.height / 2 - viewHeight / 2 });
         }}
         xmlns="http://www.w3.org/2000/svg"
       >{typeof children === 'function' ? children({ zoom: view.zoom }) : children}</svg>
