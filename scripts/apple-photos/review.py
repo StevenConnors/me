@@ -97,7 +97,15 @@ def select_batch_dir(analysis_dir, batch_id=None):
 
 
 def load_report(batch_dir):
-    return json.loads((Path(batch_dir) / "report.json").read_text(encoding="utf-8"))
+    report = json.loads((Path(batch_dir) / "report.json").read_text(encoding="utf-8"))
+    selected_path = Path(batch_dir) / "selected.json"
+    if selected_path.is_file():
+        try:
+            selected = json.loads(selected_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            selected = []
+        report["selectedUuids"] = selected if isinstance(selected, list) else []
+    return report
 
 
 def build_import_command(uuids, batch_id, python_bin=None, library_path=None):
@@ -248,10 +256,17 @@ def render_review_html():
     .segment-title { margin: 0; font-size: 16px; font-weight: 600; }
     .segment-meta { color: var(--muted); font-size: 12px; margin-left: 8px; }
     .segment-actions { display: flex; gap: 8px; }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-      gap: 14px;
+    .strip {
+      display: flex;
+      gap: 12px;
+      overflow-x: auto;
+      padding: 2px 2px 10px;
+      scroll-snap-type: x proximity;
+    }
+    .strip .card {
+      flex: 0 0 320px;
+      width: 320px;
+      scroll-snap-align: start;
     }
     .card {
       border: 2px solid var(--border);
@@ -477,7 +492,10 @@ def render_review_html():
         h2.textContent = segment.label;
         const meta = document.createElement('span');
         meta.className = 'segment-meta';
-        meta.textContent = `${segment.photoCount} photo${segment.photoCount === 1 ? '' : 's'}`;
+        const segPhotosAll = segment.photos.map((uuid) => byUuid.get(uuid)).filter(Boolean);
+        const placeCount = new Set(segPhotosAll.map((p) => p.place).filter(Boolean)).size;
+        meta.textContent = `${segment.photoCount} photo${segment.photoCount === 1 ? '' : 's'}`
+          + (placeCount > 1 ? ` • ${placeCount} areas` : '');
         left.append(h2, meta);
 
         const actions = document.createElement('div');
@@ -500,13 +518,11 @@ def render_review_html():
         actions.append(btnAll, btnNone);
         segHeader.append(left, actions);
 
-        const grid = document.createElement('div');
-        grid.className = 'grid';
+        const strip = document.createElement('div');
+        strip.className = 'strip';
 
-        const segPhotos = segment.photos
-          .map((uuid) => byUuid.get(uuid))
-          .filter(Boolean)
-          .sort((a, b) => (b.scores?.aestheticScore ?? 0) - (a.scores?.aestheticScore ?? 0));
+        const segPhotos = segPhotosAll
+          .sort((a, b) => String(a.date).localeCompare(String(b.date)));
 
         for (const photo of segPhotos) {
           const card = document.createElement('article');
@@ -552,14 +568,26 @@ def render_review_html():
           fname.textContent = photo.filename || photo.uuid;
           label.append(checkbox, fname);
 
+          const dt = new Date(photo.date);
+          const dateStr = Number.isNaN(dt.getTime())
+            ? (photo.date || '').slice(0, 10)
+            : dt.toLocaleDateString('en-CA');
+          const timeStr = Number.isNaN(dt.getTime())
+            ? (photo.date || '').slice(11, 16)
+            : dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
           const dateEl = document.createElement('span');
           dateEl.className = 'sub';
-          dateEl.textContent = (photo.date || '').slice(0, 10);
+          dateEl.textContent = dateStr;
           row.append(label, dateEl);
+
+          const details = document.createElement('div');
+          details.className = 'sub';
+          const s = photo.scores || {};
+          const where = photo.place || 'No location';
+          details.textContent = `${timeStr} • ${where}`;
 
           const metrics = document.createElement('div');
           metrics.className = 'sub';
-          const s = photo.scores || {};
           metrics.textContent = `blur ${s.blur ?? '–'} • clip ${Math.round((s.exposureClipRatio ?? 0) * 100)}% • color ${s.colorfulness ?? '–'}`;
 
           const badges = document.createElement('div');
@@ -583,14 +611,17 @@ def render_review_html():
             badges.append(b);
           }
 
-          body.append(row, metrics);
+          body.append(row, details, metrics);
           if (badges.childElementCount > 0) body.append(badges);
           card.append(thumbWrap, body);
-          grid.append(card);
+          strip.append(card);
         }
 
-        section.append(segHeader, grid);
+        section.append(segHeader, strip);
         container.append(section);
+      }
+      for (const uuid of report.selectedUuids || []) {
+        if (byUuid.has(uuid)) setCardSelected(uuid, true);
       }
       updateSelectedCount();
     }
@@ -604,8 +635,16 @@ def render_review_html():
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ uuids: Array.from(state.selected) }),
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || res.statusText);
+        const text = await res.text();
+        let data = null;
+        try { data = JSON.parse(text); } catch { /* server sent a non-JSON error page */ }
+        if (!res.ok) {
+          const detail = data?.error
+            || text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300)
+            || res.statusText;
+          throw new Error(detail);
+        }
+        if (!data) throw new Error('Server returned an unexpected response');
 
         const banner = document.getElementById('result-banner');
         banner.innerHTML = '';

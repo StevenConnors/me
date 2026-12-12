@@ -240,6 +240,113 @@ class AnalyzeLibraryTests(unittest.TestCase):
             self.assertTrue((batch_dir / "thumbs" / "p-kyoto-1.jpg").is_file())
             self.assertEqual(state["cursor"], report["window"]["start"])
 
+    def test_segmentation_splits_on_country_and_distance_not_just_time(self):
+        def rec(uuid, dt, place=None, country=None, lat=None, lon=None):
+            return {
+                "uuid": uuid,
+                "date": dt.isoformat(),
+                "place": place,
+                "country": country,
+                "latitude": lat,
+                "longitude": lon,
+            }
+
+        # Real-world shape from the Nov 28 - Dec 11 window: India -> Tokyo ->
+        # SF -> Las Vegas -> Kutchan, with no >4-day gap anywhere.
+        records = [
+            rec("dehradun-1", datetime(2026, 11, 28, 2, 0, tzinfo=timezone.utc), "Dehradun, India", "India", 30.32, 78.03),
+            rec("dehradun-2", datetime(2026, 11, 28, 5, 0, tzinfo=timezone.utc), "Bhopalpani Grant, India", "India", 30.34, 78.05),
+            rec("dehradun-3", datetime(2026, 11, 28, 8, 0, tzinfo=timezone.utc), "Dehradun, India", "India", 30.31, 78.04),
+            rec("delhi-1", datetime(2026, 11, 28, 10, 0, tzinfo=timezone.utc), "New Delhi, India", "India", 28.56, 77.10),
+            rec("tokyo-1", datetime(2026, 11, 30, 5, 0, tzinfo=timezone.utc), "Tokorozawa, Japan", "Japan", 35.80, 139.47),
+            rec("tokyo-2", datetime(2026, 12, 1, 4, 0, tzinfo=timezone.utc), "Nakano, Japan", "Japan", 35.71, 139.66),
+            rec("tokyo-3", datetime(2026, 12, 3, 12, 0, tzinfo=timezone.utc), "Ota, Japan", "Japan", 35.55, 139.72),
+            rec("tokyo-4", datetime(2026, 12, 3, 14, 0, tzinfo=timezone.utc), "Ota, Japan", "Japan", 35.55, 139.73),
+            rec("sf-1", datetime(2026, 12, 3, 23, 0, tzinfo=timezone.utc), "San Francisco, United States", "United States", 37.62, -122.38),
+            rec("vegas-1", datetime(2026, 12, 5, 4, 0, tzinfo=timezone.utc), "Las Vegas, United States", "United States", 36.08, -115.15),
+            rec("noloc-1", datetime(2026, 12, 5, 12, 0, tzinfo=timezone.utc)),
+            rec("vegas-2", datetime(2026, 12, 7, 8, 0, tzinfo=timezone.utc), "Las Vegas, United States", "United States", 36.10, -115.17),
+            rec("kutchan-1", datetime(2026, 12, 9, 6, 0, tzinfo=timezone.utc), "Kyowa, Japan", "Japan", 42.98, 140.55),
+            rec("kutchan-2", datetime(2026, 12, 9, 6, 30, tzinfo=timezone.utc), "Kutchan, Japan", "Japan", 42.90, 140.76),
+        ]
+
+        segments = analyze_library.segment_photos(records, gap_days=4.0)
+
+        # Dehradun<->Bhopalpani Grant (~3km) stays together; New Delhi (~200km) splits.
+        # Tokorozawa -> Nakano -> Ota (<30km hops, same country) stay together.
+        # Japan -> US splits on country; SF -> Vegas (~660km same country) splits on distance.
+        # The unlocated photo attaches to the surrounding Vegas run; Kyowa<->Kutchan (~20km) merges.
+        self.assertEqual(
+            [(s["dominantPlace"], s["photos"]) for s in segments],
+            [
+                ("Dehradun, India", ["dehradun-1", "dehradun-2", "dehradun-3"]),
+                ("New Delhi, India", ["delhi-1"]),
+                ("Ota, Japan", ["tokyo-1", "tokyo-2", "tokyo-3", "tokyo-4"]),
+                ("San Francisco, United States", ["sf-1"]),
+                ("Las Vegas, United States", ["vegas-1", "noloc-1", "vegas-2"]),
+                ("Kutchan, Japan", ["kutchan-1", "kutchan-2"]),
+            ],
+        )
+
+    def test_icloud_downloads_are_opt_in_not_default(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            thumb = tmp_dir / "thumb.jpg"
+            src = tmp_dir / "src.jpg"
+            make_sharp_colorful_image(thumb, seed=5)
+            make_sharp_colorful_image(src, seed=6)
+
+            class RecordingExporter(FakePhotoExporter):
+                calls = []
+
+                def export(self, dest, options=None):
+                    RecordingExporter.calls.append(dict(options.kwargs) if options else {})
+                    return super().export(dest, options=options)
+
+            icloud_photo = fake_photo(
+                "icloud-1",
+                datetime(2026, 12, 1, 10, 0, tzinfo=timezone.utc),
+                ismissing=True,
+                source_path=src,
+                path_derivatives=[str(thumb)],
+            )
+
+            with mock.patch.object(analyze_library, "to_capped_jpeg", side_effect=fake_to_capped_jpeg):
+                summary = analyze_library.run_next_batch(
+                    FakeDB([icloud_photo]),
+                    analysis_dir=tmp_dir / "analysis",
+                    months=1,
+                    exporter_cls=RecordingExporter,
+                    options_cls=FakeExportOptions,
+                )
+
+            photo = json.loads((Path(summary["batchDir"]) / "report.json").read_text(encoding="utf-8"))["photos"][0]
+            self.assertEqual(RecordingExporter.calls, [])
+            self.assertTrue(photo["scoredFromThumbnail"])
+            self.assertIn("thumbnail-only", photo["qualityFlags"])
+
+            with mock.patch.object(analyze_library, "to_capped_jpeg", side_effect=fake_to_capped_jpeg):
+                summary = analyze_library.run_next_batch(
+                    FakeDB([icloud_photo]),
+                    analysis_dir=tmp_dir / "analysis-download",
+                    months=1,
+                    skip_download=False,
+                    exporter_cls=RecordingExporter,
+                    options_cls=FakeExportOptions,
+                )
+
+            photo = json.loads((Path(summary["batchDir"]) / "report.json").read_text(encoding="utf-8"))["photos"][0]
+            self.assertEqual(len(RecordingExporter.calls), 1)
+            self.assertTrue(RecordingExporter.calls[0]["download_missing"])
+            self.assertFalse(photo["scoredFromThumbnail"])
+
+    def test_cli_download_flag_defaults_off(self):
+        parser = analyze_library.build_parser()
+        self.assertFalse(parser.parse_args(["next"]).download)
+        self.assertTrue(parser.parse_args(["next", "--download"]).download)
+        with self.assertRaises(SystemExit):
+            parser.parse_args(["next", "--skip-download"])
+
     def test_vision_scoring_uses_responses_api_structured_output(self):
         with tempfile.TemporaryDirectory() as tmp:
             img_path = Path(tmp) / "shot.jpg"

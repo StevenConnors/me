@@ -41,6 +41,7 @@ DEFAULT_ANALYSIS_DIR = Path("analysis")
 DEFAULT_MONTHS = 3
 DEFAULT_MAX_EDGE = 1024
 DEFAULT_GAP_DAYS = 4.0
+DEFAULT_SEGMENT_MAX_KM = 150.0
 DEFAULT_PHASH_DISTANCE = 8
 OPENAI_RESPONSES_URL = "https://api.openai.com/v1/responses"
 DEFAULT_VISION_MODEL = "gpt-4.1-mini"
@@ -116,11 +117,11 @@ def write_json_atomic(path, payload):
     tmp_path.replace(path)
 
 
-def extract_place_label(photo):
-    """Extract a concise 'City, Country' (or fallback) label from osxphotos photo.place."""
+def extract_place_parts(photo):
+    """Extract {'label', 'country'} from osxphotos photo.place for display and segmentation."""
     place = getattr(photo, "place", None)
     if place is None:
-        return None
+        return {"label": None, "country": None}
 
     names = getattr(place, "names", None)
     city = None
@@ -136,16 +137,25 @@ def extract_place_label(photo):
         country = next((c.strip() for c in countries if isinstance(c, str) and c.strip()), None)
 
     if city and country:
-        return f"{city}, {country}"
-    if city:
-        return city
-    if country:
-        return country
+        label = f"{city}, {country}"
+    elif city:
+        label = city
+    elif country:
+        label = country
+    else:
+        full_name = getattr(place, "name", None)
+        label = full_name.strip() if isinstance(full_name, str) and full_name.strip() else None
+    return {"label": label, "country": country}
 
-    full_name = getattr(place, "name", None)
-    if isinstance(full_name, str) and full_name.strip():
-        return full_name.strip()
-    return None
+
+def haversine_km(lat1, lon1, lat2, lon2):
+    """Great-circle distance in km between two WGS84 coordinates."""
+    radius = 6371.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * radius * math.asin(math.sqrt(a))
 
 
 def select_next_window(photos, cursor, months=DEFAULT_MONTHS):
@@ -474,22 +484,47 @@ def cluster_duplicates(photo_records, max_distance=DEFAULT_PHASH_DISTANCE):
                 photo_records[idx]["qualityFlags"].append("near-duplicate")
 
 
-def segment_photos(photo_records, gap_days=DEFAULT_GAP_DAYS):
-    """Sort photos by date, split on gaps > gap_days, and label each trip segment."""
+def _has_place_info(record):
+    return bool(record.get("country")) or (
+        record.get("latitude") is not None and record.get("longitude") is not None
+    )
+
+
+def segment_photos(photo_records, gap_days=DEFAULT_GAP_DAYS, max_km=DEFAULT_SEGMENT_MAX_KM):
+    """Sort photos by date and split into trip segments.
+
+    A new segment starts when consecutive photos are more than gap_days apart,
+    when the country changes, or when the photo is more than max_km from the
+    previous located photo (e.g. a same-country flight). Photos without any
+    place info attach to the surrounding segment without breaking the run.
+    """
     if not photo_records:
         return []
 
     photo_records.sort(key=lambda record: (record["date"], record["uuid"]))
     gap_seconds = float(gap_days) * 86400.0
 
-    raw_segments = [[photo_records[0]]]
-    prev_dt = parse_iso_utc(photo_records[0]["date"])
-    for record in photo_records[1:]:
+    raw_segments = []
+    prev_dt = None
+    ref = None  # most recent record carrying usable place info
+    for record in photo_records:
         curr_dt = parse_iso_utc(record["date"])
-        if (curr_dt - prev_dt).total_seconds() > gap_seconds:
+        split = prev_dt is not None and (curr_dt - prev_dt).total_seconds() > gap_seconds
+        if not split and ref is not None and _has_place_info(record):
+            if ref.get("country") and record.get("country") and ref["country"] != record["country"]:
+                split = True
+            elif (
+                ref.get("latitude") is not None
+                and record.get("latitude") is not None
+                and haversine_km(ref["latitude"], ref["longitude"], record["latitude"], record["longitude"]) > max_km
+            ):
+                split = True
+        if not raw_segments or split:
             raw_segments.append([record])
         else:
             raw_segments[-1].append(record)
+        if _has_place_info(record):
+            ref = record
         prev_dt = curr_dt
 
     segments = []
@@ -527,10 +562,11 @@ def run_next_batch(
     months=DEFAULT_MONTHS,
     max_edge=DEFAULT_MAX_EDGE,
     gap_days=DEFAULT_GAP_DAYS,
+    max_km=DEFAULT_SEGMENT_MAX_KM,
     phash_distance=DEFAULT_PHASH_DISTANCE,
     vision=False,
     vision_model=None,
-    skip_download=False,
+    skip_download=True,
     library_path=None,
     exporter_cls=None,
     options_cls=None,
@@ -587,11 +623,15 @@ def run_next_batch(
                 except Exception as err:
                     metrics["scores"]["visionError"] = str(err)[:300]
 
+            place_parts = extract_place_parts(photo)
             photo_records.append({
                 "uuid": photo.uuid,
                 "filename": getattr(photo, "original_filename", None) or getattr(photo, "filename", None) or f"{photo.uuid}.jpg",
                 "date": to_utc(photo.date).isoformat(),
-                "place": extract_place_label(photo),
+                "place": place_parts["label"],
+                "country": place_parts["country"],
+                "latitude": getattr(photo, "latitude", None),
+                "longitude": getattr(photo, "longitude", None),
                 "segmentId": None,
                 "thumb": f"thumbs/{photo.uuid}.jpg",
                 "isICloudOnly": bool(getattr(photo, "ismissing", False)),
@@ -604,7 +644,7 @@ def run_next_batch(
         except Exception as err:
             errors.append({"uuid": photo.uuid, "message": str(err)})
 
-    segments = segment_photos(photo_records, gap_days=gap_days)
+    segments = segment_photos(photo_records, gap_days=gap_days, max_km=max_km)
     cluster_duplicates(photo_records, max_distance=phash_distance)
 
     generated_at = datetime.now(timezone.utc).isoformat()
@@ -681,10 +721,11 @@ def build_parser():
     next_cmd.add_argument("--months", type=positive_int, default=DEFAULT_MONTHS, help="Window size in months (default: 3)")
     next_cmd.add_argument("--max-edge", type=int, default=DEFAULT_MAX_EDGE, help="Derivative max edge in px (default: 1024)")
     next_cmd.add_argument("--gap-days", type=float, default=DEFAULT_GAP_DAYS, help="Trip split gap in days (default: 4)")
+    next_cmd.add_argument("--split-km", type=float, default=DEFAULT_SEGMENT_MAX_KM, help="Max km between consecutive located photos before starting a new trip (default: 150)")
     next_cmd.add_argument("--phash-distance", type=int, default=DEFAULT_PHASH_DISTANCE, help="Max pHash Hamming distance for duplicates (default: 8)")
     next_cmd.add_argument("--vision", action="store_true", help="Score aesthetics with OpenAI Vision (requires OPENAI_API_KEY)")
     next_cmd.add_argument("--vision-model", default=None, help=f"OpenAI model for --vision (default: {DEFAULT_VISION_MODEL})")
-    next_cmd.add_argument("--skip-download", action="store_true", help="Use local thumbnails for iCloud-only photos without triggering iCloud download")
+    next_cmd.add_argument("--download", action="store_true", help="Download iCloud originals via Photos for iCloud-only photos (slower; scored from local thumbnails by default)")
 
     subcommands.add_parser("status", help="Show current cursor and analyzed batches.")
     return parser
@@ -705,10 +746,11 @@ def main(argv=None):
         months=args.months,
         max_edge=args.max_edge,
         gap_days=args.gap_days,
+        max_km=args.split_km,
         phash_distance=args.phash_distance,
         vision=args.vision,
         vision_model=args.vision_model,
-        skip_download=args.skip_download,
+        skip_download=not args.download,
         library_path=args.library,
     )
     json.dump(summary, sys.stdout, indent=2)
