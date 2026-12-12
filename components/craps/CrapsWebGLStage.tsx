@@ -350,6 +350,11 @@ export function CrapsWebGLStage({
     const previouslyFocused =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
+    const isObscuredByRotatePrompt = () => {
+      const promptEl = document.querySelector<HTMLElement>('[data-testid="landscape-prompt"]');
+      return Boolean(promptEl && window.getComputedStyle(promptEl).display !== 'none');
+    };
+
     const getFocusable = () =>
       Array.from(
         dialogEl.querySelectorAll<HTMLElement>(
@@ -357,14 +362,17 @@ export function CrapsWebGLStage({
         ),
       );
 
-    const focusables = getFocusable();
-    if (focusables.length > 0) {
-      focusables[0].focus();
-    } else {
-      dialogEl.focus();
+    if (!isObscuredByRotatePrompt()) {
+      const focusables = getFocusable();
+      if (focusables.length > 0) {
+        focusables[0].focus();
+      } else {
+        dialogEl.focus();
+      }
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (isObscuredByRotatePrompt()) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         onCloseRef.current();
