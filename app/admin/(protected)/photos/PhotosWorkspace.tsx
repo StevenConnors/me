@@ -192,6 +192,12 @@ export function PhotosWorkspace({
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [libraryRefreshToken, setLibraryRefreshToken] = useState(0);
   const [deletedMediaIds, setDeletedMediaIds] = useState<Set<string>>(() => new Set());
+
+  useEffect(() => {
+    const refreshLibrary = () => setLibraryRefreshToken((value) => value + 1);
+    window.addEventListener('photos-library-refresh', refreshLibrary);
+    return () => window.removeEventListener('photos-library-refresh', refreshLibrary);
+  }, []);
   const [deletionPlan, setDeletionPlan] = useState<DeletionPlanItem[] | null>(null);
   const [deletionMessage, setDeletionMessage] = useState('');
   const [visiblePhotoCount, setVisiblePhotoCount] = useState(PHOTO_BATCH_SIZE);
