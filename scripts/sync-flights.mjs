@@ -13,10 +13,54 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { compareScheduledTime, FlightSchema, FlightsArraySchema } from '../lib/flights/schema.ts';
+import { buildFlightId, compareScheduledTime, FlightSchema, FlightsArraySchema } from '../lib/flights/schema.ts';
+import airportCoords from './lib/airport-coords.json' with { type: 'json' };
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_TARGET = resolve(REPO_ROOT, 'content', 'flights.json');
+
+function enrichAirport(airport) {
+  if (!airport || typeof airport !== 'object') return airport;
+  const coords = typeof airport.iata === 'string' ? airportCoords[airport.iata] : undefined;
+  return {
+    ...airport,
+    ...(airport.lat === undefined && coords ? { lat: coords.lat } : {}),
+    ...(airport.lon === undefined && coords ? { lon: coords.lon } : {}),
+  };
+}
+
+function normalizeIncomingFlight(item) {
+  if (!item || typeof item !== 'object') return item;
+  const departure = item.departure && typeof item.departure === 'object'
+    ? { ...item.departure, airport: enrichAirport(item.departure.airport) }
+    : item.departure;
+  const arrival = item.arrival && typeof item.arrival === 'object'
+    ? { ...item.arrival, airport: enrichAirport(item.arrival.airport) }
+    : item.arrival;
+
+  let id = item.id;
+  if (
+    !id &&
+    typeof item.date === 'string' &&
+    typeof item.flightNumber === 'string' &&
+    departure?.airport?.iata &&
+    arrival?.airport?.iata
+  ) {
+    id = buildFlightId({
+      date: item.date,
+      flightNumber: item.flightNumber,
+      departure,
+      arrival,
+    });
+  }
+
+  return {
+    ...(id ? { id } : {}),
+    ...item,
+    departure,
+    arrival,
+  };
+}
 
 export function parseArgs(argv) {
   let inputPath = null;
@@ -54,7 +98,7 @@ export function validateIncomingFlights(raw) {
   const errors = [];
 
   for (let index = 0; index < raw.length; index += 1) {
-    const item = raw[index];
+    const item = normalizeIncomingFlight(raw[index]);
     const result = FlightSchema.safeParse(item);
     if (result.success) {
       valid.push(result.data);

@@ -28,6 +28,11 @@ function formatTerminalGate(endpoint: FlightEndpoint): string | null {
   return parts.length > 0 ? parts.join(' · ') : null;
 }
 
+function formatEndpointTime(value: string): string {
+  const isoMatch = /T(\d{2}:\d{2})(?::\d{2})?/.exec(value);
+  return isoMatch ? isoMatch[1] : value;
+}
+
 function EndpointDetails({ label, endpoint }: { label: string; endpoint: FlightEndpoint }) {
   const terminalGate = formatTerminalGate(endpoint);
   return (
@@ -40,13 +45,13 @@ function EndpointDetails({ label, endpoint }: { label: string; endpoint: FlightE
         {endpoint.scheduled ? (
           <div className={styles.detailRow}>
             <dt>Scheduled</dt>
-            <dd>{endpoint.scheduled}</dd>
+            <dd>{formatEndpointTime(endpoint.scheduled)}</dd>
           </div>
         ) : null}
         {endpoint.actual ? (
           <div className={styles.detailRow}>
             <dt>Actual</dt>
-            <dd>{endpoint.actual}</dd>
+            <dd>{formatEndpointTime(endpoint.actual)}</dd>
           </div>
         ) : null}
         {terminalGate ? (
@@ -213,10 +218,12 @@ export function FlightHistory({ flights }: { flights: Flight[] }) {
                     <div className={styles.detailBlock}>
                       <p className={styles.detailTitle}>Flight details</p>
                       <dl className={styles.detailList}>
-                        <div className={styles.detailRow}>
-                          <dt>Duration</dt>
-                          <dd>{formatDuration(flight.durationMinutes)}</dd>
-                        </div>
+                        {flight.durationMinutes != null ? (
+                          <div className={styles.detailRow}>
+                            <dt>Duration</dt>
+                            <dd>{formatDuration(flight.durationMinutes)}</dd>
+                          </div>
+                        ) : null}
                         <div className={styles.detailRow}>
                           <dt>Distance</dt>
                           <dd>

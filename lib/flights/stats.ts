@@ -19,7 +19,7 @@ export function computeFlightStats(flights: readonly Flight[]): FlightStats {
 
   for (const flight of flights) {
     totalDistanceKm += flight.distanceKm;
-    totalDurationMinutes += flight.durationMinutes;
+    totalDurationMinutes += flight.durationMinutes ?? 0;
     airports.add(flight.departure.airport.iata);
     airports.add(flight.arrival.airport.iata);
     airlines.add(flight.airline.iata);

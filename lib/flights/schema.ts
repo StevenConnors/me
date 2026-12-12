@@ -60,7 +60,7 @@ export const FlightSchema = z.object({
   aircraft: AircraftSchema.nullable().optional(),
   seat: SeatSchema.nullable().optional(),
   distanceKm: z.number().nonnegative(),
-  durationMinutes: z.number().int().nonnegative(),
+  durationMinutes: z.number().int().nonnegative().nullable().optional(),
   reason: z.string().nullable().optional(),
   notes: z.string().nullable().optional(),
 });
