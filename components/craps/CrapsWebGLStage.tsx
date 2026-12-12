@@ -1063,6 +1063,9 @@ export function CrapsWebGLStage({
     };
   };
 
+  const isThrowSwipeGesture = (dx: number, dy: number): boolean =>
+    dy < -52 && Math.abs(dy) > Math.abs(dx) * 0.85;
+
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (mode !== 'setting' || !canRoll || !dragStartRef.current) return;
     const start = dragStartRef.current;
@@ -1074,8 +1077,8 @@ export function CrapsWebGLStage({
 
     const dx = e.clientX - start.x;
     const dy = e.clientY - start.y;
-    // Show Pokémon GO-style live aim arc + power bar once dragging upward
-    if (dy < -42 && Math.abs(dy) > Math.abs(dx) * 0.75) {
+    // Show Pokémon GO-style live aim arc + power bar using the exact same throw threshold as release
+    if (isThrowSwipeGesture(dx, dy)) {
       const peakSpeed = computePeakReleaseSpeed(start.samples, e.clientX, e.clientY, now);
       const trajectory = evaluateSwipeThrow({
         dx,
@@ -1131,7 +1134,7 @@ export function CrapsWebGLStage({
     }
 
     // Pokémon GO-style upward swipe throws the dice with real speed, strength & direction!
-    if (dy < -65 && absY > absX * 0.85 && !isSubmitting) {
+    if (isThrowSwipeGesture(dx, dy) && !isSubmitting) {
       const peakSpeed = computePeakReleaseSpeed(start.samples, e.clientX, e.clientY, now);
       const trajectory = evaluateSwipeThrow({
         dx,
