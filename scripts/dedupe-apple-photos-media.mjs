@@ -231,11 +231,11 @@ async function main() {
     }
 
     for (const collection of mediaCollections) {
-      if (!Array.isArray(collection.mediaIds)) continue;
+      if (!Array.isArray(collection.mediaAssetIds)) continue;
       let changed = false;
       const seen = new Set();
       const nextIds = [];
-      for (const id of collection.mediaIds) {
+      for (const id of collection.mediaAssetIds) {
         const targetId = replacements.get(id) ?? id;
         if (targetId !== id) changed = true;
         if (!seen.has(targetId)) {
@@ -246,7 +246,7 @@ async function main() {
         }
       }
       if (changed) {
-        await collections.updateOne({ _id: collection._id }, { $set: { mediaIds: nextIds, updatedAt: new Date() } });
+        await collections.updateOne({ _id: collection._id }, { $set: { mediaAssetIds: nextIds, updatedAt: new Date() } });
       }
     }
 
