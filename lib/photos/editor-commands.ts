@@ -180,30 +180,56 @@ export function removeMediaBlocks(document: PhotosPageDocument, blockIds: Iterab
   return copy(document, document.blocks.filter((block) => !removed.has(block.id)));
 }
 
-/** Keep at most one placement per mediaAssetId within each album run (and at most one cover). */
-function dedupeAlbumRuns(blocks: PhotosPageDocument['blocks']): PhotosPageDocument['blocks'] {
-  let seen = new Set<string>();
-  let hasCover = false;
+/**
+ * Keep at most one placement per mediaAssetId and at most one cover within each
+ * album run. When `movedIds` is provided, existing blocks already in the
+ * destination album win over incoming moved blocks so moves never erase
+ * destination edits or overwrite the destination album's chosen cover.
+ */
+function dedupeAlbumRuns(
+  blocks: PhotosPageDocument['blocks'],
+  movedIds: Set<string> = new Set(),
+): PhotosPageDocument['blocks'] {
   const next: PhotosPageDocument['blocks'] = [];
-  for (const block of blocks) {
-    if (block.type === 'section') {
-      seen = new Set<string>();
-      hasCover = false;
-      next.push(block);
-      continue;
+  let runStart = 0;
+
+  const flushRun = (runEnd: number) => {
+    const run = blocks.slice(runStart, runEnd);
+    const existingMediaIds = new Set<string>();
+    let existingHasCover = false;
+    for (const block of run) {
+      if (block.type !== 'media' || movedIds.has(block.id)) continue;
+      existingMediaIds.add(block.mediaAssetId);
+      if (block.albumRole === 'cover') existingHasCover = true;
     }
-    if (seen.has(block.mediaAssetId)) continue;
-    seen.add(block.mediaAssetId);
-    if (block.albumRole === 'cover') {
-      if (hasCover) {
-        const { albumRole: _drop, ...rest } = block;
-        next.push(rest);
-        continue;
+    const seen = new Set<string>();
+    let hasCover = false;
+    for (const block of run) {
+      if (block.type !== 'media') continue;
+      if (movedIds.has(block.id) && existingMediaIds.has(block.mediaAssetId)) continue;
+      if (seen.has(block.mediaAssetId)) continue;
+      seen.add(block.mediaAssetId);
+      if (block.albumRole === 'cover') {
+        const dropCover = (movedIds.has(block.id) && existingHasCover) || hasCover;
+        if (dropCover) {
+          const { albumRole: _drop, ...rest } = block;
+          next.push(rest);
+          continue;
+        }
+        hasCover = true;
       }
-      hasCover = true;
+      next.push(block);
     }
-    next.push(block);
+  };
+
+  for (let i = 0; i < blocks.length; i += 1) {
+    if (blocks[i].type === 'section') {
+      flushRun(i);
+      next.push(blocks[i]);
+      runStart = i + 1;
+    }
   }
+  flushRun(blocks.length);
   return next;
 }
 
@@ -220,7 +246,7 @@ export function moveMedia(document: PhotosPageDocument, blockId: string, directi
   const blocks = [...document.blocks];
   const [block] = blocks.splice(from, 1);
   blocks.splice(to, 0, block);
-  return copy(document, dedupeAlbumRuns(blocks));
+  return copy(document, dedupeAlbumRuns(blocks, new Set([blockId])));
 }
 
 /** Move one media block relative to any other block, including a section boundary. */
@@ -238,7 +264,7 @@ export function moveMediaTo(
   const [block] = blocks.splice(from, 1);
   const targetAfterRemoval = blocks.findIndex((candidate) => candidate.id === targetBlockId);
   blocks.splice(targetAfterRemoval + (position === 'after' ? 1 : 0), 0, block);
-  return copy(document, dedupeAlbumRuns(blocks));
+  return copy(document, dedupeAlbumRuns(blocks, new Set([blockId])));
 }
 
 /** Move a media selection as one ordered group relative to any block. */
@@ -260,7 +286,7 @@ export function moveMediaBlocksTo(
   const target = blocks.findIndex((block) => block.id === targetBlockId);
   if (target < 0) return document;
   blocks.splice(target + (position === 'after' ? 1 : 0), 0, ...moving);
-  return copy(document, dedupeAlbumRuns(blocks));
+  return copy(document, dedupeAlbumRuns(blocks, selected));
 }
 
 function groupRanges(document: PhotosPageDocument): Array<{ sectionId?: string; start: number; end: number }> {
