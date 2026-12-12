@@ -20,7 +20,17 @@
 - Craps payout math is wrong (e.g. Place 4 pays 9:5 so $30 wins $54; Pass Line pays 1:1; Field pays 1:1 on 3/4/9/10/11, 2:1 on 2, 3:1 on 12; Hard 8 pays 9:1; seven-out clears losing line/place bets and rotates shooter in rotating mode).
 - House net P&L does not mirror player wins and losses.
 
+## Authentic Craps Felt & Landscape Mobile Mode
+- On a mobile portrait viewport (`390x844`), seated players do not see a rotate-to-landscape prompt or cannot dismiss it to keep playing in portrait without horizontal overflow.
+- On a mobile landscape viewport (`844x390`), the authentic casino craps board (wraparound Pass Line / Don't Pass Bar, Point 4/5/SIX/EIGHT/9/10, Come, Field, right-hand Center Props & Hardways, ATS bonuses) overflows horizontally or hides core betting/roll controls.
+- Circular casino chip stacks with player colors and nickname tags do not appear in the correct authentic bet zones for all connected players.
+
+## WebGL 3D Craps Table & Superstitious Dice Setting
+- Opening the 3D dice-setting table fails to render the craps table canvas (or fails to fall back gracefully without `pageerror`/`console.error` when WebGL is unavailable).
+- Swiping/rotating a die to reface it or swapping/reordering the left and right dice does not update the displayed dice orientation or preserve valid opposite-face die geometry (opposite faces must always sum to 7).
+- Throwing the dice from the 3D table fails to submit the server roll, animate the roll to the authoritative server result, or broadcast the live 3D roll and payout banner to other seated players.
+
 ## Mobile, Runtime, and Performance
-- At a 390x844 mobile viewport, `/craps` or `/craps/<roomId>` overflows horizontally (`document.documentElement.scrollWidth > window.innerWidth`) or hides the bet/dealer controls.
-- Any uncaught `pageerror` or `console.error` occurs during room creation, multiplayer join, bet placement, or dice rolls.
+- At `390x844` (mobile portrait) or `844x390` (mobile landscape), `/craps` or `/craps/<roomId>` overflows horizontally (`document.documentElement.scrollWidth > window.innerWidth`) or hides the bet/dealer controls.
+- Any uncaught `pageerror` or `console.error` occurs during room creation, multiplayer join, bet placement, 3D dice setting, or dice rolls.
 - Navigating to `/craps` causes excessive layout shift or broken initial render.

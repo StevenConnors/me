@@ -92,11 +92,22 @@ test.describe('Multiplayer Craps (/craps)', () => {
       await hostPage.getByRole('button', { name: /approve alex/i }).click();
 
       // Guest transitions live to seated table view with $400 bankroll
+      // On 390x844 portrait, the rotate-to-landscape prompt appears and can be dismissed or resolved by rotating to landscape
+      await expect(guestPage.getByTestId('landscape-prompt')).toBeVisible({
+        timeout: 10_000,
+      });
+
+      // Rotate guest phone into landscape mode (844x390) -> prompt disappears automatically
+      await guestPage.setViewportSize({ width: 844, height: 390 });
+      await expect(guestPage.getByTestId('landscape-prompt')).toBeHidden({
+        timeout: 5_000,
+      });
+
       await expect(guestPage.getByTestId('player-bankroll')).toHaveText('$400', {
         timeout: 10_000,
       });
 
-      // Check no horizontal overflow on mobile table screen
+      // Check no horizontal overflow on mobile landscape table screen
       const tableOverflow = await guestPage.evaluate(
         () => document.documentElement.scrollWidth > window.innerWidth,
       );
@@ -120,7 +131,7 @@ test.describe('Multiplayer Craps (/craps)', () => {
         timeout: 10_000,
       });
 
-      // Both players see color-coded chip tags on the board
+      // Both players see circular casino chip stacks with nickname tags on the authentic board
       await expect(
         hostPage.getByTestId('bet-zone-place-4').getByText(/Alex/),
       ).toBeVisible({ timeout: 10_000 });
@@ -139,12 +150,32 @@ test.describe('Multiplayer Craps (/craps)', () => {
       });
       expectingValidation400 = false;
 
-      // 6. Roll dice (Host is shooter) and verify both screens show dice result & updated history
-      await hostPage.getByRole('button', { name: /roll dice/i }).click();
-      await expect(hostPage.getByTestId('last-roll-banner')).toBeVisible({
+      // 6. Open 3D WebGL Dice Table, superstitiously reface & swap dice, then throw!
+      await hostPage.getByTestId('open-3d-dice-btn').click();
+      await expect(hostPage.getByTestId('craps-webgl-stage')).toBeVisible({
         timeout: 10_000,
       });
-      await expect(guestPage.getByTestId('last-roll-banner')).toBeVisible({
+      const initialReadout = await hostPage.getByTestId('dice-set-readout').textContent();
+      await hostPage.getByTestId('reface-left-btn').click();
+      const refacedReadout = await hostPage.getByTestId('dice-set-readout').textContent();
+      expect(refacedReadout).not.toBe(initialReadout);
+
+      await hostPage.getByTestId('swap-dice-order-btn').click();
+      const swappedReadout = await hostPage.getByTestId('dice-set-readout').textContent();
+      expect(swappedReadout).not.toBe(refacedReadout);
+
+      // Throw dice from the 3D WebGL stage
+      await hostPage.getByTestId('webgl-throw-btn').click();
+      await expect(hostPage.getByTestId('webgl-roll-result')).toBeVisible({
+        timeout: 10_000,
+      });
+      await expect(guestPage.getByTestId('webgl-roll-result')).toBeVisible({
+        timeout: 10_000,
+      });
+
+      // Close 3D stage on host and verify felt banner + reload persistence
+      await hostPage.getByRole('button', { name: /close 3d dice table/i }).click();
+      await expect(hostPage.getByTestId('last-roll-banner')).toBeVisible({
         timeout: 10_000,
       });
 

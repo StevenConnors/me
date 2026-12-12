@@ -1,7 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { DEFAULT_DICE_SET, type DicePairSet } from '@/lib/craps/diceSet';
 import type { BetType, CrapsRoom, RoomAction } from '@/lib/craps/schemas';
 
 import { CrapsBoard } from './CrapsBoard';
@@ -14,6 +16,11 @@ import {
   getRoomPlayerToken,
   saveRoomPlayerToken,
 } from './session';
+
+const CrapsWebGLStage = dynamic(
+  () => import('./CrapsWebGLStage').then((m) => m.CrapsWebGLStage),
+  { ssr: false },
+);
 
 const CHIP_DENOMS = [5, 10, 25, 50, 100] as const;
 const CHIP_COLORS: Record<number, string> = {
@@ -40,6 +47,15 @@ export function CrapsRoomClient({ initialRoom }: CrapsRoomClientProps) {
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [showHostDrawer, setShowHostDrawer] = useState(false);
+
+  // Mobile portrait rotate-to-landscape prompt dismissal
+  const [dismissedRotatePrompt, setDismissedRotatePrompt] = useState(false);
+
+  // 3D WebGL Dice-Setting & Roll Stage state
+  const [diceSet, setDiceSet] = useState<DicePairSet>(DEFAULT_DICE_SET);
+  const [stageOpen, setStageOpen] = useState(false);
+  const [stageMode, setStageMode] = useState<'setting' | 'rolling' | 'result'>('setting');
+  const seenRollIdRef = useRef<string | null>(initialRoom.lastRoll?.id ?? null);
 
   // Join form state
   const [joinNickname, setJoinNickname] = useState('');
@@ -90,6 +106,30 @@ export function CrapsRoomClient({ initialRoom }: CrapsRoomClientProps) {
     };
   }, [room.roomId]);
 
+  const me = useMemo(
+    () => room.players.find((p) => p.id === playerId) ?? null,
+    [room.players, playerId],
+  );
+  const isHost = Boolean(playerId && room.hostId === playerId);
+  const isSeated = me?.status === 'seated';
+  const isPending = me?.status === 'pending';
+
+  // Auto-show the 3D WebGL roll stage whenever a new roll lands for seated players
+  useEffect(() => {
+    const currentRollId = room.lastRoll?.id ?? null;
+    if (!currentRollId || currentRollId === seenRollIdRef.current) return;
+    seenRollIdRef.current = currentRollId;
+    if (!isSeated) return;
+
+    setStageMode('rolling');
+    setStageOpen(true);
+
+    const settleTimer = window.setTimeout(() => {
+      setStageMode('result');
+    }, 1500);
+    return () => window.clearTimeout(settleTimer);
+  }, [room.lastRoll?.id, isSeated]);
+
   const sendAction = useCallback(
     async (action: RoomAction) => {
       setIsSubmitting(true);
@@ -133,13 +173,6 @@ export function CrapsRoomClient({ initialRoom }: CrapsRoomClientProps) {
     [room.roomId],
   );
 
-  const me = useMemo(
-    () => room.players.find((p) => p.id === playerId) ?? null,
-    [room.players, playerId],
-  );
-  const isHost = Boolean(playerId && room.hostId === playerId);
-  const isSeated = me?.status === 'seated';
-  const isPending = me?.status === 'pending';
   const pendingCount = room.players.filter((p) => p.status === 'pending').length;
   const seatedPlayers = useMemo(
     () =>
@@ -150,6 +183,7 @@ export function CrapsRoomClient({ initialRoom }: CrapsRoomClientProps) {
   );
 
   const canRoll = Boolean(isSeated && (playerId === room.shooterId || isHost));
+  const shooter = room.players.find((p) => p.id === room.shooterId);
 
   const handleCopyInvite = async () => {
     try {
@@ -160,6 +194,32 @@ export function CrapsRoomClient({ initialRoom }: CrapsRoomClientProps) {
       setCopied(false);
     }
   };
+
+  const handleRequestLandscape = async () => {
+    try {
+      if (document.documentElement.requestFullscreen) {
+        await document.documentElement.requestFullscreen();
+      }
+      const orientation = screen.orientation as ScreenOrientation & {
+        lock?: (mode: string) => Promise<void>;
+      };
+      if (orientation?.lock) {
+        await orientation.lock('landscape');
+      }
+    } catch {
+      // Browsers on iOS Safari disallow programmatic orientation lock; user rotates manually
+    }
+  };
+
+  const handleTriggerRoll = useCallback(() => {
+    if (!playerId || !canRoll) return;
+    setStageMode('rolling');
+    setStageOpen(true);
+    void sendAction({
+      kind: 'roll_dice',
+      actorId: playerId,
+    });
+  }, [playerId, canRoll, sendAction]);
 
   // Join / Waiting for Host Approval view
   if (!isSeated) {
@@ -198,7 +258,8 @@ export function CrapsRoomClient({ initialRoom }: CrapsRoomClientProps) {
               </div>
               <p className={styles.rollSub} style={{ marginTop: 12 }}>
                 Stay on this screen — you&apos;ll join the table automatically as soon as the
-                host clicks Approve.
+                host clicks Approve. Tip: rotate your phone sideways for the full landscape
+                craps table!
               </p>
             </div>
           ) : (
@@ -310,6 +371,46 @@ export function CrapsRoomClient({ initialRoom }: CrapsRoomClientProps) {
 
   return (
     <div className={styles.container}>
+      {/* Mobile Portrait Rotate-to-Landscape Prompt */}
+      {!dismissedRotatePrompt ? (
+        <div
+          className={styles.landscapePrompt}
+          data-testid="landscape-prompt"
+          role="region"
+          aria-label="Rotate device to landscape"
+        >
+          <div className={styles.landscapePromptCard}>
+            <div className={styles.rotatePhoneIcon} aria-hidden="true">
+              <span className={styles.rotatePhoneBody} />
+            </div>
+            <h2 className={styles.landscapePromptTitle}>
+              Rotate to Landscape for the Full Craps Table
+            </h2>
+            <p className={styles.landscapePromptSub}>
+              Turn your phone sideways to see the authentic casino felt, side-by-side center
+              props, and 3D dice-setting table.
+            </p>
+            <div className={styles.landscapePromptActions}>
+              <button
+                type="button"
+                className={styles.primaryBtn}
+                onClick={() => void handleRequestLandscape()}
+              >
+                Enter Landscape Mode
+              </button>
+              <button
+                type="button"
+                className={styles.secondaryBtn}
+                onClick={() => setDismissedRotatePrompt(true)}
+                data-testid="continue-portrait-btn"
+              >
+                Continue in Portrait
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       {/* Top Bar */}
       <header className={styles.topBar}>
         <div className={styles.topLeft}>
@@ -393,12 +494,11 @@ export function CrapsRoomClient({ initialRoom }: CrapsRoomClientProps) {
         room={room}
         canRoll={canRoll}
         isSubmitting={isSubmitting}
-        onRoll={() =>
-          void sendAction({
-            kind: 'roll_dice',
-            actorId: playerId,
-          })
-        }
+        onOpenSetDice={() => {
+          setStageMode('setting');
+          setStageOpen(true);
+        }}
+        onRoll={handleTriggerRoll}
         onPassDice={() =>
           void sendAction({
             kind: 'pass_dice',
@@ -457,7 +557,7 @@ export function CrapsRoomClient({ initialRoom }: CrapsRoomClientProps) {
         </button>
       </div>
 
-      {/* Interactive Craps Board */}
+      {/* Interactive Authentic Craps Board */}
       <CrapsBoard
         room={room}
         selectedChip={selectedChip}
@@ -503,6 +603,21 @@ export function CrapsRoomClient({ initialRoom }: CrapsRoomClientProps) {
           </ul>
         </section>
       </div>
+
+      {/* Interactive 3D WebGL Craps Table & Superstitious Dice Setting */}
+      <CrapsWebGLStage
+        open={stageOpen}
+        mode={stageMode}
+        canRoll={canRoll}
+        isSubmitting={isSubmitting}
+        shooterName={shooter?.nickname ?? 'Host'}
+        point={room.point}
+        lastRoll={room.lastRoll}
+        diceSet={diceSet}
+        onChangeDiceSet={setDiceSet}
+        onThrowDice={handleTriggerRoll}
+        onClose={() => setStageOpen(false)}
+      />
 
       {/* Host Controls Drawer */}
       {showHostDrawer && isHost ? (
