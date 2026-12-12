@@ -192,4 +192,50 @@ describe('planApplePhotosSync', () => {
     expect(summarize(next.document)).toEqual(['section:Kumano', 'm1:cover', 'm2', 'section:Best of', 'm2', 'm5']);
     expect(next.summary.duplicatePhotoIds).toEqual([]);
   });
+
+  it('places a legacy imported photo into a new earlier album without losing its original album', () => {
+    const document: PhotosPageDocument = {
+      schemaVersion: 1,
+      blocks: [
+        { id: 'sec-b', type: 'section', title: 'Album B' },
+        { id: 'block-1', type: 'media', mediaAssetId: 'm1', decorative: false, caption: 'Kept' },
+      ],
+    };
+    const next = planApplePhotosSync({
+      document,
+      albums: [{ sourceAlbumId: 'album-b', sectionBlockId: 'sec-b' }],
+      photos: [{ sourcePhotoId: 'p1', sourceVersion: 'v1', mediaAssetId: 'm1', blockId: 'block-1' }],
+      createId: ids(),
+      request: request([
+        { id: 'album-a', title: 'Album A', photos: [['p1', 'v1', 'm1']] },
+        { id: 'album-b', title: 'Album B', photos: [['p1', 'v1', 'm1']] },
+      ]),
+    });
+    expect(summarize(next.document)).toEqual(['section:Album B', 'm1', 'section:Album A', 'm1']);
+  });
+
+  it('preserves author edits when an author moves a block to the destination album before Photos.app transfers it', () => {
+    const document: PhotosPageDocument = {
+      schemaVersion: 1,
+      blocks: [
+        { id: 'sec-a', type: 'section', title: 'Album A' },
+        { id: 'sec-b', type: 'section', title: 'Album B' },
+        { id: 'block-1', type: 'media', mediaAssetId: 'm1', decorative: false, caption: 'Author caption', altText: 'Author alt' },
+      ],
+    };
+    const next = planApplePhotosSync({
+      document,
+      albums: [
+        { sourceAlbumId: 'album-a', sectionBlockId: 'sec-a' },
+        { sourceAlbumId: 'album-b', sectionBlockId: 'sec-b' },
+      ],
+      photos: [{ sourceAlbumId: 'album-a', sourcePhotoId: 'p1', sourceVersion: 'v1', mediaAssetId: 'm1', blockId: 'block-1' }],
+      createId: ids(),
+      request: request([
+        { id: 'album-b', title: 'Album B', photos: [['p1', 'v1', 'm1']] },
+      ]),
+    });
+    expect(summarize(next.document)).toEqual(['section:Album B', 'm1']);
+    expect(next.document.blocks[1]).toMatchObject({ id: 'block-1', caption: 'Author caption', altText: 'Author alt' });
+  });
 });

@@ -54,27 +54,39 @@ export function planApplePhotosSync(input: {
 }): ApplePhotosSyncPlan {
   const blocks: PhotosPageBlock[] = [...input.document.blocks];
   const sectionIdByAlbum = new Map(input.albums.map((album) => [album.sourceAlbumId, album.sectionBlockId]));
+  const albumIdByBlockId = new Map<string, string>();
+  for (const album of input.albums) {
+    for (const block of runMedia(blocks, album.sectionBlockId)) {
+      albumIdByBlockId.set(block.id, album.sourceAlbumId);
+    }
+  }
   const previousByKey = new Map<string, ApplePhotosImportedPhoto>();
   const legacyByPhotoId = new Map<string, ApplePhotosImportedPhoto>();
   for (const photo of input.photos) {
-    if (photo.sourceAlbumId) previousByKey.set(placementKey(photo.sourceAlbumId, photo.sourcePhotoId), photo);
-    else legacyByPhotoId.set(photo.sourcePhotoId, photo);
+    const resolvedAlbumId = photo.sourceAlbumId ?? (photo.blockId ? albumIdByBlockId.get(photo.blockId) : undefined);
+    if (resolvedAlbumId) {
+      previousByKey.set(placementKey(resolvedAlbumId, photo.sourcePhotoId), { ...photo, sourceAlbumId: resolvedAlbumId });
+    } else {
+      legacyByPhotoId.set(photo.sourcePhotoId, photo);
+    }
   }
   const nextPhotos = new Map<string, ApplePhotosImportedPhoto>(previousByKey);
   const nextAlbums: ApplePhotosImportedAlbum[] = [];
   const syncedKeys = new Set<string>();
   const claimedLegacyIds = new Set<string>();
+  const adoptedBlockIds = new Set<string>();
   const requestedKeys = new Set(input.request.albums.flatMap((album) => (
     album.photos.map((photo) => placementKey(album.sourceAlbumId, photo.sourcePhotoId))
   )));
   const requestedPhotoIds = new Set(input.request.albums.flatMap((album) => album.photos.map((photo) => photo.sourcePhotoId)));
-  const departingBlockIds = new Set(input.photos
-    .filter((photo) => {
-      if (!photo.blockId) return false;
-      if (photo.sourceAlbumId) return !requestedKeys.has(placementKey(photo.sourceAlbumId, photo.sourcePhotoId));
-      return !requestedPhotoIds.has(photo.sourcePhotoId);
-    })
-    .map((photo) => photo.blockId));
+  const departingByBlockId = new Map<string, { key?: string; photo: ApplePhotosImportedPhoto }>();
+  for (const [key, photo] of Array.from(previousByKey.entries())) {
+    if (photo.blockId && !requestedKeys.has(key)) departingByBlockId.set(photo.blockId, { key, photo });
+  }
+  for (const photo of Array.from(legacyByPhotoId.values())) {
+    if (photo.blockId && !requestedPhotoIds.has(photo.sourcePhotoId)) departingByBlockId.set(photo.blockId, { photo });
+  }
+  const departingBlockIds = new Set(departingByBlockId.keys());
   const summary: ApplePhotosSyncSummary = {
     albumsAdded: 0, photosAdded: 0, photosUpdated: 0, photosRemoved: 0, sectionsRemoved: 0, duplicatePhotoIds: [],
   };
@@ -97,7 +109,23 @@ export function planApplePhotosSync(input: {
       const key = placementKey(album.sourceAlbumId, photo.sourcePhotoId);
       syncedKeys.add(key);
 
+      const sectionMedia = runMedia(blocks, sectionBlockId);
       let previous = previousByKey.get(key);
+      if (!previous) {
+        // If the author moved an imported block into this album before Photos.app transferred it here, adopt it.
+        const movedHere = sectionMedia.find((block) => {
+          const departing = departingByBlockId.get(block.id);
+          return departing && departing.photo.sourcePhotoId === photo.sourcePhotoId;
+        });
+        if (movedHere) {
+          const departing = departingByBlockId.get(movedHere.id)!;
+          previous = departing.photo;
+          adoptedBlockIds.add(movedHere.id);
+          departingBlockIds.delete(movedHere.id);
+          departingByBlockId.delete(movedHere.id);
+          if (departing.key) nextPhotos.delete(departing.key);
+        }
+      }
       if (!previous && !claimedLegacyIds.has(photo.sourcePhotoId)) {
         previous = legacyByPhotoId.get(photo.sourcePhotoId);
         if (previous) claimedLegacyIds.add(photo.sourcePhotoId);
@@ -107,10 +135,10 @@ export function planApplePhotosSync(input: {
       const existingIndex = previousBlockId ? blocks.findIndex((block) => block.id === previousBlockId) : -1;
       const existing = blocks[existingIndex];
 
-      const sectionMedia = runMedia(blocks, sectionBlockId);
       const coverTaken = sectionMedia
         .some((block) => block.albumRole === 'cover' && !departingBlockIds.has(block.id));
       const placedInSection = sectionMedia.some((block) => block.id !== existing?.id
+        && !departingBlockIds.has(block.id)
         && block.mediaAssetId === photo.mediaAssetId);
 
       if (existing?.type === 'media') {
@@ -149,7 +177,7 @@ export function planApplePhotosSync(input: {
   }
 
   for (const [key, previous] of Array.from(previousByKey.entries())) {
-    if (syncedKeys.has(key) || !previous.blockId) continue;
+    if (syncedKeys.has(key) || !previous.blockId || adoptedBlockIds.has(previous.blockId)) continue;
     const index = blocks.findIndex((block) => block.id === previous.blockId);
     if (index !== -1) {
       blocks.splice(index, 1);
@@ -157,7 +185,7 @@ export function planApplePhotosSync(input: {
     }
   }
   for (const [photoId, previous] of Array.from(legacyByPhotoId.entries())) {
-    if (claimedLegacyIds.has(photoId)) continue;
+    if (claimedLegacyIds.has(photoId) || (previous.blockId && adoptedBlockIds.has(previous.blockId))) continue;
     nextPhotos.set(photoId, previous);
     if (!previous.blockId) continue;
     const index = blocks.findIndex((block) => block.id === previous.blockId);
