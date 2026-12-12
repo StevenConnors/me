@@ -120,7 +120,7 @@ export function buildFlightMapData(flights: readonly Flight[]): {
   routes: FlightMapRoute[];
 } {
   const airportMap = new Map<string, FlightMapAirport>();
-  const routeMap = new Map<string, { origin: Airport; dest: Airport; count: number }>();
+  const routeMap = new Map<string, { origin: Airport; dest: Airport; count: number; span: number }>();
 
   for (const flight of flights) {
     const origin = flight.departure.airport;
@@ -153,12 +153,17 @@ export function buildFlightMapData(flights: readonly Flight[]): {
     if (existing) {
       existing.count += 1;
     } else {
-      routeMap.set(key, { origin: a, dest: b, count: 1 });
+      const ca = toCartesian(a.lat, a.lon);
+      const cb = toCartesian(b.lat, b.lon);
+      const dot = Math.max(-1, Math.min(1, ca[0] * cb[0] + ca[1] * cb[1] + ca[2] * cb[2]));
+      routeMap.set(key, { origin: a, dest: b, count: 1, span: Math.acos(dot) });
     }
   }
 
+  // Render longest routes first so shorter routes sit on top and remain clickable.
+  const sortedEntries = Array.from(routeMap.entries()).sort(([, a], [, b]) => b.span - a.span);
   const routes: FlightMapRoute[] = [];
-  for (const [key, entry] of Array.from(routeMap.entries())) {
+  for (const [key, entry] of sortedEntries) {
     const paths = greatCircleArcPaths(entry.origin, entry.dest);
     if (paths.length > 0) {
       routes.push({

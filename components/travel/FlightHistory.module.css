@@ -112,7 +112,7 @@
 .arcHit {
   fill: none;
   stroke: transparent;
-  stroke-width: 12;
+  stroke-width: 8;
   stroke-linecap: round;
   vector-effect: non-scaling-stroke;
   pointer-events: stroke;
