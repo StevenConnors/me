@@ -109,7 +109,19 @@ function readyImage(id = 'media-photo-1'): MediaAsset {
 }
 
 describe('PhotosPageDocumentSchema', () => {
-  it('rejects unknown fields, duplicate blocks, and duplicate media references', () => {
+  it('allows the same media asset in different albums while rejecting duplicates in the same album', () => {
+    expect(PhotosPageDocumentSchema.safeParse({
+      schemaVersion: 1,
+      blocks: [
+        { id: 'sec-1', type: 'section', title: 'Japan' },
+        mediaBlock({ id: 'block-photo-1', mediaAssetId: 'media-photo-1' }),
+        { id: 'sec-2', type: 'section', title: 'Night' },
+        mediaBlock({ id: 'block-photo-2', mediaAssetId: 'media-photo-1' }),
+      ],
+    }).success).toBe(true);
+  });
+
+  it('rejects unknown fields, duplicate blocks, and duplicate media references in the same album', () => {
     expect(PhotosPageDocumentSchema.safeParse({
       schemaVersion: 1,
       blocks: [

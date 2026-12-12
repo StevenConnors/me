@@ -70,7 +70,9 @@ export async function loadPublicPhotosPage(
   if (cursor && cursor.publishedAt !== publishedAt) throw new StaleGalleryCursorError();
   const publishedBlocks = page.publishedDocument.blocks;
   const cursorBlockIndex = cursor
-    ? publishedBlocks.findIndex((block) => block.type === 'media' && block.mediaAssetId === cursor.mediaAssetId)
+    ? publishedBlocks.findIndex((block) => block.type === 'media' && (
+      cursor.blockId ? block.id === cursor.blockId : block.mediaAssetId === cursor.mediaAssetId
+    ))
     : -1;
   if (cursor && cursorBlockIndex < 0) throw new StaleGalleryCursorError();
 
@@ -117,14 +119,19 @@ export async function loadPublicPhotosPage(
   return {
     items,
     nextCursor: last && resolved.photos.length > limit
-      ? encodeGalleryCursor({ version: 1, publishedAt, mediaAssetId: last.id })
+      ? encodeGalleryCursor({
+        version: 1,
+        publishedAt,
+        mediaAssetId: last.id,
+        ...(last.blockId ? { blockId: last.blockId } : {}),
+      })
       : null,
     unavailable: resolved.unavailable,
     sections: coverBlocks ? await attachCovers(sections, coverBlocks, prefetchedAssetsById, mediaRepository, provider) : sections,
   };
 }
 
-/** Every published photo in order, for views that show the whole collection at once. */
+/** Every unique published photo in order, for views that show the whole library at once. */
 export async function loadAllPublicPhotos(
   page: PhotosPage | null,
   mediaRepository: Pick<MediaRepository, 'findByIds' | 'listPhotos'>,
@@ -133,7 +140,12 @@ export async function loadAllPublicPhotos(
   if (!page?.publishedDocument) return resolveLegacyPhotos(await mediaRepository.listPhotos({ limit: 500 }), provider);
   const document = page.publishedDocument;
   const assets = await mediaRepository.findByIds(document.blocks.flatMap((block) => block.type === 'media' ? [block.mediaAssetId] : []));
-  return resolvePublishedPhotos(document, assets, provider).photos;
+  const seen = new Set<string>();
+  return resolvePublishedPhotos(document, assets, provider).photos.filter((photo) => {
+    if (seen.has(photo.id)) return false;
+    seen.add(photo.id);
+    return true;
+  });
 }
 
 function collectCoverBlocks(blocks: PhotosPageBlock[]): Map<string, PhotosMediaBlock> {
@@ -178,10 +190,10 @@ async function attachCovers(
     coverAssets,
     provider,
   ).photos;
-  const coversById = new Map(covers.map((photo) => [photo.id, photo]));
+  const coversByBlockId = new Map(covers.map((photo) => [photo.blockId ?? photo.id, photo]));
   return sections.map((section) => {
     const block = coverBlocks.get(section.id);
-    const cover = block ? coversById.get(block.mediaAssetId) : undefined;
+    const cover = block ? coversByBlockId.get(block.id) : undefined;
     return cover ? { ...section, cover } : section;
   });
 }
@@ -208,7 +220,12 @@ export async function loadHomepagePhotos(
   mediaRepository: Pick<MediaRepository, 'findByIds' | 'listPhotos'>,
   provider: Pick<MediaProvider, 'buildImageUrl' | 'buildVideoPosterUrl' | 'buildVideoUrl'>,
 ): Promise<PublicPhoto[]> {
-  const featuredBlocks = page?.publishedDocument?.blocks.filter((block): block is PhotosMediaBlock => block.type === 'media' && Boolean(block.featuredOnHome)) ?? [];
+  const seenFeatured = new Set<string>();
+  const featuredBlocks = (page?.publishedDocument?.blocks ?? []).filter((block): block is PhotosMediaBlock => {
+    if (block.type !== 'media' || !block.featuredOnHome || seenFeatured.has(block.mediaAssetId)) return false;
+    seenFeatured.add(block.mediaAssetId);
+    return true;
+  });
   if (!featuredBlocks.length) {
     return (await loadPublicPhotosPage(page, mediaRepository, provider, { limit: 8 })).items;
   }

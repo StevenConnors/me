@@ -47,6 +47,7 @@ export const ApplePhotosImportedAlbumSchema = z
 
 export const ApplePhotosImportedPhotoSchema = z
   .object({
+    sourceAlbumId: SourceIdSchema.optional(),
     sourcePhotoId: SourceIdSchema,
     sourceVersion: SourceIdSchema,
     mediaAssetId: MediaIdSchema,

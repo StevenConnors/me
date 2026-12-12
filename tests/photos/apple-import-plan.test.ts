@@ -112,33 +112,39 @@ describe('planApplePhotosSync', () => {
     expect(summarize(retried.document)).toEqual(['section:Earlier', 'author-media', 'section:Kumano', 'm1']);
   });
 
-  it('never takes over an author block that shows the same upload', () => {
-    const document: PhotosPageDocument = { schemaVersion: 1, blocks: [{ id: 'mine', type: 'media', mediaAssetId: 'm1', decorative: false }] };
+  it('never takes over an author block in the same album that shows the same upload', () => {
+    const document: PhotosPageDocument = {
+      schemaVersion: 1,
+      blocks: [
+        { id: 'kumano-sec', type: 'section', title: 'Kumano' },
+        { id: 'mine', type: 'media', mediaAssetId: 'm1', decorative: false },
+      ],
+    };
     const createId = ids();
-    const first = planApplePhotosSync({ document, albums: [], photos: [], createId,
+    const first = planApplePhotosSync({ document, albums: [{ sourceAlbumId: 'kumano', sectionBlockId: 'kumano-sec' }], photos: [], createId,
       request: request([{ id: 'kumano', title: 'Kumano', photos: [['p1', 'v1', 'm1']] }]) });
-    expect(first.document.blocks.filter((block) => block.type === 'media')).toEqual([document.blocks[0]]);
+    expect(first.document.blocks.filter((block) => block.type === 'media')).toEqual([document.blocks[1]]);
 
     const edited = planApplePhotosSync({ ...first, createId,
       request: request([{ id: 'kumano', title: 'Kumano', photos: [['p1', 'v2', 'm1-edit']] }]) });
-    expect(edited.document.blocks.find((block) => block.id === 'mine')).toEqual(document.blocks[0]);
+    expect(edited.document.blocks.find((block) => block.id === 'mine')).toEqual(document.blocks[1]);
 
     const removed = planApplePhotosSync({ ...edited, createId, request: request([]) });
     expect(removed.document.blocks).toEqual(document.blocks);
   });
 
-  it('keeps the old media when the author already placed the edited upload elsewhere', () => {
+  it('keeps the old media when the author already placed the edited upload in the same album', () => {
     const document: PhotosPageDocument = { schemaVersion: 1, blocks: [] };
     const createId = ids();
     const first = planApplePhotosSync({ document, albums: [], photos: [], createId,
       request: request([{ id: 'kumano', title: 'Kumano', photos: [['p1', 'v1', 'm1']] }]) });
     const authorPlaced: PhotosPageDocument = {
       ...first.document,
-      blocks: [{ id: 'mine', type: 'media', mediaAssetId: 'm1-edit', decorative: false }, ...first.document.blocks],
+      blocks: [...first.document.blocks, { id: 'mine', type: 'media', mediaAssetId: 'm1-edit', decorative: false }],
     };
     const next = planApplePhotosSync({ ...first, document: authorPlaced, createId,
       request: request([{ id: 'kumano', title: 'Kumano', photos: [['p1', 'v2', 'm1-edit']] }]) });
-    expect(summarize(next.document)).toEqual(['m1-edit', 'section:Kumano', 'm1']);
+    expect(summarize(next.document)).toEqual(['section:Kumano', 'm1', 'm1-edit']);
   });
 
   it('makes an already synced photo the cover once it is tagged, unless the album has one', () => {
@@ -170,7 +176,7 @@ describe('planApplePhotosSync', () => {
     expect(summarize(next.document)).toEqual(['section:Kumano', 'm2', 'm3:cover']);
   });
 
-  it('keeps an author-chosen cover and places a photo in two albums only once', () => {
+  it('keeps an author-chosen cover and places a shared photo in both albums', () => {
     const document: PhotosPageDocument = { schemaVersion: 1, blocks: [] };
     const createId = ids();
     const first = planApplePhotosSync({ document, albums: [], photos: [], createId,
@@ -183,7 +189,7 @@ describe('planApplePhotosSync', () => {
       { id: 'kumano', title: 'Kumano', photos: [['p1', 'v1', 'm1'], ['p2', 'v1', 'm2', true]] },
       { id: 'best', title: 'Best of', photos: [['p2', 'v1', 'm2'], ['p5', 'v1', 'm5']] },
     ]) });
-    expect(summarize(next.document)).toEqual(['section:Kumano', 'm1:cover', 'm2', 'section:Best of', 'm5']);
-    expect(next.summary.duplicatePhotoIds).toEqual(['p2']);
+    expect(summarize(next.document)).toEqual(['section:Kumano', 'm1:cover', 'm2', 'section:Best of', 'm2', 'm5']);
+    expect(next.summary.duplicatePhotoIds).toEqual([]);
   });
 });
