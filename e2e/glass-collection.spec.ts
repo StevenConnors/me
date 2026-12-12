@@ -1,3 +1,4 @@
+import { MongoClient, ObjectId } from 'mongodb';
 import { expect, test } from '@playwright/test';
 
 const sampleImage = Buffer.from(
@@ -57,5 +58,77 @@ test('the public Glass gallery renders assets referenced by its media collection
     }
     if (createdCollection && collectionId) await page.request.delete(`/api/admin/collections/${collectionId}`);
     if (mediaId) await page.request.delete(`/api/admin/media/${mediaId}`);
+  }
+});
+
+test('the public Glass gallery prefers a published Glass album on PhotosPage over the legacy collection', async ({ page }) => {
+  test.setTimeout(60_000);
+  const mongo = new MongoClient(
+    process.env.E2E_MONGODB_URI ?? 'mongodb://127.0.0.1:27018/journey_editor_e2e',
+    { serverSelectionTimeoutMS: 10_000 },
+  );
+  const mediaId = new ObjectId().toHexString();
+  let originalPhotosPage: Record<string, unknown> | null = null;
+  let connected = false;
+
+  try {
+    await mongo.connect();
+    connected = true;
+    const db = mongo.db();
+    const now = new Date();
+    originalPhotosPage = await db.collection<{ _id: string }>('photos_pages').findOne({ _id: 'photos' }) as Record<string, unknown> | null;
+    await db.collection<{ _id: string } & Record<string, unknown>>('media_assets').insertOne({
+      _id: mediaId,
+      schemaVersion: 1,
+      provider: 'cloudinary',
+      providerAssetId: `e2e-${mediaId}`,
+      providerPublicId: `e2e/${mediaId}`,
+      resourceType: 'image',
+      deliveryType: 'upload',
+      version: 1,
+      originalFilename: `glass-album-${mediaId}.jpg`,
+      format: 'jpg',
+      width: 600,
+      height: 800,
+      bytes: 100,
+      tags: ['glass'],
+      altText: 'Blown amber glass vessel',
+      showInPhotos: true,
+      status: 'ready',
+      createdAt: now,
+      updatedAt: now,
+    });
+    const doc = {
+      schemaVersion: 1,
+      blocks: [
+        { id: new ObjectId().toHexString(), type: 'section', title: 'Glass' },
+        { id: new ObjectId().toHexString(), type: 'media', mediaAssetId: mediaId, decorative: false, altText: 'Blown amber glass vessel' },
+      ],
+    };
+    await db.collection<{ _id: string }>('photos_pages').replaceOne({ _id: 'photos' }, {
+      _id: 'photos',
+      schemaVersion: 1,
+      draftDocument: doc,
+      draftVersion: 1,
+      publishedDocument: doc,
+      createdAt: now,
+      updatedAt: now,
+      publishedAt: now,
+    }, { upsert: true });
+
+    await page.goto('/glass');
+    await expect(page.getByRole('button', { name: 'Open photo 1' })).toBeVisible();
+    await expect(page.getByAltText('Blown amber glass vessel')).toBeVisible();
+  } finally {
+    if (connected) {
+      const db = mongo.db();
+      await db.collection<{ _id: string }>('media_assets').deleteOne({ _id: mediaId });
+      if (originalPhotosPage) {
+        await db.collection<{ _id: string }>('photos_pages').replaceOne({ _id: 'photos' }, originalPhotosPage as { _id: string });
+      } else {
+        await db.collection<{ _id: string }>('photos_pages').deleteOne({ _id: 'photos' });
+      }
+      await mongo.close();
+    }
   }
 });

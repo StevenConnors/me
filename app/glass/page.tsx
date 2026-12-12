@@ -27,7 +27,7 @@ export default async function GlassPage() {
       ) : glass.length ? (
         <MediaGrid intro="A running log of glass work, grouped by month." items={glass} portrait title="Glass" />
       ) : (
-        <section className={styles.indexEmpty}><h1>Glass is being prepared.</h1><p>Photos will appear here once they are added to the Glass collection.</p></section>
+        <section className={styles.indexEmpty}><h1>Glass is being prepared.</h1><p>Photos will appear here once they are added to the Glass album.</p></section>
       )}
       <HeldPlacesFooter />
     </main>
