@@ -158,16 +158,16 @@ async function main() {
     const imports = db.collection('apple_photos_imports');
     const collections = db.collection('media_collections');
 
-    const [assets, page, importState, mediaCollections, journeys, releases] = await Promise.all([
+    const [assets, page, importState, mediaCollections, journeys, revisions] = await Promise.all([
       mediaAssets.find({ status: 'ready', resourceType: 'image' }).toArray(),
       photosPages.findOne({ _id: 'photos' }),
       imports.findOne({ _id: 'apple-photos' }),
       collections.find({}).toArray(),
       db.collection('journeys').find({}).toArray(),
-      db.collection('journey_releases').find({}).toArray(),
+      db.collection('journey_revisions').find({}).toArray(),
     ]);
 
-    const journeyText = JSON.stringify([journeys, releases]);
+    const journeyText = JSON.stringify([journeys, revisions]);
     const referencedIds = new Set();
     for (const doc of [page?.draftDocument, page?.publishedDocument]) {
       for (const block of doc?.blocks ?? []) {
