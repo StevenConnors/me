@@ -83,6 +83,12 @@ describe('flights schema and loader', () => {
     expect(() => FlightSchema.parse(invalid)).toThrow();
   });
 
+  it('rejects impossible calendar dates like 2024-02-30 while accepting leap days', () => {
+    expect(() => FlightSchema.parse({ ...SAMPLE_FLIGHTS[0], date: '2024-02-30' })).toThrow();
+    expect(() => FlightSchema.parse({ ...SAMPLE_FLIGHTS[0], date: '2023-02-29' })).toThrow();
+    expect(FlightSchema.parse({ ...SAMPLE_FLIGHTS[0], date: '2024-02-29' }).date).toBe('2024-02-29');
+  });
+
   it('loads and validates flights from a JSON file', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'flights-test-'));
     const file = join(dir, 'flights.json');
