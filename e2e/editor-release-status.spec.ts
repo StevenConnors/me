@@ -113,14 +113,14 @@ test('Photos gates restore on a live snapshot and distinguishes queued saves', a
     await page.reload();
     await page.clock.install();
     await page.clock.pauseAt(new Date());
-    await page.getByRole('button', { name: 'Insert section at top', exact: true }).click();
+    await page.getByRole('button', { name: 'New album', exact: true }).click();
     await expect(page.getByText('Local changes · not saved', { exact: true })).toBeVisible();
     await expect(page.getByText('Live · unpublished changes', { exact: true })).toBeVisible();
     const held = new Promise<void>((resolve) => { release = resolve; });
     await page.route('**/api/admin/photos-page/draft', async (route) => { const response = await route.fetch(); await held; await route.fulfill({ response }); });
     await page.clock.fastForward(600);
     await expect(page.getByText('Saving…', { exact: true })).toBeVisible();
-    await page.getByLabel('Section heading').fill('Still only a draft');
+    await page.getByLabel('Album heading').fill('Still only a draft');
     await expect(page.getByText('Saving…', { exact: true })).toBeVisible();
     release();
     await page.clock.resume();
@@ -187,8 +187,8 @@ test('Photos stops after a failed autosave, retries on request, and preserves ed
       failures++;
       return route.fulfill({ status: 503, json: { error: { message: 'Fixture save unavailable' } } });
     });
-    await page.getByRole('button', { name: 'Insert section at top' }).click();
-    await page.getByLabel('Section heading').fill('My Photos draft');
+    await page.getByRole('button', { name: 'New album' }).click();
+    await page.getByLabel('Album heading').fill('My Photos draft');
     await page.clock.fastForward(600);
     await expect(page.getByText('Could not save', { exact: true })).toBeVisible();
     await page.clock.fastForward(2_000);
@@ -210,7 +210,7 @@ test('Photos stops after a failed autosave, retries on request, and preserves ed
     const sent = page.waitForRequest(publishUrl);
     await page.getByRole('button', { name: 'Publish', exact: true }).click();
     await sent;
-    await page.getByLabel('Section heading').fill('Edited during publish');
+    await page.getByLabel('Album heading').fill('Edited during publish');
     await page.clock.fastForward(2_000);
     expect(await pages.findOne({ _id: 'photos' })).toMatchObject({ draftVersion: 1 });
     const competing = await page.request.patch('/api/admin/photos-page/draft', {
@@ -221,7 +221,7 @@ test('Photos stops after a failed autosave, retries on request, and preserves ed
     releasePublish();
     expect((await published).status()).toBe(409);
     await expect(page.getByText('Draft changed elsewhere', { exact: true })).toBeVisible();
-    await expect(page.getByLabel('Section heading')).toHaveValue('Edited during publish');
+    await expect(page.getByLabel('Album heading')).toHaveValue('Edited during publish');
     await page.clock.fastForward(2_000);
     expect(await pages.findOne({ _id: 'photos' })).toMatchObject({ draftVersion: 2 });
     await test.info().attach('e2e-fixture-photos-save-conflict.png', { body: await page.screenshot(), contentType: 'image/png' });
@@ -236,7 +236,7 @@ test('Photos stops after a failed autosave, retries on request, and preserves ed
     expect((await page.request.patch('/api/admin/photos-page/draft', {
       data: { expectedVersion: 3, document: { schemaVersion: 1, blocks: [] } },
     })).status()).toBe(200);
-    await page.getByRole('button', { name: 'Insert section at top' }).click();
+    await page.getByRole('button', { name: 'New album' }).click();
     await page.clock.fastForward(600);
     await expect(page.getByText('Draft changed elsewhere', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Reload server draft' }).click();

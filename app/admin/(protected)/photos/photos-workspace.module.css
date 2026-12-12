@@ -168,3 +168,89 @@
   .editorTile .insertionPoint[aria-pressed="true"]::before { outline: 2px solid #fff; outline-offset: 2px; }
 }
 @media (prefers-reduced-motion: reduce) { .editorTile .insertionPoint { transition: none; } }
+
+.libraryPanel {
+  margin: 0 auto 1.25rem;
+  max-width: 1200px;
+  padding: 1rem;
+  border: 1px solid rgba(28, 37, 42, .16);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .92);
+  display: grid;
+  gap: .75rem;
+}
+.libraryHeader, .libraryActionBar, .libraryTabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+.libraryHeader { justify-content: space-between; }
+.libraryTabs button[aria-pressed="true"] {
+  background: #1c252a;
+  color: #fff;
+  border-color: #1c252a;
+}
+.librarySearch {
+  flex: 1 1 220px;
+  padding: .4rem .6rem;
+  border: 1px solid rgba(28, 37, 42, .22);
+  border-radius: 6px;
+}
+.libraryField {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  font-size: .875rem;
+}
+.libraryField select, .libraryField input {
+  padding: .35rem .55rem;
+  border: 1px solid rgba(28, 37, 42, .22);
+  border-radius: 6px;
+}
+.libraryGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: .65rem;
+  max-height: 360px;
+  overflow-y: auto;
+}
+.libraryCard {
+  position: relative;
+  display: grid;
+  gap: .3rem;
+  padding: .35rem;
+  border: 1px solid rgba(28, 37, 42, .14);
+  border-radius: 8px;
+  cursor: pointer;
+  background: #fff;
+}
+.libraryCard[data-selected="true"] {
+  border-color: #1c252a;
+  box-shadow: 0 0 0 2px rgba(28, 37, 42, .22);
+}
+.libraryCard input {
+  position: absolute;
+  top: .55rem;
+  left: .55rem;
+}
+.libraryCard img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 5px;
+  background: rgba(28, 37, 42, .06);
+}
+.libraryCardMeta {
+  display: grid;
+  font-size: .78rem;
+  line-height: 1.25;
+}
+.libraryCardMeta strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.libraryCardMeta small { color: rgba(28, 37, 42, .68); }
+.libraryEmpty { margin: .5rem 0; color: rgba(28, 37, 42, .72); font-size: .9rem; }
+.libraryFooter { display: flex; justify-content: center; }

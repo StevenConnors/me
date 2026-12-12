@@ -66,19 +66,19 @@ describe('PhotosWorkspace sections', () => {
     render(<PhotosWorkspace initialDocument={document} initialDraftVersion={0} initialPublishedDocument={document} media={media} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Insert point after photo-0.jpg' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Insert section here' }));
-    const heading = screen.getByRole('textbox', { name: 'Section heading' });
+    fireEvent.click(screen.getByRole('button', { name: 'Insert album here' }));
+    const heading = screen.getByRole('textbox', { name: 'Album heading' });
     fireEvent.change(heading, { target: { value: 'A new ' } });
     expect(heading).toHaveValue('A new ');
     fireEvent.change(heading, { target: { value: 'A new section' } });
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
 
-    expect(screen.queryByRole('textbox', { name: 'Section heading' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Album heading' })).toBeNull();
     expect(within(screen.getByRole('region', { name: 'Photographs' })).getByRole('button', { name: 'Edit photo photo-0.jpg' })).toBeTruthy();
     const section = screen.getByRole('region', { name: 'A new section' });
     expect(within(section).getAllByRole('button', { name: /Edit photo/ }).map((button) => button.getAttribute('aria-label'))).toEqual(['Edit photo photo-1.jpg', 'Edit photo photo-2.jpg']);
     fireEvent.click(screen.getByRole('button', { name: 'A new section' }));
-    expect(screen.getByRole('textbox', { name: 'Section heading' })).toHaveValue('A new section');
+    expect(screen.getByRole('textbox', { name: 'Album heading' })).toHaveValue('A new section');
   });
 
   it('loads only the next batch when scrolling reaches the canvas sentinel', async () => {
@@ -149,13 +149,13 @@ describe('PhotosWorkspace sections', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Insert section at top' }));
+    fireEvent.click(screen.getByRole('button', { name: 'New album' }));
 
-    const heading = screen.getByRole('textbox', { name: 'Section heading' });
+    const heading = screen.getByRole('textbox', { name: 'Album heading' });
     expect(heading).toHaveFocus();
     fireEvent.change(heading, { target: { value: 'Field notes' } });
     expect(heading).toHaveValue('Field notes');
-    expect(screen.getByRole('button', { name: 'Remove section break' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Remove album break' })).toBeTruthy();
   });
 
   it('inserts a new toolbar section at the top of existing media', () => {
@@ -178,10 +178,10 @@ describe('PhotosWorkspace sections', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Insert section at top' }));
+    fireEvent.click(screen.getByRole('button', { name: 'New album' }));
 
     expect(screen.getByRole('button', { name: 'Edit photo existing.jpg' })).toBeTruthy();
-    expect(screen.getByRole('textbox', { name: 'Section heading' })).toHaveFocus();
+    expect(screen.getByRole('textbox', { name: 'Album heading' })).toHaveFocus();
     expect(Array.from(container.querySelectorAll<HTMLElement>('[data-block-id]'), (element) => element.dataset.blockId)).toEqual([
       'trailingsectionblock',
       'existing-media-block',
@@ -310,10 +310,10 @@ describe('PhotosWorkspace sections', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse section First' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse album First' }));
     expect(within(screen.getByRole('region', { name: 'First' })).queryByRole('button', { name: /Edit photo/ })).toBeNull();
     expect(within(screen.getByRole('region', { name: 'Second' })).getByRole('button', { name: 'Edit photo three.jpg' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Expand section First' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Expand album First' }));
     expect(within(screen.getByRole('region', { name: 'First' })).getAllByRole('button', { name: /Edit photo/ })).toHaveLength(2);
   });
 

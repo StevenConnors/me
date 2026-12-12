@@ -123,7 +123,7 @@ test('an empty draft photo section keeps its heading and editor controls', async
     await page.goto('/admin/photos');
     await page.getByRole('button', { name: 'Mobile', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Empty light' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Insert section at top', exact: true })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'New album', exact: true })).toBeEnabled();
     await expect(page.locator('article[data-block-type="media"]')).toHaveCount(0);
     expect(errors).toEqual([]);
   } finally {

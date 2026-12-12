@@ -7,6 +7,7 @@ import { getCloudinaryMediaProvider } from '@/lib/media/provider';
 import { MediaRepository } from '@/lib/media/repository';
 import { MediaCollectionRepository } from '@/lib/media/collections';
 import type { MediaAsset } from '@/lib/media/schemas';
+import { PhotosPageRepository } from '@/lib/photos/repository';
 
 export const runtime = 'nodejs';
 
@@ -30,6 +31,7 @@ export async function GET(request: NextRequest) {
     }
     const cursor = request.nextUrl.searchParams.get('cursor') ?? undefined;
     const paged = request.nextUrl.searchParams.get('paged') === 'true';
+    const unplaced = request.nextUrl.searchParams.get('unplaced') === 'true';
     const collectionId = request.nextUrl.searchParams.get('collectionId') ?? undefined;
     const resourceTypeValue = request.nextUrl.searchParams.get('resourceType') ?? undefined;
     if (resourceTypeValue && resourceTypeValue !== 'image' && resourceTypeValue !== 'video') {
@@ -41,13 +43,21 @@ export async function GET(request: NextRequest) {
       if (!collection) return apiError('COLLECTION_NOT_FOUND', 'This collection no longer exists', 404);
       mediaIds = collection.mediaAssetIds;
     }
-    if (cursor || resourceTypeValue || paged || collectionId) {
+    let excludeMediaIds: string[] | undefined;
+    if (unplaced) {
+      const photosPage = await (await PhotosPageRepository.connect()).get();
+      excludeMediaIds = Array.from(new Set(
+        (photosPage?.draftDocument.blocks ?? []).flatMap((block) => (block.type === 'media' ? [block.mediaAssetId] : [])),
+      ));
+    }
+    if (cursor || resourceTypeValue || paged || collectionId || unplaced) {
       const page = await (await MediaRepository.connect()).listPage({
         query,
         limit,
         cursor,
         resourceType: resourceTypeValue as 'image' | 'video' | undefined,
         mediaIds,
+        excludeMediaIds,
       });
       return NextResponse.json({ media: withPreviews(page.items), nextCursor: page.nextCursor, total: page.total });
     }

@@ -102,6 +102,7 @@ export class MediaRepository {
     cursor?: string;
     resourceType?: 'image' | 'video';
     mediaIds?: string[];
+    excludeMediaIds?: string[];
   } = {}): Promise<{ items: MediaAsset[]; nextCursor: string | null; total: number }> {
     const limit = Math.min(Math.max(options.limit ?? 24, 1), 100);
     const baseFilters: Filter<MediaAsset>[] = [];
@@ -109,6 +110,7 @@ export class MediaRepository {
     if (query) baseFilters.push(searchFilter(query));
     if (options.resourceType) baseFilters.push({ resourceType: options.resourceType });
     if (options.mediaIds) baseFilters.push({ _id: { $in: options.mediaIds } });
+    if (options.excludeMediaIds?.length) baseFilters.push({ _id: { $nin: options.excludeMediaIds } });
     const baseFilter = baseFilters.length === 0 ? {} : baseFilters.length === 1
       ? baseFilters[0] : { $and: baseFilters } as Filter<MediaAsset>;
     const filters = [...baseFilters];

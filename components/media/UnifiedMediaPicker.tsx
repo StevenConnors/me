@@ -136,7 +136,7 @@ export function UnifiedMediaPicker({ variant, placedMediaIds, onClose, onInsert,
             {item.previewUrl ? <Image alt="" draggable={false} height={240} src={item.previewUrl} unoptimized width={320} /> : <span>Preview unavailable</span>}
             {!isDialog ? <input aria-label={title} checked={checked} disabled={placed || unavailable} onChange={() => setSelected((current) => toggleSelection(current, item))} type="checkbox" value={item._id} /> : null}
           </span>
-          <span className={styles.metadata}><strong>{title}</strong><small>{item.resourceType === 'video' ? 'Video · ' : ''}{item.width} × {item.height}{item.captureDate ? ` · ${item.captureDate}` : ''}</small><small>{placed ? (isDialog ? 'Already on this page' : 'Already in this chapter') : unavailable ? 'Not ready' : item.status}</small></span>
+          <span className={styles.metadata}><strong>{title}</strong><small>{item.resourceType === 'video' ? 'Video · ' : ''}{item.width} × {item.height}{item.captureDate ? ` · ${item.captureDate}` : ''}</small><small>{placed ? (isDialog ? 'Already in this album' : 'Already in this chapter') : unavailable ? 'Not ready' : item.status}</small></span>
         </label>;
       })}
       {!items.length && state !== 'loading' ? <p>No matching uploads.</p> : null}
