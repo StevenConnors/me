@@ -254,6 +254,12 @@ export function PhotosWorkspace({
     setPublishError('');
     setPublishIssues([]);
     edit(next);
+    const remainingIds = new Set(next.blocks.map((block) => block.id));
+    setSelectedMediaBlockIds((current) => {
+      if (!current.size) return current;
+      const pruned = Array.from(current).filter((id) => remainingIds.has(id));
+      return pruned.length === current.size ? current : new Set(pruned);
+    });
     setHistory((current) => {
       const nextHistory = [...current.slice(0, historyIndex + 1), next].slice(-80);
       setHistoryIndex(nextHistory.length - 1);
