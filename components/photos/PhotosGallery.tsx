@@ -5,7 +5,7 @@ import Image from 'next/image';
 
 import { keepTabFocusWithin } from '@/components/focusTrap';
 import styles from './photos-gallery.module.css';
-import { PhotosPageView, type PublicPhoto, type PublicPhotoSection } from './PhotosPageView';
+import { photoPlacementKey, PhotosPageView, type PublicPhoto, type PublicPhotoSection } from './PhotosPageView';
 
 export type { PublicPhoto } from './PhotosPageView';
 
@@ -29,6 +29,7 @@ export function PhotosGallery({
   const [loadFailure, setLoadFailure] = useState<LoadFailure | null>(null);
   const [loadedMessage, setLoadedMessage] = useState('');
   const [requestedPhotoId, setRequestedPhotoId] = useState<string | null>(null);
+  const [selectedPlacementKey, setSelectedPlacementKey] = useState<string | null>(null);
   const [pendingNextIndex, setPendingNextIndex] = useState<number | null>(null);
   const [collapsedSections, setCollapsedSections] = useState<Set<string>>(new Set());
   const [pendingSectionId, setPendingSectionId] = useState<string | null>(null);
@@ -39,14 +40,20 @@ export function PhotosGallery({
   const sentinelRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const loadingRef = useRef(false);
-  const activeIndex = requestedPhotoId ? photos.findIndex((photo) => photo.id === requestedPhotoId) : -1;
+  const activeIndex = selectedPlacementKey
+    ? photos.findIndex((photo) => photoPlacementKey(photo) === selectedPlacementKey)
+    : requestedPhotoId
+      ? photos.findIndex((photo) => photo.id === requestedPhotoId)
+      : -1;
   const activePhoto = activeIndex < 0 ? null : photos[activeIndex];
   const selectPhoto = useCallback((photo: PublicPhoto) => {
     const url = new URL(window.location.href);
     url.searchParams.set('photo', photo.id);
-    window.history.pushState(null, '', `${url.pathname}${url.search}${url.hash}`);
+    const placementKey = photoPlacementKey(photo);
+    window.history.pushState({ placementKey }, '', `${url.pathname}${url.search}${url.hash}`);
     setPendingNextIndex(null);
     setRequestedPhotoId(photo.id);
+    setSelectedPlacementKey(placementKey);
   }, []);
   const openPhoto = useCallback((photo: PublicPhoto) => {
     triggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -70,6 +77,7 @@ export function PhotosGallery({
     window.history.pushState(null, '', `${url.pathname}${url.search}${url.hash}`);
     setPendingNextIndex(null);
     setRequestedPhotoId(null);
+    setSelectedPlacementKey(null);
     requestAnimationFrame(() => triggerRef.current?.focus());
   }, []);
   const previous = useCallback(() => {
@@ -86,6 +94,11 @@ export function PhotosGallery({
   useEffect(() => {
     const syncFromUrl = () => {
       setPendingNextIndex(null);
+      const historyState = window.history.state;
+      const placementKey = historyState && typeof historyState === 'object' && 'placementKey' in historyState && typeof historyState.placementKey === 'string'
+        ? historyState.placementKey
+        : null;
+      setSelectedPlacementKey(placementKey);
       setRequestedPhotoId(new URL(window.location.href).searchParams.get('photo'));
     };
     syncFromUrl();
@@ -111,7 +124,10 @@ export function PhotosGallery({
         throw failure;
       }
       const items = payload.items as PublicPhoto[];
-      setPhotos((current) => [...current, ...items.filter((item) => !current.some((known) => known.id === item.id))]);
+      setPhotos((current) => {
+        const knownKeys = new Set(current.map((known) => photoPlacementKey(known)));
+        return [...current, ...items.filter((item) => !knownKeys.has(photoPlacementKey(item)))];
+      });
       setNextCursor((payload.nextCursor as string | null) ?? null);
       setLoadedMessage(items.length ? `${items.length} more photo${items.length === 1 ? '' : 's'} loaded.` : 'No additional photos were loaded.');
       setLoadState('idle');
@@ -235,7 +251,7 @@ export function PhotosGallery({
           <button aria-label="Close gallery" className={styles.closeButton} onClick={close} ref={closeButtonRef} type="button">×</button>
           <button aria-label="Previous photo" className={`${styles.directionButton} ${styles.previousButton}`} disabled={activeIndex === 0 && Boolean(nextCursor)} onClick={previous} type="button">←</button>
           <div className={styles.lightboxContent} onTouchEnd={onTouchEnd} onTouchStart={onTouchStart}>
-            <div className={styles.lightboxImage} key={activePhoto.id}>{activePhoto.kind === 'video' && activePhoto.playbackUrl ? <video className={styles.lightboxVideo} controls playsInline poster={activePhoto.posterUrl ?? activePhoto.source} preload="none" src={activePhoto.playbackUrl} /> : <Image alt={activePhoto.alt} fill sizes="(max-width: 900px) 100vw, 85vw" src={activePhoto.displayUrl ?? activePhoto.displaySource ?? activePhoto.source} />}</div>
+            <div className={styles.lightboxImage} key={photoPlacementKey(activePhoto)}>{activePhoto.kind === 'video' && activePhoto.playbackUrl ? <video className={styles.lightboxVideo} controls playsInline poster={activePhoto.posterUrl ?? activePhoto.source} preload="none" src={activePhoto.playbackUrl} /> : <Image alt={activePhoto.alt} fill sizes="(max-width: 900px) 100vw, 85vw" src={activePhoto.displayUrl ?? activePhoto.displaySource ?? activePhoto.source} />}</div>
             {activePhoto.title || activePhoto.caption || activePhoto.captureDate || activePhoto.tags?.length ? <div className={styles.lightboxDetails}>
               {activePhoto.title ? <h2>{activePhoto.title}</h2> : null}
               {activePhoto.caption ? <p className={styles.lightboxCaption}>{activePhoto.caption}</p> : null}
