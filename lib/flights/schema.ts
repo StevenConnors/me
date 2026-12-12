@@ -79,14 +79,27 @@ export function buildFlightId(flight: Pick<Flight, 'date' | 'flightNumber' | 'de
   return `${flight.date}-${flight.departure.airport.iata}-${flight.arrival.airport.iata}-${normalizedFlightNumber}`;
 }
 
-function parseMinutesSinceMidnight(value: string | null | undefined): number | null {
+function parseSecondsSinceMidnight(value: string | null | undefined): number | null {
   if (!value) return null;
-  const match = /(?:^|T)(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(value.trim());
+  const match = /(?:^|[T\s])(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*([AaPp][Mm]))?(?:\b|$)/.exec(value.trim());
   if (!match) return null;
-  const hours = Number(match[1]);
+  let hours = Number(match[1]);
   const minutes = Number(match[2]);
   const seconds = match[3] ? Number(match[3]) : 0;
-  if (hours > 23 || minutes > 59 || seconds > 59) return null;
+  const meridiem = match[4]?.toUpperCase();
+
+  if (minutes > 59 || seconds > 59) return null;
+  if (meridiem) {
+    if (hours < 1 || hours > 12) return null;
+    if (meridiem === 'AM') {
+      hours = hours === 12 ? 0 : hours;
+    } else {
+      hours = hours === 12 ? 12 : hours + 12;
+    }
+  } else if (hours > 23) {
+    return null;
+  }
+
   return hours * 3600 + minutes * 60 + seconds;
 }
 
@@ -94,10 +107,12 @@ export function compareScheduledTime(
   a: string | null | undefined,
   b: string | null | undefined,
 ): number {
-  const aSeconds = parseMinutesSinceMidnight(a);
-  const bSeconds = parseMinutesSinceMidnight(b);
+  const aSeconds = parseSecondsSinceMidnight(a);
+  const bSeconds = parseSecondsSinceMidnight(b);
   if (aSeconds !== null && bSeconds !== null) {
     return aSeconds - bSeconds;
   }
+  if (aSeconds !== null) return -1;
+  if (bSeconds !== null) return 1;
   return (a ?? '').localeCompare(b ?? '');
 }
