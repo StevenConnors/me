@@ -49,6 +49,10 @@ describe('Apple Photos sync script', () => {
   it('refuses folders the Photos page cannot hold before uploading anything', () => {
     const many = (count: number, prefix: string) => Array.from({ length: count }, (_, index) => photo(`${prefix}${index}`));
     expect(() => assertWithinLimits([{ sourceAlbumId: 'a', title: 'Big', photos: many(501, 'p') }])).toThrow(/500 photos/);
+    expect(() => assertWithinLimits([
+      { sourceAlbumId: 'a', title: 'A', photos: many(251, 'p') },
+      { sourceAlbumId: 'b', title: 'B', photos: many(251, 'p') },
+    ])).toThrow(/500 photos/);
     expect(() => assertWithinLimits(Array.from({ length: 101 }, (_, index) => ({ sourceAlbumId: `a${index}`, title: 'A', photos: [photo(`p${index}`)] })))).toThrow(/100 albums/);
     expect(() => assertWithinLimits(albums)).not.toThrow();
   });
