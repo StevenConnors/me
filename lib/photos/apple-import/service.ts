@@ -14,6 +14,7 @@ import { planApplePhotosSync, type ApplePhotosSyncSummary } from './plan';
 import {
   ApplePhotosImportStateSchema,
   type ApplePhotosImportState,
+  type ApplePhotosRegisterUploadsRequest,
   type ApplePhotosSyncRequest,
 } from './schemas';
 
@@ -68,6 +69,40 @@ export class ApplePhotosImportService {
       }
     }
     return { photos: Array.from(unique.values()) };
+  }
+
+  /** Register standalone pick uploads in the shared manifest without touching the Photos draft. */
+  async registerUploads(
+    request: ApplePhotosRegisterUploadsRequest,
+    options: { now?: Date } = {},
+  ): Promise<{ registered: number }> {
+    const requestedIds = Array.from(new Set(request.photos.map((photo) => photo.mediaAssetId)));
+    const ready = await this.readyMediaIds(requestedIds);
+    const missing = requestedIds.filter((id) => !ready.has(id));
+    if (missing.length) throw new ApplePhotosMediaUnavailableError(missing);
+
+    const state = await this.loadState();
+    const albums = state?.albums ?? [];
+    const existing = [...(state?.photos ?? [])];
+    const seenKeys = new Set(existing.map((photo) => `${photo.sourcePhotoId}\0${photo.sourceVersion}`));
+    let registered = 0;
+
+    for (const upload of request.photos) {
+      const key = `${upload.sourcePhotoId}\0${upload.sourceVersion}`;
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      existing.push({
+        sourcePhotoId: upload.sourcePhotoId,
+        sourceVersion: upload.sourceVersion,
+        mediaAssetId: upload.mediaAssetId,
+      });
+      registered += 1;
+    }
+
+    if (registered > 0) {
+      await this.saveState(albums, existing, options.now ?? new Date());
+    }
+    return { registered };
   }
 
   async sync(
