@@ -86,6 +86,27 @@ export function planApplePhotosSync(input: {
   for (const photo of Array.from(legacyByPhotoId.values())) {
     if (photo.blockId && !requestedPhotoIds.has(photo.sourcePhotoId)) departingByBlockId.set(photo.blockId, { photo });
   }
+  // Pre-adopt any departing imported block the author already moved into its destination album,
+  // so departingBlockIds excludes it before cover checks run for earlier photos in that album.
+  for (const album of input.request.albums) {
+    const sectionBlockId = sectionIdByAlbum.get(album.sourceAlbumId);
+    if (!sectionBlockId) continue;
+    const sectionMedia = runMedia(blocks, sectionBlockId);
+    for (const photo of album.photos) {
+      const key = placementKey(album.sourceAlbumId, photo.sourcePhotoId);
+      if (previousByKey.has(key)) continue;
+      const movedHere = sectionMedia.find((block) => {
+        const departing = departingByBlockId.get(block.id);
+        return departing && departing.photo.sourcePhotoId === photo.sourcePhotoId;
+      });
+      if (!movedHere) continue;
+      const departing = departingByBlockId.get(movedHere.id)!;
+      previousByKey.set(key, { ...departing.photo, sourceAlbumId: album.sourceAlbumId });
+      adoptedBlockIds.add(movedHere.id);
+      departingByBlockId.delete(movedHere.id);
+      if (departing.key) nextPhotos.delete(departing.key);
+    }
+  }
   const departingBlockIds = new Set(departingByBlockId.keys());
   const summary: ApplePhotosSyncSummary = {
     albumsAdded: 0, photosAdded: 0, photosUpdated: 0, photosRemoved: 0, sectionsRemoved: 0, duplicatePhotoIds: [],
@@ -111,21 +132,6 @@ export function planApplePhotosSync(input: {
 
       const sectionMedia = runMedia(blocks, sectionBlockId);
       let previous = previousByKey.get(key);
-      if (!previous) {
-        // If the author moved an imported block into this album before Photos.app transferred it here, adopt it.
-        const movedHere = sectionMedia.find((block) => {
-          const departing = departingByBlockId.get(block.id);
-          return departing && departing.photo.sourcePhotoId === photo.sourcePhotoId;
-        });
-        if (movedHere) {
-          const departing = departingByBlockId.get(movedHere.id)!;
-          previous = departing.photo;
-          adoptedBlockIds.add(movedHere.id);
-          departingBlockIds.delete(movedHere.id);
-          departingByBlockId.delete(movedHere.id);
-          if (departing.key) nextPhotos.delete(departing.key);
-        }
-      }
       if (!previous && !claimedLegacyIds.has(photo.sourcePhotoId)) {
         previous = legacyByPhotoId.get(photo.sourcePhotoId);
         if (previous) claimedLegacyIds.add(photo.sourcePhotoId);

@@ -238,4 +238,28 @@ describe('planApplePhotosSync', () => {
     expect(summarize(next.document)).toEqual(['section:Album B', 'm1']);
     expect(next.document.blocks[1]).toMatchObject({ id: 'block-1', caption: 'Author caption', altText: 'Author alt' });
   });
+
+  it('does not assign a second cover when a moved cover is adopted later in the same album', () => {
+    const document: PhotosPageDocument = {
+      schemaVersion: 1,
+      blocks: [
+        { id: 'sec-a', type: 'section', title: 'Album A' },
+        { id: 'sec-b', type: 'section', title: 'Album B' },
+        { id: 'block-1', type: 'media', mediaAssetId: 'm1', decorative: false, albumRole: 'cover' },
+      ],
+    };
+    const next = planApplePhotosSync({
+      document,
+      albums: [
+        { sourceAlbumId: 'album-a', sectionBlockId: 'sec-a' },
+        { sourceAlbumId: 'album-b', sectionBlockId: 'sec-b' },
+      ],
+      photos: [{ sourceAlbumId: 'album-a', sourcePhotoId: 'p1', sourceVersion: 'v1', mediaAssetId: 'm1', blockId: 'block-1', cover: true }],
+      createId: ids(),
+      request: request([
+        { id: 'album-b', title: 'Album B', photos: [['p2', 'v1', 'm2', true], ['p1', 'v1', 'm1']] },
+      ]),
+    });
+    expect(summarize(next.document)).toEqual(['section:Album B', 'm1:cover', 'm2']);
+  });
 });
