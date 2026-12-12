@@ -27,7 +27,7 @@ Options:
 - `--gap-days 4`: split trips when consecutive photos are more than N days apart (default: `4`).
 - `--months 3`: window size in months (default: `3`).
 - `--max-edge 1024`: derivative max edge in pixels (default: `1024`).
-- `--skip-download`: score iCloud-only photos from cached local thumbnails instead of triggering iCloud downloads (`scoredFromThumbnail: true`).
+- `--download`: download iCloud originals via Photos.app for iCloud-only photos before scoring. Off by default — without it, iCloud-only photos are scored from cached local thumbnails (`scoredFromThumbnail: true`, flagged `thumbnail-only`), which keeps analysis passes fast. Selected picks are still downloaded at full resolution during `export_folder.py export`.
 - `--analysis-dir analysis`: output root directory (default: `analysis`, gitignored).
 
 Check progress at any time:
