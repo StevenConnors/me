@@ -165,23 +165,41 @@ test('travel page Flights tab switches with keyboard/click, renders stats, arcs,
     await page.keyboard.press('ArrowLeft');
     await expect(flightsTab).toHaveAttribute('aria-selected', 'true');
 
-    // Stats header renders totals (km + mi, duration, unique airports, unique airlines).
+    // Stats header renders totals above the tablist (matching Countries / US states / Japan prefectures).
     await expect(page.locator('[data-flight-stat="total-flights"]')).toHaveText('3');
+    const statsBox = await page.locator('[data-flight-stat="total-flights"]').boundingBox();
+    const tabsBox = await tablist.boundingBox();
+    expect(statsBox && tabsBox && statsBox.y < tabsBox.y).toBe(true);
     await expect(page.locator('[data-flight-stat="distance"]')).toContainText('12,801 km');
     await expect(page.locator('[data-flight-stat="distance"]')).toContainText('7,954 mi');
     await expect(page.locator('[data-flight-stat="duration"]')).toHaveText('16h 2m');
     await expect(page.locator('[data-flight-stat="airports"]')).toHaveText('5');
     await expect(page.locator('[data-flight-stat="airlines"]')).toHaveText('3');
 
-    // Great-circle arc map renders 5 airport markers, 4 path segments, and supports zoom/reset controls.
+    // Great-circle arc map renders 5 airport markers, 4 path segments, and keeps dots zoom-scaled on zoom/reset.
     await expect(page.locator('[data-flight-map]')).toBeVisible();
     await expect(page.locator('[data-flight-map] [data-airport-iata]')).toHaveCount(5);
     await expect(page.locator('[data-flight-map] [data-flight-route]')).toHaveCount(4);
     await expect(page.getByLabel('Map zoom')).toHaveText('100%');
+    const radiusAt100 = Number(await page.locator('[data-airport-iata="SFO"]').getAttribute('r'));
     await page.getByRole('button', { name: 'Zoom in' }).click();
     await expect(page.getByLabel('Map zoom')).toHaveText('150%');
+    const radiusAt150 = Number(await page.locator('[data-airport-iata="SFO"]').getAttribute('r'));
+    expect(radiusAt150).toBeLessThan(radiusAt100);
     await page.getByRole('button', { name: 'Reset map' }).click();
     await expect(page.getByLabel('Map zoom')).toHaveText('100%');
+
+    // Clicking an airport dot filters the flight log to all flights to & from that airport.
+    await page.locator('[data-flight-map]').scrollIntoViewIfNeeded();
+    await page.locator('[data-airport-button="SFO"]').click();
+    await expect(page.locator('[data-airport-button="SFO"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('heading', { name: 'SFO' })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Flight log' }).getByRole('listitem')).toHaveCount(2);
+    await expect(page.locator('[data-flight-id="2025-01-10-SFO-JFK-B616"]')).toBeVisible();
+    await expect(page.locator('[data-flight-id="2024-03-15-NRT-SFO-NH8"]')).toBeVisible();
+    await page.getByRole('button', { name: 'Show all flights' }).click();
+    await expect(page.getByRole('heading', { name: 'Flight log' })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Flight log' }).getByRole('listitem')).toHaveCount(3);
 
     // Clicking a route segment on the map filters the flight log to flights on that route.
     await page.locator('[data-flight-map]').scrollIntoViewIfNeeded();

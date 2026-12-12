@@ -51,12 +51,13 @@ function MapControl({ label, disabled, onActivate, children }: {
   >{children}</button>;
 }
 
-export function MapViewport({ region, viewBox, titleId, children, onInteract }: {
+export function MapViewport({ region, viewBox, titleId, children, onInteract, maxZoom = MAX_ZOOM }: {
   region: string;
   viewBox: string;
   titleId: string;
-  children: ReactNode;
+  children: ReactNode | ((state: { zoom: number }) => ReactNode);
   onInteract: () => void;
+  maxZoom?: number;
 }) {
   const [, , width, height] = viewBox.split(' ').map(Number);
   const [view, setView] = useState(INITIAL_VIEW);
@@ -69,7 +70,7 @@ export function MapViewport({ region, viewBox, titleId, children, onInteract }: 
   interactRef.current = onInteract;
 
   const updateView = (next: View) => {
-    const zoom = Math.max(1, Math.min(MAX_ZOOM, next.zoom));
+    const zoom = Math.max(1, Math.min(maxZoom, next.zoom));
     const bounded = {
       zoom,
       x: Math.max(0, Math.min(width - width / zoom, next.x)),
@@ -87,7 +88,7 @@ export function MapViewport({ region, viewBox, titleId, children, onInteract }: 
 
   const zoomTo = (zoom: number, anchor?: Point, destination = anchor) => {
     const current = currentView.current;
-    const nextZoom = Math.max(1, Math.min(MAX_ZOOM, zoom));
+    const nextZoom = Math.max(1, Math.min(maxZoom, zoom));
     const origin = anchor ?? { x: current.x + width / current.zoom / 2, y: current.y + height / current.zoom / 2 };
     const target = destination ?? origin;
     updateView({
@@ -179,7 +180,7 @@ export function MapViewport({ region, viewBox, titleId, children, onInteract }: 
       <div className={styles.controls} role="group" aria-label="Map controls">
         <output aria-label="Map zoom" aria-live="polite">{Math.round(view.zoom * 100)}%</output>
         <MapControl label="Zoom out" disabled={view.zoom === 1} onActivate={() => zoomTo(currentView.current.zoom / ZOOM_STEP)}>−</MapControl>
-        <MapControl label="Zoom in" disabled={view.zoom === MAX_ZOOM} onActivate={() => zoomTo(currentView.current.zoom * ZOOM_STEP)}>+</MapControl>
+        <MapControl label="Zoom in" disabled={view.zoom >= maxZoom} onActivate={() => zoomTo(currentView.current.zoom * ZOOM_STEP)}>+</MapControl>
         <MapControl label="Reset map" disabled={view.zoom === 1} onActivate={() => updateView(INITIAL_VIEW)}>↺</MapControl>
       </div>
       <svg
@@ -208,7 +209,8 @@ export function MapViewport({ region, viewBox, titleId, children, onInteract }: 
           const target = event.target as SVGGraphicsElement;
           const isRegion = target.hasAttribute('data-region-code');
           const isRoute = target.hasAttribute('data-flight-route-group');
-          if ((!isRegion && !isRoute) || !target.matches(':focus-visible') || currentView.current.zoom === 1) return;
+          const isAirport = target.hasAttribute('data-airport-button');
+          if ((!isRegion && !isRoute && !isAirport) || !target.matches(':focus-visible') || currentView.current.zoom === 1) return;
           const focusTarget = isRoute
             ? (target.querySelector<SVGGraphicsElement>('path') ?? target)
             : target;
@@ -218,7 +220,7 @@ export function MapViewport({ region, viewBox, titleId, children, onInteract }: 
           updateView({ ...current, x: bounds.x + bounds.width / 2 - width / current.zoom / 2, y: bounds.y + bounds.height / 2 - height / current.zoom / 2 });
         }}
         xmlns="http://www.w3.org/2000/svg"
-      >{children}</svg>
+      >{typeof children === 'function' ? children({ zoom: view.zoom }) : children}</svg>
       <p id={`${titleId}-help`} className={styles.mapHelp}>Use + / − to zoom. Drag or use arrow keys to pan. Home resets. Ctrl/⌘ + scroll or pinch to zoom.</p>
     </div>
   );
