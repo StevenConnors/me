@@ -2,7 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ZodError } from 'zod';
 
 import { apiError, requireImportApi } from '@/lib/http/admin-api';
-import { ApplePhotosSyncRequestSchema } from '@/lib/photos/apple-import/schemas';
+import {
+  ApplePhotosRegisterUploadsRequestSchema,
+  ApplePhotosSyncRequestSchema,
+} from '@/lib/photos/apple-import/schemas';
 import {
   ApplePhotosDraftInvalidError,
   ApplePhotosImportService,
@@ -52,5 +55,26 @@ export async function POST(request: NextRequest) {
     }
     console.error('Unable to sync Apple Photos albums', error);
     return apiError('APPLE_PHOTOS_SYNC_FAILED', 'Unable to sync albums right now', 503);
+  }
+}
+
+/** Register standalone pick uploads in the shared manifest so album sync reuses them. */
+export async function PATCH(request: NextRequest) {
+  const authorization = requireImportApi(request);
+  if (authorization.response) return authorization.response;
+
+  try {
+    const payload = ApplePhotosRegisterUploadsRequestSchema.parse(await request.json());
+    const result = await (await ApplePhotosImportService.connect()).registerUploads(payload);
+    return NextResponse.json(result);
+  } catch (error) {
+    if (error instanceof ZodError) {
+      return apiError('INVALID_APPLE_PHOTOS_UPLOADS', 'The uploaded photo manifest entries are invalid', 400, error.issues);
+    }
+    if (error instanceof ApplePhotosMediaUnavailableError) {
+      return apiError('APPLE_PHOTOS_MEDIA_UNAVAILABLE', error.message, 400, { mediaAssetIds: error.mediaAssetIds });
+    }
+    console.error('Unable to register Apple Photos uploads', error);
+    return apiError('APPLE_PHOTOS_REGISTER_FAILED', 'Unable to register uploads right now', 503);
   }
 }

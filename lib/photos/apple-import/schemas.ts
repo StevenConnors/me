@@ -41,6 +41,22 @@ export const ApplePhotosSyncRequestSchema = z
 
 export type ApplePhotosSyncRequest = z.output<typeof ApplePhotosSyncRequestSchema>;
 
+export const ApplePhotosRegisterUploadSchema = z
+  .object({
+    sourcePhotoId: SourceIdSchema,
+    sourceVersion: SourceIdSchema,
+    mediaAssetId: MediaIdSchema,
+  })
+  .strict();
+
+export const ApplePhotosRegisterUploadsRequestSchema = z
+  .object({
+    photos: z.array(ApplePhotosRegisterUploadSchema).min(1).max(500),
+  })
+  .strict();
+
+export type ApplePhotosRegisterUploadsRequest = z.output<typeof ApplePhotosRegisterUploadsRequestSchema>;
+
 export const ApplePhotosImportedAlbumSchema = z
   .object({ sourceAlbumId: SourceIdSchema, sectionBlockId: PhotosBlockIdSchema })
   .strict();

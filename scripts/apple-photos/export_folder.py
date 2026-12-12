@@ -120,7 +120,11 @@ def export_photos(db, uuids, out_dir, max_edge):
                 raise RuntimeError("Photos did not export a file; open Photos and let it download the original")
             target = out_dir / f"{photo.uuid}.jpg"
             to_capped_jpeg(Path(exported[0]), target, max_edge)
-            files.append({"sourcePhotoId": photo.uuid, "path": str(target)})
+            files.append({
+                "sourcePhotoId": photo.uuid,
+                "sourceVersion": source_version(photo),
+                "path": str(target),
+            })
         except Exception as error:  # report every failed photo, keep exporting the rest
             errors.append({"sourcePhotoId": photo.uuid, "message": str(error)})
     found = {photo["sourcePhotoId"] for photo in files + errors}

@@ -105,7 +105,10 @@ export function parseExportedPayload(raw) {
     if (!entry || typeof entry.sourcePhotoId !== 'string' || typeof entry.path !== 'string') {
       throw new Error('Each exported entry must have string sourcePhotoId and path fields.');
     }
-    return { sourcePhotoId: entry.sourcePhotoId, path: entry.path };
+    const sourceVersion = typeof entry.sourceVersion === 'string' && entry.sourceVersion.trim()
+      ? entry.sourceVersion.trim()
+      : 'original';
+    return { sourcePhotoId: entry.sourcePhotoId, sourceVersion, path: entry.path };
   });
   const errors = Array.isArray(payload.errors) ? payload.errors : [];
   return { files, errors };
@@ -204,25 +207,35 @@ async function writeJournal(journal) {
   await writeFile(journalPath(), JSON.stringify(journal, null, 2));
 }
 
-/** Filter exported picks against the local upload journal so retries do not create duplicate uploads. */
-export function planExportedUploads(files, journal) {
+/** Filter exported picks against shared <uuid>@<version> keys (manifest + journal) and legacy pick:<uuid> entries. */
+export function planExportedUploads(files, known, legacyJournal = {}) {
+  const knownMap = known instanceof Map ? known : new Map(Object.entries(known));
   const pending = [];
   const skipped = [];
   const seen = new Set();
   for (const file of files) {
-    if (seen.has(file.sourcePhotoId)) continue;
-    seen.add(file.sourcePhotoId);
-    const key = `pick:${file.sourcePhotoId}`;
-    if (journal[key]) skipped.push({ ...file, mediaAssetId: journal[key] });
-    else pending.push(file);
+    const normalized = { ...file, sourceVersion: file.sourceVersion || 'original' };
+    const key = sourceKey(normalized);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const legacyKey = `pick:${normalized.sourcePhotoId}`;
+    const existing = knownMap.get(key)
+      ?? (normalized.sourceVersion === 'original' ? (knownMap.get(legacyKey) ?? legacyJournal[legacyKey]) : undefined);
+    if (existing) skipped.push({ ...normalized, mediaAssetId: existing });
+    else pending.push(normalized);
   }
   return { pending, skipped };
 }
 
 async function uploadExportedFromStdin(api, apply) {
-  const { files, errors } = parseExportedPayload(await readStdin());
-  const journal = await readJournal();
-  const { pending, skipped } = planExportedUploads(files, journal);
+  const [{ files, errors }, manifest, journal] = await Promise.all([
+    Promise.resolve(parseExportedPayload(await readStdin())),
+    api('/api/admin/imports/apple-photos'),
+    readJournal(),
+  ]);
+  const known = knownMedia(manifest, journal);
+  const manifestKeys = new Set(manifest.photos.map((photo) => sourceKey(photo)));
+  const { pending, skipped } = planExportedUploads(files, known, journal);
   for (const { sourcePhotoId, message } of errors) console.error(`Skipped ${sourcePhotoId}: ${message}`);
   for (const { sourcePhotoId, mediaAssetId } of skipped) console.log(`Already uploaded ${sourcePhotoId} -> ${mediaAssetId}`);
   console.log(`Exported picks: ${pending.length} to upload, ${skipped.length} already uploaded, ${errors.length} export error(s)`);
@@ -232,16 +245,29 @@ async function uploadExportedFromStdin(api, apply) {
   }
 
   let failed = errors.length;
+  const toRegister = skipped
+    .filter((file) => !manifestKeys.has(sourceKey(file)))
+    .map(({ sourcePhotoId, sourceVersion, mediaAssetId }) => ({ sourcePhotoId, sourceVersion, mediaAssetId }));
+
   for (const file of pending) {
     try {
       const mediaAssetId = await uploadJpeg(api, file.path);
-      journal[`pick:${file.sourcePhotoId}`] = mediaAssetId;
+      const key = sourceKey(file);
+      journal[key] = mediaAssetId;
+      if (file.sourceVersion === 'original') delete journal[`pick:${file.sourcePhotoId}`];
       await writeJournal(journal);
+      toRegister.push({ sourcePhotoId: file.sourcePhotoId, sourceVersion: file.sourceVersion, mediaAssetId });
       console.log(`Uploaded ${file.sourcePhotoId} -> ${mediaAssetId} (${Math.round((await stat(file.path)).size / 1024)} KB)`);
     } catch (error) {
       failed += 1;
       console.error(`Upload failed for ${file.sourcePhotoId}: ${error.message}`);
     }
+  }
+  if (toRegister.length) {
+    await api('/api/admin/imports/apple-photos', {
+      method: 'PATCH',
+      body: JSON.stringify({ photos: toRegister }),
+    });
   }
   if (failed) {
     console.error(`${failed} photo(s) failed to upload.`);
@@ -313,7 +339,7 @@ async function main() {
     console.log(result.draftChanged
       ? `Photos draft updated: ${result.photosAdded} added, ${result.photosUpdated} replaced, ${result.photosRemoved} removed. Review and publish in /admin/photos.`
       : 'Photos draft already matches the folder.');
-    if (result.duplicatePhotoIds.length) console.log(`${result.duplicatePhotoIds.length} photos are in more than one album; each was placed once.`);
+    if (result.duplicatePhotoIds.length) console.log(`${result.duplicatePhotoIds.length} duplicate photo entries inside an album were skipped.`);
   } catch (error) {
     if (error.code === 'APPLE_PHOTOS_MEDIA_UNAVAILABLE') {
       const gone = new Set(error.details?.mediaAssetIds ?? []);
