@@ -317,6 +317,10 @@ export function CrapsWebGLStage({
   const [swipeFeedback, setSwipeFeedback] = useState<string | null>(null);
   const [swapAnimTick, setSwapAnimTick] = useState(0);
 
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   const diceSetRef = useRef<DicePairSet>(diceSet);
   diceSetRef.current = diceSet;
 
@@ -337,6 +341,67 @@ export function CrapsWebGLStage({
   const showFeedback = useCallback((msg: string) => {
     setSwipeFeedback(msg);
   }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const dialogEl = dialogRef.current;
+    if (!dialogEl) return;
+
+    const previouslyFocused =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+    const getFocusable = () =>
+      Array.from(
+        dialogEl.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      );
+
+    const focusables = getFocusable();
+    if (focusables.length > 0) {
+      focusables[0].focus();
+    } else {
+      dialogEl.focus();
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+
+      const items = getFocusable();
+      if (items.length === 0) {
+        event.preventDefault();
+        dialogEl.focus();
+        return;
+      }
+
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      if (!dialogEl.contains(active)) {
+        event.preventDefault();
+        first.focus();
+      } else if (event.shiftKey && active === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      if (previouslyFocused && previouslyFocused.isConnected) {
+        previouslyFocused.focus();
+      }
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!swipeFeedback) return;
@@ -818,7 +883,7 @@ export function CrapsWebGLStage({
       aria-label="3D Craps Dice Table"
       data-testid="craps-webgl-stage"
     >
-      <div className={styles.webglModal}>
+      <div className={styles.webglModal} ref={dialogRef} tabIndex={-1}>
         <div className={styles.webglHeader}>
           <div>
             <div className={styles.webglEyebrow}>
