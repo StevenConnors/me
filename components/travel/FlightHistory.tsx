@@ -94,6 +94,22 @@ export function FlightHistory({ flights }: { flights: Flight[] }) {
   const sorted = useMemo(() => sortFlightsNewestFirst(flights), [flights]);
   const mapData = useMemo(() => buildFlightMapData(flights), [flights]);
 
+  const airportNearestDistance = useMemo(() => {
+    const distances = new Map<string, number>();
+    for (let i = 0; i < mapData.airports.length; i += 1) {
+      const a = mapData.airports[i];
+      let nearest = Infinity;
+      for (let j = 0; j < mapData.airports.length; j += 1) {
+        if (i === j) continue;
+        const b = mapData.airports[j];
+        const dist = Math.hypot(a.x - b.x, a.y - b.y);
+        if (dist < nearest) nearest = dist;
+      }
+      distances.set(a.iata, nearest);
+    }
+    return distances;
+  }, [mapData.airports]);
+
   const airportFlightCounts = useMemo(() => {
     const counts = new Map<string, number>();
     for (const flight of flights) {
@@ -273,6 +289,9 @@ export function FlightHistory({ flights }: { flights: Flight[] }) {
                       const isDimmed = hasSelection && !isHighlighted;
                       const airportLabel = `${airport.iata} (${airport.city}): ${count} ${count === 1 ? 'flight' : 'flights'}`;
                       const showLabel = zoom >= AIRPORT_LABEL_MIN_ZOOM || isHighlighted;
+                      const nearestDist = airportNearestDistance.get(airport.iata) ?? Infinity;
+                      const visibleRadius = (isHighlighted ? 2.1 : 1.35) / zoom;
+                      const hitRadius = Math.max(visibleRadius, Math.min(2.2 / zoom, nearestDist * 0.4));
                       return (
                         <g
                           key={airport.iata}
@@ -296,14 +315,14 @@ export function FlightHistory({ flights }: { flights: Flight[] }) {
                             className={styles.airportHit}
                             cx={airport.x}
                             cy={airport.y}
-                            r={3.2 / zoom}
+                            r={hitRadius}
                           />
                           <circle
                             className={styles.airportDot}
                             cx={airport.x}
                             cy={airport.y}
                             data-airport-iata={airport.iata}
-                            r={(isHighlighted ? 2.1 : 1.35) / zoom}
+                            r={visibleRadius}
                             strokeWidth={0.45 / zoom}
                           />
                           {showLabel ? (
