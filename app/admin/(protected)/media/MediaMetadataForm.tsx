@@ -70,10 +70,6 @@ export function MediaMetadataForm({
         }),
       });
       if (!response.ok) throw new Error('Unable to save media details');
-      setTitle(trimmedTitle);
-      setAltText(trimmedAlt);
-      setCaption(trimmedCaption);
-      setTags(normalizedAuthorTags.join(', '));
       setState('saved');
       onSaved?.({
         id: media.id,
@@ -132,7 +128,7 @@ export function MediaMetadataForm({
         <input id={`media-tags-${media.id}`} value={tags} onChange={(event) => setTags(event.target.value)} maxLength={1_000} placeholder="travel, portrait, architecture" />
       </div>
       <div className={styles.formFooter}>
-        <span className={styles.status} data-state={state === 'error' ? 'error' : state === 'saved' ? 'saved' : undefined}>{state === 'saved' ? 'Saved' : state === 'error' ? 'Could not save' : 'Used by publishing validation'}</span>
+        <span className={styles.status} data-state={state === 'error' ? 'error' : state === 'saved' && !dirty ? 'saved' : undefined}>{state === 'saved' && !dirty ? 'Saved' : state === 'error' ? 'Could not save' : 'Used by publishing validation'}</span>
         <span className={styles.actionGroup}>
           <button className={styles.quietButton} type="button" onClick={() => void remove()} disabled={deleteState === 'deleting'}>{deleteState === 'deleting' ? 'Deleting…' : 'Delete media'}</button>
           <button className={styles.button} type="submit" disabled={state === 'saving' || deleteState === 'deleting'}>{state === 'saving' ? 'Saving…' : 'Save media details'}</button>
