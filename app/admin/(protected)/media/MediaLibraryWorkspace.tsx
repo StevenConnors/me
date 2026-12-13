@@ -68,6 +68,7 @@ export function MediaLibraryWorkspace() {
   const [kind, setKind] = useState('');
   const [placement, setPlacement] = useState<PlacementFilter>('all');
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [inspectorDirty, setInspectorDirty] = useState(false);
   const [checkedIds, setCheckedIds] = useState<Set<string>>(() => new Set());
   const [lastCheckedIndex, setLastCheckedIndex] = useState<number | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -135,27 +136,34 @@ export function MediaLibraryWorkspace() {
   );
   const activeAsset = activeIndex >= 0 ? items[activeIndex] : null;
 
+  const selectActiveId = useCallback((nextId: string | null) => {
+    if (nextId === activeId) return;
+    if (inspectorDirty && !window.confirm('Discard unsaved metadata changes for this photo?')) return;
+    setInspectorDirty(false);
+    setActiveId(nextId);
+  }, [activeId, inspectorDirty]);
+
   useEffect(() => {
     if (!activeAsset) return;
     function onKeyDown(event: KeyboardEvent) {
       const target = event.target;
       if (target instanceof HTMLElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) {
-        if (event.key === 'Escape') setActiveId(null);
+        if (event.key === 'Escape') selectActiveId(null);
         return;
       }
       if (event.key === 'Escape') {
-        setActiveId(null);
+        selectActiveId(null);
       } else if (event.key === 'ArrowRight' && activeIndex < items.length - 1) {
         event.preventDefault();
-        setActiveId(items[activeIndex + 1]._id);
+        selectActiveId(items[activeIndex + 1]._id);
       } else if (event.key === 'ArrowLeft' && activeIndex > 0) {
         event.preventDefault();
-        setActiveId(items[activeIndex - 1]._id);
+        selectActiveId(items[activeIndex - 1]._id);
       }
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeAsset, activeIndex, items]);
+  }, [activeAsset, activeIndex, items, selectActiveId]);
 
   function toggleChecked(index: number, shiftKey: boolean) {
     const targetId = items[index]?._id;
@@ -414,7 +422,7 @@ export function MediaLibraryWorkspace() {
                       aria-label={`Inspect ${asset.title || asset.originalFilename}`}
                       aria-pressed={isActive}
                       className={styles.tileButton}
-                      onClick={() => setActiveId(isActive ? null : asset._id)}
+                      onClick={() => selectActiveId(isActive ? null : asset._id)}
                       type="button"
                     >
                       <span className={styles.thumb}>
@@ -461,7 +469,7 @@ export function MediaLibraryWorkspace() {
                   <button
                     aria-label="Previous photo"
                     disabled={activeIndex <= 0}
-                    onClick={() => setActiveId(items[activeIndex - 1]._id)}
+                    onClick={() => selectActiveId(items[activeIndex - 1]._id)}
                     title="Previous (←)"
                     type="button"
                   >
@@ -470,7 +478,7 @@ export function MediaLibraryWorkspace() {
                   <button
                     aria-label="Next photo"
                     disabled={activeIndex >= items.length - 1}
-                    onClick={() => setActiveId(items[activeIndex + 1]._id)}
+                    onClick={() => selectActiveId(items[activeIndex + 1]._id)}
                     title="Next (→)"
                     type="button"
                   >
@@ -478,7 +486,7 @@ export function MediaLibraryWorkspace() {
                   </button>
                   <button
                     aria-label="Close photo details"
-                    onClick={() => setActiveId(null)}
+                    onClick={() => selectActiveId(null)}
                     title="Close (Esc)"
                     type="button"
                   >
@@ -519,6 +527,7 @@ export function MediaLibraryWorkspace() {
                   tags: activeAsset.tags,
                 }}
                 onDeleted={handleDeleted}
+                onDirtyChange={setInspectorDirty}
                 onSaved={handleSaved}
               />
             </aside>

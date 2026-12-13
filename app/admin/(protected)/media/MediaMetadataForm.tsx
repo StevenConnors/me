@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import styles from '@/app/admin/admin.module.css';
 import { mergeWithBookkeepingTags, splitBookkeepingTags } from '@/lib/media/tags';
@@ -18,20 +18,36 @@ export function MediaMetadataForm({
   media,
   onSaved,
   onDeleted,
+  onDirtyChange,
 }: {
   media: EditableMedia;
   onSaved?: (updated: EditableMedia) => void;
   onDeleted?: (id: string) => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const { authorTags, bookkeepingTags } = useMemo(() => splitBookkeepingTags(media.tags), [media.tags]);
+  const initialTags = authorTags.join(', ');
   const [title, setTitle] = useState(media.title ?? '');
   const [altText, setAltText] = useState(media.altText ?? '');
   const [caption, setCaption] = useState(media.caption ?? '');
   const [captureDate, setCaptureDate] = useState(media.captureDate ?? '');
-  const [tags, setTags] = useState(authorTags.join(', '));
+  const [tags, setTags] = useState(initialTags);
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [deleteState, setDeleteState] = useState<'idle' | 'deleting' | 'error'>('idle');
   const [deleteError, setDeleteError] = useState('');
+
+  const dirty = (
+    title !== (media.title ?? '')
+    || altText !== (media.altText ?? '')
+    || caption !== (media.caption ?? '')
+    || captureDate !== (media.captureDate ?? '')
+    || tags !== initialTags
+  );
+
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+    return () => onDirtyChange?.(false);
+  }, [dirty, onDirtyChange]);
 
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
