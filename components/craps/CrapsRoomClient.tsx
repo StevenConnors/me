@@ -4,7 +4,10 @@ import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { DEFAULT_DICE_SET, type DicePairSet } from '@/lib/craps/diceSet';
+import { applyRoomAction, CrapsRuleError } from '@/lib/craps/engine';
+import { parseDealerCommand } from '@/lib/craps/nlp';
 import type { BetType, CrapsRoom, RoomAction } from '@/lib/craps/schemas';
+import type { ThrowTrajectory } from '@/lib/craps/throwPhysics';
 
 import { CrapsBoard } from './CrapsBoard';
 import styles from './craps.module.css';
@@ -31,12 +34,45 @@ const CHIP_COLORS: Record<number, string> = {
   100: '#1f2937',
 };
 
+interface PendingBetAction {
+  id: string;
+  action: RoomAction;
+}
+
+function playChipClick(): void {
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext })
+        .webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(1650, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(520, ctx.currentTime + 0.045);
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.055);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.06);
+    window.setTimeout(() => {
+      void ctx.close().catch(() => {});
+    }, 120);
+  } catch {
+    // Ignore audio errors on restricted devices
+  }
+}
+
 interface CrapsRoomClientProps {
   initialRoom: CrapsRoom;
 }
 
 export function CrapsRoomClient({ initialRoom }: CrapsRoomClientProps) {
-  const [room, setRoom] = useState<CrapsRoom>(initialRoom);
+  const [serverRoom, setServerRoom] = useState<CrapsRoom>(initialRoom);
+  const [pendingBets, setPendingBets] = useState<PendingBetAction[]>([]);
   const [playerId, setPlayerId] = useState<string>('');
   const [connected, setConnected] = useState(false);
   const [selectedChip, setSelectedChip] = useState<number>(
@@ -55,7 +91,33 @@ export function CrapsRoomClient({ initialRoom }: CrapsRoomClientProps) {
   const [diceSet, setDiceSet] = useState<DicePairSet>(DEFAULT_DICE_SET);
   const [stageOpen, setStageOpen] = useState(false);
   const [stageMode, setStageMode] = useState<'setting' | 'rolling' | 'result'>('setting');
+  const [activeThrowTrajectory, setActiveThrowTrajectory] =
+    useState<ThrowTrajectory | null>(null);
+  const [revealedRollId, setRevealedRollId] = useState<string | null>(
+    initialRoom.lastRoll?.id ?? null,
+  );
   const seenRollIdRef = useRef<string | null>(initialRoom.lastRoll?.id ?? null);
+  const betQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const nextPendingIdRef = useRef(0);
+  const inFlightBetsCountRef = useRef(0);
+  const deferredSseRoomRef = useRef<CrapsRoom | null>(null);
+
+  // Compute instant optimistic display room from authoritative serverRoom + queued local bets
+  const room = useMemo(() => {
+    if (pendingBets.length === 0) return serverRoom;
+    let current = serverRoom;
+    for (const item of pendingBets) {
+      try {
+        current = applyRoomAction(current, item.action).room;
+      } catch {
+        // Ignore stale optimistic action that will reconcile when its POST settles
+      }
+    }
+    return current;
+  }, [serverRoom, pendingBets]);
+
+  const roomRef = useRef(room);
+  roomRef.current = room;
 
   // Join form state
   const [joinNickname, setJoinNickname] = useState('');
@@ -89,7 +151,16 @@ export function CrapsRoomClient({ initialRoom }: CrapsRoomClientProps) {
       if (closed) return;
       try {
         const nextRoom = JSON.parse((event as MessageEvent<string>).data) as CrapsRoom;
-        setRoom((prev) => (nextRoom.version >= prev.version ? nextRoom : prev));
+        if (inFlightBetsCountRef.current > 0) {
+          if (
+            !deferredSseRoomRef.current ||
+            nextRoom.version >= deferredSseRoomRef.current.version
+          ) {
+            deferredSseRoomRef.current = nextRoom;
+          }
+        } else {
+          setServerRoom((prev) => (nextRoom.version >= prev.version ? nextRoom : prev));
+        }
         setConnected(true);
       } catch {
         // Ignore malformed frame
@@ -114,53 +185,157 @@ export function CrapsRoomClient({ initialRoom }: CrapsRoomClientProps) {
   const isSeated = me?.status === 'seated';
   const isPending = me?.status === 'pending';
 
-  // Auto-show the 3D WebGL roll stage whenever a new roll lands for seated players
+  // Auto-show the 3D WebGL roll stage whenever a new roll lands for seated players;
+  // keep results hidden until the 3D dice physics actually settle via handleRollSettled.
   useEffect(() => {
-    const currentRollId = room.lastRoll?.id ?? null;
+    const currentRollId = serverRoom.lastRoll?.id ?? null;
     if (!currentRollId || currentRollId === seenRollIdRef.current) return;
     seenRollIdRef.current = currentRollId;
-    if (!isSeated) return;
+    if (!isSeated) {
+      setRevealedRollId(currentRollId);
+      return;
+    }
 
     setStageMode('rolling');
     setStageOpen(true);
 
-    const settleTimer = window.setTimeout(() => {
-      setStageMode('result');
-    }, 1500);
-    return () => window.clearTimeout(settleTimer);
-  }, [room.lastRoll?.id, isSeated]);
+    // Safety fallback only if the user closes the 3D table before animation settles
+    const fallbackTimer = window.setTimeout(() => {
+      setStageMode((prev) => (prev === 'rolling' ? 'result' : prev));
+      setRevealedRollId(currentRollId);
+    }, 3200);
+    return () => window.clearTimeout(fallbackTimer);
+  }, [serverRoom.lastRoll?.id, isSeated]);
+
+  const handleRollSettled = useCallback(() => {
+    const latestId = serverRoom.lastRoll?.id ?? null;
+    setStageMode('result');
+    if (latestId) {
+      setRevealedRollId(latestId);
+    }
+  }, [serverRoom.lastRoll?.id]);
+
+  const postActionRequest = useCallback(
+    async (action: RoomAction) => {
+      const token = getRoomPlayerToken(serverRoom.roomId);
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+      };
+      if (token) {
+        headers['x-craps-token'] = token;
+      }
+      const res = await fetch(`/api/craps/rooms/${serverRoom.roomId}/action`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(action),
+      });
+      const data = (await res.json()) as {
+        room?: CrapsRoom;
+        dealerReply?: string;
+        playerToken?: string;
+        error?: string;
+      };
+      return { ok: res.ok, data };
+    },
+    [serverRoom.roomId],
+  );
+
+  // Instant optimistic bet path (<1ms UI feedback, sequential background sync, zero board lock)
+  const sendOptimisticBetAction = useCallback(
+    (action: RoomAction) => {
+      setError(null);
+      try {
+        const preview = applyRoomAction(roomRef.current, action);
+        if (preview.dealerReply) {
+          setDealerReply(preview.dealerReply);
+        }
+      } catch (err) {
+        if (err instanceof CrapsRuleError) {
+          setError(err.message);
+          return;
+        }
+      }
+
+      playChipClick();
+      const pendingId = `bet-${++nextPendingIdRef.current}`;
+      inFlightBetsCountRef.current += 1;
+      setPendingBets((prev) => [...prev, { id: pendingId, action }]);
+
+      betQueueRef.current = betQueueRef.current
+        .then(async () => {
+          let nextAuthoritativeRoom: CrapsRoom | null = null;
+          let nextDealerReply: string | null = null;
+          let nextError: string | null = null;
+          try {
+            const { ok, data } = await postActionRequest(action);
+            if (!ok || !data.room) {
+              nextError = data.error ?? 'Bet could not be placed.';
+            } else {
+              if (data.playerToken) {
+                saveRoomPlayerToken(data.room.roomId, data.playerToken);
+              }
+              nextAuthoritativeRoom = data.room;
+              if (data.dealerReply) {
+                nextDealerReply = data.dealerReply;
+              }
+            }
+          } catch {
+            nextError = 'Connection error — bet could not be synced.';
+          }
+
+          inFlightBetsCountRef.current = Math.max(0, inFlightBetsCountRef.current - 1);
+          const deferred =
+            inFlightBetsCountRef.current === 0 ? deferredSseRoomRef.current : null;
+          if (inFlightBetsCountRef.current === 0) {
+            deferredSseRoomRef.current = null;
+          }
+          const reconciledRoom =
+            nextAuthoritativeRoom && deferred
+              ? deferred.version >= nextAuthoritativeRoom.version
+                ? deferred
+                : nextAuthoritativeRoom
+              : nextAuthoritativeRoom ?? deferred;
+
+          // Batch pending removal + serverRoom update synchronously so bankroll never double-debits
+          setPendingBets((prev) => prev.filter((item) => item.id !== pendingId));
+          if (reconciledRoom) {
+            setServerRoom((prev) =>
+              reconciledRoom.version >= prev.version ? reconciledRoom : prev,
+            );
+          }
+          if (nextDealerReply) {
+            setDealerReply(nextDealerReply);
+          }
+          if (nextError) {
+            setError(nextError);
+          }
+        })
+        .catch(() => {
+          inFlightBetsCountRef.current = Math.max(0, inFlightBetsCountRef.current - 1);
+          setPendingBets((prev) => prev.filter((item) => item.id !== pendingId));
+        });
+    },
+    [postActionRequest],
+  );
 
   const sendAction = useCallback(
     async (action: RoomAction) => {
       setIsSubmitting(true);
       setError(null);
       try {
-        const token = getRoomPlayerToken(room.roomId);
-        const headers: Record<string, string> = {
-          'Content-Type': 'application/json',
-        };
-        if (token) {
-          headers['x-craps-token'] = token;
-        }
-        const res = await fetch(`/api/craps/rooms/${room.roomId}/action`, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify(action),
-        });
-        const data = (await res.json()) as {
-          room?: CrapsRoom;
-          dealerReply?: string;
-          playerToken?: string;
-          error?: string;
-        };
-        if (!res.ok || !data.room) {
+        // Ensure any in-flight optimistic bets land before rolling or structural changes
+        await betQueueRef.current;
+        const { ok, data } = await postActionRequest(action);
+        if (!ok || !data.room) {
           setError(data.error ?? 'Action could not be completed.');
           return;
         }
         if (data.playerToken) {
           saveRoomPlayerToken(data.room.roomId, data.playerToken);
         }
-        setRoom(data.room);
+        setServerRoom((prev) =>
+          data.room && data.room.version >= prev.version ? data.room : prev,
+        );
         if (data.dealerReply) {
           setDealerReply(data.dealerReply);
         }
@@ -170,7 +345,7 @@ export function CrapsRoomClient({ initialRoom }: CrapsRoomClientProps) {
         setIsSubmitting(false);
       }
     },
-    [room.roomId],
+    [postActionRequest],
   );
 
   const pendingCount = room.players.filter((p) => p.status === 'pending').length;
@@ -211,15 +386,19 @@ export function CrapsRoomClient({ initialRoom }: CrapsRoomClientProps) {
     }
   };
 
-  const handleTriggerRoll = useCallback(() => {
-    if (!playerId || !canRoll) return;
-    setStageMode('rolling');
-    setStageOpen(true);
-    void sendAction({
-      kind: 'roll_dice',
-      actorId: playerId,
-    });
-  }, [playerId, canRoll, sendAction]);
+  const handleTriggerRoll = useCallback(
+    (trajectory?: ThrowTrajectory) => {
+      if (!playerId || !canRoll) return;
+      setActiveThrowTrajectory(trajectory ?? null);
+      setStageMode('rolling');
+      setStageOpen(true);
+      void sendAction({
+        kind: 'roll_dice',
+        actorId: playerId,
+      });
+    },
+    [playerId, canRoll, sendAction],
+  );
 
   // Join / Waiting for Host Approval view
   if (!isSeated) {
@@ -494,11 +673,12 @@ export function CrapsRoomClient({ initialRoom }: CrapsRoomClientProps) {
         room={room}
         canRoll={canRoll}
         isSubmitting={isSubmitting}
+        hideUnsettledRoll={Boolean(room.lastRoll && room.lastRoll.id !== revealedRollId)}
         onOpenSetDice={() => {
+          setActiveThrowTrajectory(null);
           setStageMode('setting');
           setStageOpen(true);
         }}
-        onRoll={handleTriggerRoll}
         onPassDice={() =>
           void sendAction({
             kind: 'pass_dice',
@@ -512,13 +692,24 @@ export function CrapsRoomClient({ initialRoom }: CrapsRoomClientProps) {
         disabled={isSubmitting}
         dealerReply={dealerReply}
         error={error}
-        onSendCommand={(command) =>
-          sendAction({
+        onSendCommand={async (command) => {
+          const parsed = parseDealerCommand(command, roomRef.current.settings.minBet);
+          const includesRoll =
+            parsed.ok && parsed.operations.some((op) => op.kind === 'roll');
+          if (includesRoll) {
+            await sendAction({
+              kind: 'dealer_command',
+              actorId: playerId,
+              command,
+            });
+            return;
+          }
+          sendOptimisticBetAction({
             kind: 'dealer_command',
             actorId: playerId,
             command,
-          })
-        }
+          });
+        }}
       />
 
       {/* Chip Denomination Rack */}
@@ -547,7 +738,7 @@ export function CrapsRoomClient({ initialRoom }: CrapsRoomClientProps) {
           className={styles.secondaryBtn}
           disabled={isSubmitting}
           onClick={() =>
-            void sendAction({
+            sendOptimisticBetAction({
               kind: 'clear_bets',
               actorId: playerId,
             })
@@ -563,7 +754,7 @@ export function CrapsRoomClient({ initialRoom }: CrapsRoomClientProps) {
         selectedChip={selectedChip}
         disabled={isSubmitting}
         onPlaceBet={(betType: BetType) =>
-          void sendAction({
+          sendOptimisticBetAction({
             kind: 'place_bet',
             actorId: playerId,
             betType,
@@ -614,9 +805,20 @@ export function CrapsRoomClient({ initialRoom }: CrapsRoomClientProps) {
         point={room.point}
         lastRoll={room.lastRoll}
         diceSet={diceSet}
+        activeThrowTrajectory={activeThrowTrajectory}
         onChangeDiceSet={setDiceSet}
         onThrowDice={handleTriggerRoll}
-        onClose={() => setStageOpen(false)}
+        onRollSettled={handleRollSettled}
+        onResetToSetting={() => {
+          setActiveThrowTrajectory(null);
+          setStageMode('setting');
+        }}
+        onClose={() => {
+          setStageOpen(false);
+          if (serverRoom.lastRoll?.id) {
+            setRevealedRollId(serverRoom.lastRoll.id);
+          }
+        }}
       />
 
       {/* Host Controls Drawer */}

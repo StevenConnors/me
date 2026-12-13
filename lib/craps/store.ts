@@ -20,6 +20,7 @@ interface StoredCrapsRoom extends CrapsRoom {
 interface CrapsGlobalState {
   __crapsRoomBus?: EventEmitter;
   __crapsMemoryStore?: Map<string, StoredCrapsRoom>;
+  __crapsRoomIndexEnsured?: boolean;
 }
 
 const globalState = globalThis as unknown as CrapsGlobalState;
@@ -46,7 +47,14 @@ function hasMongoUri(): boolean {
 
 async function getRoomsCollection() {
   const db = await getDatabase();
-  return db.collection<StoredCrapsRoom>(COLLECTION_NAMES.crapsRooms);
+  const collection = db.collection<StoredCrapsRoom>(COLLECTION_NAMES.crapsRooms);
+  if (!globalState.__crapsRoomIndexEnsured) {
+    globalState.__crapsRoomIndexEnsured = true;
+    void collection.createIndex({ roomId: 1 }, { unique: true }).catch(() => {
+      globalState.__crapsRoomIndexEnsured = false;
+    });
+  }
+  return collection;
 }
 
 function generatePlayerToken(): string {

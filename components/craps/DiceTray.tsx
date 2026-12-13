@@ -79,8 +79,8 @@ interface DiceTrayProps {
   room: CrapsRoom;
   canRoll: boolean;
   isSubmitting: boolean;
+  hideUnsettledRoll?: boolean;
   onOpenSetDice: () => void;
-  onRoll: () => void;
   onPassDice: () => void;
 }
 
@@ -88,12 +88,12 @@ export function DiceTray({
   room,
   canRoll,
   isSubmitting,
+  hideUnsettledRoll = false,
   onOpenSetDice,
-  onRoll,
   onPassDice,
 }: DiceTrayProps) {
   const [animating, setAnimating] = useState(false);
-  const lastRoll = room.lastRoll;
+  const lastRoll = hideUnsettledRoll ? null : room.lastRoll;
   const lastRollId = lastRoll?.id ?? null;
 
   useEffect(() => {
@@ -173,17 +173,18 @@ export function DiceTray({
             onClick={onOpenSetDice}
             data-testid="open-3d-dice-btn"
           >
-            Set Dice (3D)
+            {isSubmitting ? 'Rolling...' : 'Shoot Dice (3D)'}
           </button>
-        ) : null}
-        <button
-          type="button"
-          className={canRoll ? styles.secondaryBtn : styles.primaryBtn}
-          disabled={!canRoll || isSubmitting}
-          onClick={onRoll}
-        >
-          {isSubmitting ? 'Rolling...' : 'Roll Dice'}
-        </button>
+        ) : (
+          <button
+            type="button"
+            className={styles.secondaryBtn}
+            onClick={onOpenSetDice}
+            data-testid="open-3d-dice-btn"
+          >
+            Watch 3D Table
+          </button>
+        )}
         {canRoll && room.players.filter((p) => p.status === 'seated').length > 1 ? (
           <button
             type="button"
