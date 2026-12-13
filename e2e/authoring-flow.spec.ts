@@ -46,8 +46,10 @@ test('an author can create, revise, publish, view, and delete a journey', async 
     const finalized = await finalizeResponse;
     expect(finalized.ok()).toBe(true);
     mediaId = (await finalized.json() as { media: { _id: string } }).media._id;
-    const mediaForm = page.locator('form').filter({ has: page.locator(`#media-alt-${mediaId}`) });
-    await page.locator('article').filter({ has: mediaForm }).locator('summary').click();
+    const mediaTile = page.locator(`article[data-media-id="${mediaId}"]`);
+    await expect(mediaTile).toBeVisible();
+    await mediaTile.getByRole('button').first().click();
+    const mediaForm = page.getByRole('region', { name: 'Photo details' });
     await expect(mediaForm).toBeVisible();
     await mediaForm.getByLabel('Alt text').fill('A small cove after rain');
     await mediaForm.getByRole('button', { name: 'Save media details' }).click();

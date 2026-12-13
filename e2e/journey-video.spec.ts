@@ -15,8 +15,8 @@ test('an author imports and uploads videos, builds a mixed journey carousel, and
 
   try {
     await page.goto('/admin/media');
-    await expect(page.getByRole('button', { name: 'Import Cloudinary videos' })).toBeVisible();
-    await page.getByRole('button', { name: 'Import Cloudinary videos' }).click();
+    await expect(page.getByRole('button', { name: 'Import videos' })).toBeVisible();
+    await page.getByRole('button', { name: 'Import videos' }).click();
     await expect(page.getByText(/Cloudinary video.*imported/)).toBeVisible();
     await page.getByLabel('Filter by type').selectOption('video');
     await expect(page.getByRole('article', { name: 'existing-video.mp4' })).toBeVisible();
