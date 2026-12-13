@@ -36,12 +36,13 @@ export function MediaMetadataForm({
   const [deleteState, setDeleteState] = useState<'idle' | 'deleting' | 'error'>('idle');
   const [deleteError, setDeleteError] = useState('');
 
+  const normalizedAuthorTags = mergeWithBookkeepingTags(tags, []);
   const dirty = (
-    title !== (media.title ?? '')
-    || altText !== (media.altText ?? '')
-    || caption !== (media.caption ?? '')
+    title.trim() !== (media.title ?? '').trim()
+    || altText.trim() !== (media.altText ?? '').trim()
+    || caption.trim() !== (media.caption ?? '').trim()
     || captureDate !== (media.captureDate ?? '')
-    || tags !== initialTags
+    || normalizedAuthorTags.join(',') !== authorTags.join(',')
   );
 
   useEffect(() => {
@@ -52,26 +53,33 @@ export function MediaMetadataForm({
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setState('saving');
+    const trimmedTitle = title.trim();
+    const trimmedAlt = altText.trim();
+    const trimmedCaption = caption.trim();
     const mergedTags = mergeWithBookkeepingTags(tags, bookkeepingTags);
     try {
       const response = await fetch(`/api/admin/media/${media.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          title: title.trim() || null,
-          altText: altText.trim() || null,
-          caption: caption.trim() || null,
+          title: trimmedTitle || null,
+          altText: trimmedAlt || null,
+          caption: trimmedCaption || null,
           captureDate: captureDate || null,
           tags: mergedTags,
         }),
       });
       if (!response.ok) throw new Error('Unable to save media details');
+      setTitle(trimmedTitle);
+      setAltText(trimmedAlt);
+      setCaption(trimmedCaption);
+      setTags(normalizedAuthorTags.join(', '));
       setState('saved');
       onSaved?.({
         id: media.id,
-        title: title.trim() || undefined,
-        altText: altText.trim() || undefined,
-        caption: caption.trim() || undefined,
+        title: trimmedTitle || undefined,
+        altText: trimmedAlt || undefined,
+        caption: trimmedCaption || undefined,
         captureDate: captureDate || undefined,
         tags: mergedTags,
       });
