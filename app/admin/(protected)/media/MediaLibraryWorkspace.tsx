@@ -70,7 +70,7 @@ export function MediaLibraryWorkspace() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [inspectorDirty, setInspectorDirty] = useState(false);
   const [checkedIds, setCheckedIds] = useState<Set<string>>(() => new Set());
-  const [lastCheckedIndex, setLastCheckedIndex] = useState<number | null>(null);
+  const [lastCheckedId, setLastCheckedId] = useState<string | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [total, setTotal] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
@@ -117,7 +117,7 @@ export function MediaLibraryWorkspace() {
     const controller = new AbortController();
     void load(null, false, controller.signal);
     setCheckedIds(new Set());
-    setLastCheckedIndex(null);
+    setLastCheckedId(null);
     return () => controller.abort();
   }, [load, refresh]);
 
@@ -168,11 +168,12 @@ export function MediaLibraryWorkspace() {
   function toggleChecked(index: number, shiftKey: boolean) {
     const targetId = items[index]?._id;
     if (!targetId) return;
+    const anchorIndex = lastCheckedId ? items.findIndex((asset) => asset._id === lastCheckedId) : -1;
     setCheckedIds((current) => {
       const next = new Set(current);
-      if (shiftKey && lastCheckedIndex !== null) {
-        const start = Math.min(lastCheckedIndex, index);
-        const end = Math.max(lastCheckedIndex, index);
+      if (shiftKey && anchorIndex >= 0) {
+        const start = Math.min(anchorIndex, index);
+        const end = Math.max(anchorIndex, index);
         const shouldCheck = !current.has(targetId);
         for (let i = start; i <= end; i += 1) {
           const id = items[i]?._id;
@@ -187,7 +188,7 @@ export function MediaLibraryWorkspace() {
       }
       return next;
     });
-    setLastCheckedIndex(index);
+    setLastCheckedId(targetId);
   }
 
   function handleSaved(updated: EditableMedia) {
@@ -220,6 +221,7 @@ export function MediaLibraryWorkspace() {
       next.delete(deletedId);
       return next;
     });
+    setLastCheckedId((current) => (current === deletedId ? null : current));
     setTotal((current) => (typeof current === 'number' ? Math.max(0, current - 1) : current));
     setNotice('Media deleted.');
   }
