@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { splitEqually, summarizeLedger, toYen } from '@/lib/trips/ledger';
+import { peopleWithCharges, splitEqually, summarizeLedger, toYen } from '@/lib/trips/ledger';
 
 const yuji = { id: 'yuji', name: 'Yuji' };
 const asha = { id: 'asha', name: 'Asha' };
@@ -61,5 +61,16 @@ describe('summarizeLedger', () => {
       { paidBy: 'asha', splitAmong: ['ken'], amountJpy: 1000 },
     ]);
     expect(summary.settlements.map(({ from, to, amountJpy }) => `${from.name}→${to.name} ${amountJpy}`)).toEqual(['Ken→Yuji 3000', 'Ken→Asha 1000']);
+  });
+});
+
+describe('peopleWithCharges', () => {
+  it('leaves out people who are in no expense', () => {
+    const { balances } = summarizeLedger(trip, [{ paidBy: 'yuji', splitAmong: ['yuji', 'asha'], amountJpy: 3000 }]);
+    expect(peopleWithCharges(balances).map((person) => person.id)).toEqual(['yuji', 'asha']);
+  });
+
+  it('lists nobody before the first expense', () => {
+    expect(peopleWithCharges(summarizeLedger(trip, []).balances)).toEqual([]);
   });
 });
