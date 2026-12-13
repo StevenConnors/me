@@ -20,9 +20,8 @@ test('mobile navigation and a batch upload show completion with newest media fir
     await page.getByRole('button', { name: 'Open admin navigation' }).click();
     await page.getByRole('navigation', { name: 'Admin navigation' }).getByRole('link', { name: 'Photos' }).click();
     await expect(page.getByRole('heading', { name: 'Photos' })).toBeVisible();
-    await page.getByRole('button', { name: 'Open admin navigation' }).click();
-    await page.getByRole('navigation', { name: 'Admin navigation' }).getByRole('link', { name: 'Media' }).click();
-    await expect(page.getByRole('heading', { name: 'Media' })).toBeVisible();
+    await page.getByRole('navigation', { name: 'Photos sections' }).getByRole('link', { name: 'Library' }).click();
+    await expect(page.getByRole('region', { name: 'Media library' })).toBeVisible();
 
     await page.locator('input[type=file]').setInputFiles([
       { name: 'mobile-first.png', mimeType: 'image/png', buffer: sampleImage },

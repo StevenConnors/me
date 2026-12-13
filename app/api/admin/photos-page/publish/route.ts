@@ -22,7 +22,7 @@ export async function POST(request: NextRequest) {
   try {
     const { expectedVersion } = ExpectedVersionSchema.parse(await request.json());
     const page = await (await PhotosPageRepository.connect()).publish(expectedVersion);
-    revalidatePublicTags(PUBLIC_CACHE_TAGS.home, PUBLIC_CACHE_TAGS.photos);
+    revalidatePublicTags(PUBLIC_CACHE_TAGS.home, PUBLIC_CACHE_TAGS.photos, PUBLIC_CACHE_TAGS.glass);
     return NextResponse.json({ page: serializePhotosPage(page) });
   } catch (error) {
     if (error instanceof PhotosPageConflictError) {
