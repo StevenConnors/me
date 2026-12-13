@@ -61,9 +61,10 @@ test('home previews published photos, section navigation reaches later pages, an
     await page.goto('/admin/media');
     const firstCard = page.locator('article').filter({ hasText: `homepage-e2e-${runId}-25.jpg` });
     await expect(firstCard).toBeVisible();
-    await expect(firstCard.getByLabel('Display title')).toBeHidden();
-    await firstCard.locator('summary').click();
-    await expect(firstCard.getByLabel('Display title')).toBeVisible();
+    const inspector = page.getByRole('region', { name: 'Photo details' });
+    await expect(inspector).toHaveCount(0);
+    await firstCard.getByRole('button', { name: new RegExp(`Inspect.*homepage-e2e-${runId}-25\\.jpg`) }).click();
+    await expect(inspector.getByLabel('Display title')).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await expect(page.locator('article').filter({ hasText: `homepage-e2e-${runId}-0.jpg` })).toBeVisible();
     artifact.adminAutoLoaded = true;

@@ -224,6 +224,17 @@ export function PhotosWorkspace({
     () => document.blocks.filter((block): block is PhotosSectionBlock => block.type === 'section'),
     [document.blocks],
   );
+  const albumOutline = useMemo(() => {
+    const entries: Array<{ id: string; title: string; photoCount: number }> = [];
+    for (const block of document.blocks) {
+      if (block.type === 'section') {
+        entries.push({ id: block.id, title: block.title?.trim() || '', photoCount: 0 });
+      } else if (block.type === 'media' && entries.length) {
+        entries[entries.length - 1].photoCount += 1;
+      }
+    }
+    return entries;
+  }, [document.blocks]);
   const placedCounts = useMemo(() => {
     const counts = new Map<string, number>();
     for (const block of document.blocks) {
@@ -919,6 +930,20 @@ export function PhotosWorkspace({
     {uploadMessage ? <p className={styles.uploadStatus} data-error={uploadState === 'error' || undefined}>{uploadMessage}</p> : null}
     {saveState === 'conflict' ? <aside className={styles.conflict} role="alert">Another editor saved this page. Your local layout is preserved. <button disabled={releaseState !== 'idle'} onClick={() => void recoverDraft('reload')} type="button">Reload server draft</button><button disabled={releaseState !== 'idle'} onClick={() => void recoverDraft('replace')} type="button">Replace server draft with mine</button></aside> : null}
     {libraryOpen ? <PhotosLibraryPanel albums={albums} deletedMediaIds={deletedMediaIds} onAddToAlbum={addLibraryMediaToAlbum} onClose={() => setLibraryOpen(false)} placedCounts={placedCounts} refreshToken={libraryRefreshToken} /> : null}
+    {albumOutline.length ? <nav aria-label="Album outline" className={styles.albumOutline}>
+      <span className={styles.albumOutlineLabel}>Albums</span>
+      {albumOutline.map((album, index) => (
+        <button
+          className={styles.albumChip}
+          key={album.id}
+          onClick={() => revealBlock(album.id, readDraft(), false)}
+          type="button"
+        >
+          {album.title || `Untitled album ${index + 1}`}
+          <span>{album.photoCount}</span>
+        </button>
+      ))}
+    </nav> : null}
     <div className={styles.authoringShell} data-viewport={viewport}><div className={styles.canvasFrame} ref={canvasRef}>{canvas.sections.length ? <PhotosPageView intro="A collection of moments, arranged in the order they belong." onOpen={() => undefined} photos={photos} renderSection={renderSection} renderTile={renderTile} sectionGroups={displayedSections} /> : <section className={styles.emptyCanvas}><h2>Photos, soon.</h2><p>Open Library, add uploads, or create a new album to start shaping this page.</p></section>}
       {(visiblePhotoCount < totalPhotoCount || mediaLoadState !== 'idle') ? <div className={styles.canvasLoader} ref={sentinelRef}>
         <p aria-live="polite">{mediaLoadState === 'loading' ? 'Loading photos…' : mediaLoadState === 'error' ? 'More photos could not be loaded.' : `${Math.min(visiblePhotoCount, totalPhotoCount)} of ${totalPhotoCount} photos loaded`}</p>

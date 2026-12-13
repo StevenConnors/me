@@ -255,6 +255,38 @@
 .libraryEmpty { margin: .5rem 0; color: rgba(28, 37, 42, .72); font-size: .9rem; }
 .libraryFooter { display: flex; justify-content: center; }
 
+.albumOutline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid #d6d1c4;
+  background: #f7f5ef;
+}
+.albumOutlineLabel {
+  margin-right: 4px;
+  color: #635f54;
+  font: 11px/1 ui-monospace, monospace;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.albumChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 4px 9px;
+  border: 1px solid #c9c2b2;
+  border-radius: 999px;
+  background: #fffdf8;
+  color: #25231e;
+  cursor: pointer;
+  font: 12px/1 Arial, sans-serif;
+}
+.albumChip:hover { border-color: #25231e; }
+.albumChip span { color: #736d61; font: 11px/1 ui-monospace, monospace; }
+
 .pageTabs {
   display: flex;
   gap: .5rem;

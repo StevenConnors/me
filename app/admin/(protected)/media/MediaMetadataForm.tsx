@@ -1,10 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import styles from '@/app/admin/admin.module.css';
+import { mergeWithBookkeepingTags, splitBookkeepingTags } from '@/lib/media/tags';
 
-type EditableMedia = {
+export type EditableMedia = {
   id: string;
   title?: string;
   altText?: string;
@@ -13,33 +14,71 @@ type EditableMedia = {
   tags: string[];
 };
 
-export function MediaMetadataForm({ media }: { media: EditableMedia }) {
+export function MediaMetadataForm({
+  media,
+  onSaved,
+  onDeleted,
+  onDirtyChange,
+}: {
+  media: EditableMedia;
+  onSaved?: (updated: EditableMedia) => void;
+  onDeleted?: (id: string) => void;
+  onDirtyChange?: (dirty: boolean) => void;
+}) {
+  const { authorTags, bookkeepingTags } = useMemo(() => splitBookkeepingTags(media.tags), [media.tags]);
+  const initialTags = authorTags.join(', ');
   const [title, setTitle] = useState(media.title ?? '');
   const [altText, setAltText] = useState(media.altText ?? '');
   const [caption, setCaption] = useState(media.caption ?? '');
   const [captureDate, setCaptureDate] = useState(media.captureDate ?? '');
-  const [tags, setTags] = useState(media.tags.join(', '));
+  const [tags, setTags] = useState(initialTags);
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [deleteState, setDeleteState] = useState<'idle' | 'deleting' | 'error'>('idle');
   const [deleteError, setDeleteError] = useState('');
 
+  const normalizedAuthorTags = mergeWithBookkeepingTags(tags, []);
+  const dirty = (
+    title.trim() !== (media.title ?? '').trim()
+    || altText.trim() !== (media.altText ?? '').trim()
+    || caption.trim() !== (media.caption ?? '').trim()
+    || captureDate !== (media.captureDate ?? '')
+    || normalizedAuthorTags.join(',') !== authorTags.join(',')
+  );
+
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+    return () => onDirtyChange?.(false);
+  }, [dirty, onDirtyChange]);
+
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setState('saving');
+    const trimmedTitle = title.trim();
+    const trimmedAlt = altText.trim();
+    const trimmedCaption = caption.trim();
+    const mergedTags = mergeWithBookkeepingTags(tags, bookkeepingTags);
     try {
       const response = await fetch(`/api/admin/media/${media.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          title: title.trim() || null,
-          altText: altText.trim() || null,
-          caption: caption.trim() || null,
+          title: trimmedTitle || null,
+          altText: trimmedAlt || null,
+          caption: trimmedCaption || null,
           captureDate: captureDate || null,
-          tags: tags.split(',').map((tag) => tag.trim()).filter(Boolean),
+          tags: mergedTags,
         }),
       });
       if (!response.ok) throw new Error('Unable to save media details');
       setState('saved');
+      onSaved?.({
+        id: media.id,
+        title: trimmedTitle || undefined,
+        altText: trimmedAlt || undefined,
+        caption: trimmedCaption || undefined,
+        captureDate: captureDate || undefined,
+        tags: mergedTags,
+      });
     } catch (error) {
       console.error(error);
       setState('error');
@@ -56,7 +95,8 @@ export function MediaMetadataForm({ media }: { media: EditableMedia }) {
         const payload = await response.json().catch(() => null);
         throw new Error(payload?.error?.message ?? 'Unable to delete this media');
       }
-      window.location.reload();
+      if (onDeleted) onDeleted(media.id);
+      else window.location.reload();
     } catch (error) {
       console.error(error);
       setDeleteState('error');
@@ -88,7 +128,7 @@ export function MediaMetadataForm({ media }: { media: EditableMedia }) {
         <input id={`media-tags-${media.id}`} value={tags} onChange={(event) => setTags(event.target.value)} maxLength={1_000} placeholder="travel, portrait, architecture" />
       </div>
       <div className={styles.formFooter}>
-        <span className={styles.status} data-state={state === 'error' ? 'error' : state === 'saved' ? 'saved' : undefined}>{state === 'saved' ? 'Saved' : state === 'error' ? 'Could not save' : 'Used by publishing validation'}</span>
+        <span className={styles.status} data-state={state === 'error' ? 'error' : state === 'saved' && !dirty ? 'saved' : undefined}>{state === 'saved' && !dirty ? 'Saved' : state === 'error' ? 'Could not save' : 'Used by publishing validation'}</span>
         <span className={styles.actionGroup}>
           <button className={styles.quietButton} type="button" onClick={() => void remove()} disabled={deleteState === 'deleting'}>{deleteState === 'deleting' ? 'Deleting…' : 'Delete media'}</button>
           <button className={styles.button} type="submit" disabled={state === 'saving' || deleteState === 'deleting'}>{state === 'saving' ? 'Saving…' : 'Save media details'}</button>
