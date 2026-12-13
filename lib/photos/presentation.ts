@@ -2,6 +2,7 @@ import 'server-only';
 
 import type { MediaProvider } from '@/lib/media/providers/MediaProvider';
 import type { MediaAsset } from '@/lib/media/schemas';
+import { isBookkeepingTag } from '@/lib/media/tags';
 import type { PhotosAlbumRole, PhotosPageDocument } from '@/lib/photos/schemas';
 
 export type PublicPhotoSectionBreak = { title?: string; text?: string };
@@ -43,11 +44,6 @@ export type UnavailablePhotosBlock = {
   mediaAssetId: string;
   reason: string;
 };
-
-/** Tags written by upload sessions and the MDX journey migration, not by the author. */
-function isBookkeepingTag(tag: string): boolean {
-  return tag.startsWith('upload-session-') || tag === 'legacy-story';
-}
 
 function publicPhotoFromAsset(
   asset: MediaAsset,

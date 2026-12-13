@@ -919,6 +919,20 @@ export function PhotosWorkspace({
     {uploadMessage ? <p className={styles.uploadStatus} data-error={uploadState === 'error' || undefined}>{uploadMessage}</p> : null}
     {saveState === 'conflict' ? <aside className={styles.conflict} role="alert">Another editor saved this page. Your local layout is preserved. <button disabled={releaseState !== 'idle'} onClick={() => void recoverDraft('reload')} type="button">Reload server draft</button><button disabled={releaseState !== 'idle'} onClick={() => void recoverDraft('replace')} type="button">Replace server draft with mine</button></aside> : null}
     {libraryOpen ? <PhotosLibraryPanel albums={albums} deletedMediaIds={deletedMediaIds} onAddToAlbum={addLibraryMediaToAlbum} onClose={() => setLibraryOpen(false)} placedCounts={placedCounts} refreshToken={libraryRefreshToken} /> : null}
+    {canvas.sections.length ? <nav aria-label="Album outline" className={styles.albumOutline}>
+      <span className={styles.albumOutlineLabel}>Albums</span>
+      {canvas.sections.map((section, index) => (
+        section.sectionBlockId ? <button
+          className={styles.albumChip}
+          key={section.sectionBlockId}
+          onClick={() => revealBlock(section.sectionBlockId!, readDraft(), false)}
+          type="button"
+        >
+          {section.sectionBreak?.title?.trim() || `Untitled album ${index + 1}`}
+          <span>{section.photos.length}</span>
+        </button> : null
+      ))}
+    </nav> : null}
     <div className={styles.authoringShell} data-viewport={viewport}><div className={styles.canvasFrame} ref={canvasRef}>{canvas.sections.length ? <PhotosPageView intro="A collection of moments, arranged in the order they belong." onOpen={() => undefined} photos={photos} renderSection={renderSection} renderTile={renderTile} sectionGroups={displayedSections} /> : <section className={styles.emptyCanvas}><h2>Photos, soon.</h2><p>Open Library, add uploads, or create a new album to start shaping this page.</p></section>}
       {(visiblePhotoCount < totalPhotoCount || mediaLoadState !== 'idle') ? <div className={styles.canvasLoader} ref={sentinelRef}>
         <p aria-live="polite">{mediaLoadState === 'loading' ? 'Loading photos…' : mediaLoadState === 'error' ? 'More photos could not be loaded.' : `${Math.min(visiblePhotoCount, totalPhotoCount)} of ${totalPhotoCount} photos loaded`}</p>

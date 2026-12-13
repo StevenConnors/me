@@ -50,17 +50,18 @@ test('the media library uploads, organizes, finds, and reuses one original', asy
     expect(finalizationBodies[1]).toBe(finalizationBodies[0]);
     expect(providerRequests).toBe(1);
 
-    const item = page.locator('article').filter({ has: page.locator(`#media-date-${mediaId}`) });
+    const item = page.locator(`article[data-media-id="${mediaId}"]`);
     await expect(item).toBeVisible();
     await test.info().attach('e2e-fixture-finalization-retry.png', { body: await page.screenshot(), contentType: 'image/png' });
     await test.info().attach('e2e-fixture-finalization-retry.json', {
       body: JSON.stringify({ mediaId, providerRequests, finalizationAttempts: finalizationBodies.length }), contentType: 'application/json',
     });
-    await item.locator('summary').click();
-    await item.getByLabel('Display title').fill(title);
-    await item.getByLabel('Date taken').fill('2024-04-18');
-    await item.getByRole('button', { name: 'Save media details' }).click();
-    await expect(item.getByText('Saved', { exact: true })).toBeVisible();
+    const inspector = page.getByRole('region', { name: 'Photo details' });
+    await item.getByRole('button', { name: /^Inspect / }).click();
+    await inspector.getByLabel('Display title').fill(title);
+    await inspector.getByLabel('Date taken').fill('2024-04-18');
+    await inspector.getByRole('button', { name: 'Save media details' }).click();
+    await expect(inspector.getByText('Saved', { exact: true })).toBeVisible();
 
     await page.getByRole('searchbox', { name: 'Search media' }).fill(title);
     await page.getByRole('button', { name: 'Search', exact: true }).click();
@@ -72,8 +73,8 @@ test('the media library uploads, organizes, finds, and reuses one original', asy
     await page.getByRole('searchbox', { name: 'Search media' }).fill(title);
     await page.getByRole('button', { name: 'Search', exact: true }).click();
     await expect(item).toBeVisible();
-    await item.locator('summary').click();
-    await expect(item.getByLabel('Date taken')).toHaveValue('2024-04-18');
+    await item.getByRole('button', { name: /^Inspect / }).click();
+    await expect(inspector.getByLabel('Date taken')).toHaveValue('2024-04-18');
     expect(errors).toEqual([]);
   } finally {
     if (mediaId) await page.request.delete(`/api/admin/media/${mediaId}`);

@@ -32,8 +32,8 @@ test('mobile navigation and a batch upload show completion with newest media fir
 
     const cards = page.getByRole('region', { name: 'Media library' }).locator('article');
     await expect(cards.nth(0)).toContainText('sample-image.png');
-    await expect(cards.nth(0).locator(`#media-date-${mediaIds[1]}`)).toHaveCount(1);
-    await expect(cards.nth(1).locator(`#media-date-${mediaIds[0]}`)).toHaveCount(1);
+    await expect(cards.nth(0)).toHaveAttribute('data-media-id', mediaIds[1]);
+    await expect(cards.nth(1)).toHaveAttribute('data-media-id', mediaIds[0]);
 
     await page.screenshot({ path: testInfo.outputPath('mobile-admin-upload.png'), fullPage: true });
     await page.getByRole('button', { name: 'Open admin navigation' }).click();

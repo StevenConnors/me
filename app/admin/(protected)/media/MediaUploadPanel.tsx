@@ -14,7 +14,13 @@ function uploadNoun(files: File[]) {
   return files.length === 1 ? 'file' : 'files';
 }
 
-export function MediaUploadPanel({ onUploaded }: { onUploaded?: () => void } = {}) {
+export function MediaUploadPanel({
+  onUploaded,
+  compact = false,
+}: {
+  onUploaded?: () => void;
+  compact?: boolean;
+} = {}) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [state, setState] = useState<UploadState>('idle');
@@ -51,26 +57,57 @@ export function MediaUploadPanel({ onUploaded }: { onUploaded?: () => void } = {
     setMessage(`${completed} of ${files.length} ${noun} uploaded successfully.${failures.length ? ` Failed: ${failures.join(', ')}. Try uploading those again.` : ' New uploads are at the top of the library.'}`);
   }
 
+  const busy = state !== 'idle' && state !== 'complete' && state !== 'error';
+
+  const fileInput = (
+    <input
+      ref={inputRef}
+      type="file"
+      accept="image/jpeg,image/png,image/webp,image/heic,image/heif,video/mp4,video/quicktime,video/webm"
+      hidden
+      multiple
+      onChange={(event) => {
+        const files = Array.from(event.target.files ?? []);
+        if (files.length) void upload(files);
+        event.currentTarget.value = '';
+      }}
+    />
+  );
+
+  if (compact) {
+    return (
+      <>
+        {fileInput}
+        <button
+          className={styles.button}
+          type="button"
+          disabled={busy}
+          onClick={() => inputRef.current?.click()}
+        >
+          {busy ? 'Uploading…' : 'Upload media'}
+        </button>
+        {state !== 'idle' ? (
+          <p
+            className={`${styles.status} ${styles.uploadStatus}`}
+            data-state={state === 'error' ? 'error' : state === 'complete' ? 'saved' : undefined}
+            role="status"
+          >
+            {message}
+          </p>
+        ) : null}
+      </>
+    );
+  }
+
   return (
     <section className={styles.panel}>
       <p className={styles.eyebrow}>New media</p>
       <p className={styles.empty}>Choose photographs or videos to upload directly from this browser. Their storage paths stay out of your writing workflow.</p>
-      <input
-        ref={inputRef}
-        type="file"
-        accept="image/jpeg,image/png,image/webp,image/heic,image/heif,video/mp4,video/quicktime,video/webm"
-        hidden
-        multiple
-        onChange={(event) => {
-          const files = Array.from(event.target.files ?? []);
-          if (files.length) void upload(files);
-          event.currentTarget.value = '';
-        }}
-      />
+      {fileInput}
       <button
         className={styles.button}
         type="button"
-        disabled={state !== 'idle' && state !== 'complete' && state !== 'error'}
+        disabled={busy}
         onClick={() => inputRef.current?.click()}
       >
         Upload images or videos

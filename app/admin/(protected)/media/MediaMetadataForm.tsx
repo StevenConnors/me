@@ -1,10 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import styles from '@/app/admin/admin.module.css';
+import { mergeWithBookkeepingTags, splitBookkeepingTags } from '@/lib/media/tags';
 
-type EditableMedia = {
+export type EditableMedia = {
   id: string;
   title?: string;
   altText?: string;
@@ -13,12 +14,21 @@ type EditableMedia = {
   tags: string[];
 };
 
-export function MediaMetadataForm({ media }: { media: EditableMedia }) {
+export function MediaMetadataForm({
+  media,
+  onSaved,
+  onDeleted,
+}: {
+  media: EditableMedia;
+  onSaved?: (updated: EditableMedia) => void;
+  onDeleted?: (id: string) => void;
+}) {
+  const { authorTags, bookkeepingTags } = useMemo(() => splitBookkeepingTags(media.tags), [media.tags]);
   const [title, setTitle] = useState(media.title ?? '');
   const [altText, setAltText] = useState(media.altText ?? '');
   const [caption, setCaption] = useState(media.caption ?? '');
   const [captureDate, setCaptureDate] = useState(media.captureDate ?? '');
-  const [tags, setTags] = useState(media.tags.join(', '));
+  const [tags, setTags] = useState(authorTags.join(', '));
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [deleteState, setDeleteState] = useState<'idle' | 'deleting' | 'error'>('idle');
   const [deleteError, setDeleteError] = useState('');
@@ -26,6 +36,7 @@ export function MediaMetadataForm({ media }: { media: EditableMedia }) {
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setState('saving');
+    const mergedTags = mergeWithBookkeepingTags(tags, bookkeepingTags);
     try {
       const response = await fetch(`/api/admin/media/${media.id}`, {
         method: 'PATCH',
@@ -35,11 +46,19 @@ export function MediaMetadataForm({ media }: { media: EditableMedia }) {
           altText: altText.trim() || null,
           caption: caption.trim() || null,
           captureDate: captureDate || null,
-          tags: tags.split(',').map((tag) => tag.trim()).filter(Boolean),
+          tags: mergedTags,
         }),
       });
       if (!response.ok) throw new Error('Unable to save media details');
       setState('saved');
+      onSaved?.({
+        id: media.id,
+        title: title.trim() || undefined,
+        altText: altText.trim() || undefined,
+        caption: caption.trim() || undefined,
+        captureDate: captureDate || undefined,
+        tags: mergedTags,
+      });
     } catch (error) {
       console.error(error);
       setState('error');
@@ -56,7 +75,8 @@ export function MediaMetadataForm({ media }: { media: EditableMedia }) {
         const payload = await response.json().catch(() => null);
         throw new Error(payload?.error?.message ?? 'Unable to delete this media');
       }
-      window.location.reload();
+      if (onDeleted) onDeleted(media.id);
+      else window.location.reload();
     } catch (error) {
       console.error(error);
       setDeleteState('error');
