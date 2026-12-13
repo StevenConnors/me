@@ -37,12 +37,10 @@ const importVideosResponseSchema = z.object({
 });
 
 const bulkDeleteResponseSchema = z.object({
-  deletedCount: z.number().optional(),
-  protectedCount: z.number().optional(),
   results: z.array(z.object({
-    mediaAssetId: z.string(),
-    result: z.string(),
-  })).optional(),
+    id: z.string(),
+    result: z.enum(['deleted', 'protected', 'not_found', 'failed']),
+  })),
 });
 
 const errorPayloadSchema = z.object({
@@ -229,15 +227,15 @@ export function MediaLibraryWorkspace() {
       const response = await fetch('/api/admin/media/bulk-delete', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mediaAssetIds: ids }),
+        body: JSON.stringify({ mediaIds: ids }),
       });
       const raw: unknown = await response.json();
       if (!response.ok) throw new Error(errorMessage(raw, 'Unable to delete selected media'));
       const parsed = bulkDeleteResponseSchema.parse(raw);
       const deletedSet = new Set(
-        (parsed.results ?? [])
+        parsed.results
           .filter((entry) => entry.result === 'deleted')
-          .map((entry) => entry.mediaAssetId),
+          .map((entry) => entry.id),
       );
       if (deletedSet.size) {
         setItems((current) => current.filter((asset) => !deletedSet.has(asset._id)));
@@ -245,11 +243,12 @@ export function MediaLibraryWorkspace() {
         setTotal((current) => (typeof current === 'number' ? Math.max(0, current - deletedSet.size) : current));
       }
       setCheckedIds(new Set());
-      const deletedCount = parsed.deletedCount ?? deletedSet.size;
-      const protectedCount = parsed.protectedCount ?? (ids.length - deletedCount);
+      const deletedCount = deletedSet.size;
+      const protectedCount = parsed.results.filter((entry) => entry.result === 'protected').length;
+      const failedCount = parsed.results.filter((entry) => entry.result === 'failed').length;
       setNotice(
-        protectedCount > 0
-          ? `Deleted ${deletedCount}; ${protectedCount} protected by published pages or journeys.`
+        protectedCount > 0 || failedCount > 0
+          ? `Deleted ${deletedCount}; ${protectedCount} protected${failedCount ? `, ${failedCount} failed` : ''}.`
           : `Deleted ${deletedCount} ${deletedCount === 1 ? 'asset' : 'assets'}.`,
       );
     } catch (cause) {

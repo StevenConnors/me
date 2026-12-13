@@ -10,6 +10,7 @@ test('Library tab uses a contact-sheet grid with a side inspector, hides bookkee
   const runId = new ObjectId().toHexString();
   const idA = new ObjectId().toHexString();
   const idB = new ObjectId().toHexString();
+  const idC = new ObjectId().toHexString();
   const sectionId = new ObjectId().toHexString();
   let originalPhotosPage: Record<string, unknown> | null = null;
   let connected = false;
@@ -62,6 +63,27 @@ test('Library tab uses a contact-sheet grid with a side inspector, hides bookkee
         showInPhotos: true,
         status: 'ready',
         createdAt: new Date(now.getTime() + 1_000),
+        updatedAt: now,
+      },
+      {
+        _id: idC,
+        schemaVersion: 1,
+        provider: 'cloudinary',
+        providerAssetId: `e2e-${idC}`,
+        providerPublicId: `e2e/${idC}`,
+        resourceType: 'image',
+        deliveryType: 'upload',
+        version: 1,
+        originalFilename: `contact-c-${runId}.jpg`,
+        format: 'jpg',
+        width: 1000,
+        height: 1000,
+        bytes: 100,
+        tags: [],
+        altText: 'Bulk delete photo',
+        showInPhotos: true,
+        status: 'ready',
+        createdAt: now,
         updatedAt: now,
       },
     ]);
@@ -129,6 +151,13 @@ test('Library tab uses a contact-sheet grid with a side inspector, hides bookkee
     const stayedWithoutReload = await page.evaluate(() => Boolean((window as unknown as { __noReloadMarker?: boolean }).__noReloadMarker));
     expect(stayedWithoutReload).toBe(true);
 
+    // Bulk delete unplaced tile C via multi-select
+    const tileC = library.locator(`article[data-media-id="${idC}"]`);
+    await tileC.getByRole('checkbox', { name: `Select contact-c-${runId}.jpg` }).click();
+    page.once('dialog', (dialog) => void dialog.accept());
+    await page.getByRole('button', { name: 'Delete selected' }).click();
+    await expect(tileC).toHaveCount(0);
+
     // Albums tab has a compact Album outline jump strip
     await page.getByRole('navigation', { name: 'Photos sections' }).getByRole('link', { name: 'Albums', exact: true }).click();
     const albumOutline = page.getByRole('navigation', { name: 'Album outline' });
@@ -137,7 +166,7 @@ test('Library tab uses a contact-sheet grid with a side inspector, hides bookkee
   } finally {
     if (connected) {
       const db = mongo.db();
-      await db.collection<{ _id: string }>('media_assets').deleteMany({ _id: { $in: [idA, idB] } });
+      await db.collection<{ _id: string }>('media_assets').deleteMany({ _id: { $in: [idA, idB, idC] } });
       if (originalPhotosPage) {
         await db.collection<{ _id: string }>('photos_pages').replaceOne({ _id: 'photos' }, originalPhotosPage as { _id: string });
       } else {
