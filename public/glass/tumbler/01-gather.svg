@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="plate" width="300" height="205" viewBox="0 0 300 205" role="img" aria-labelledby="glass-step-01-title" aria-describedby="glass-step-01-desc">
+  <title id="glass-step-01-title">Take the first gather</title>
+  <desc id="glass-step-01-desc">The angled blowpipe reaches a pool of molten glass inside an arched furnace.</desc>
+  <style>
+  .ink,.tool,.metal,.shade,.dark,.glass,.glass-core,.paper,.hand,.sleeve,.heat,.steel,.bow {stroke:#2c2b26;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .ink,.steel-line,.fine,.shine,.motion,.leader,.context {fill:none}
+  .tool,.paper,.cavity {fill:#f7f3eb}
+  .metal {fill:#b8b0a2}
+  .shade {fill:#d8d1c3}
+  .dark {fill:#775041}
+  .glass {fill:#d9a17d}
+  .glass-core {fill:#e4a676;stroke:#a26443;stroke-width:1.1}
+  .heat {fill:#e9c6ad;stroke:#9a6753}
+  .hand {fill:#e7c7ad}
+  .sleeve {fill:#b0a798}
+  .steel {fill:#c6c7c3;stroke-width:1.5}
+  .bow {fill:#8d918e;stroke-width:1.5}
+  .steel-line {stroke:#767d79;stroke-width:.9;stroke-linecap:round}
+  .fine,.shine,.motion,.leader,.context,.cavity {stroke-linecap:round;stroke-linejoin:round}
+  .fine,.shine {stroke:#795e4b;stroke-width:1.05}
+  .cavity {stroke:#795e4b;stroke-width:1.1}
+  .motion {stroke:#914b30;stroke-width:1.55}
+  .leader {stroke:#61574a;stroke-width:1}
+  .context {stroke:#a39887;stroke-width:1.25}
+  .label {fill:#534a3d;font:700 9.5px Arial,Helvetica,sans-serif;letter-spacing:.075em}
+</style>
+  <defs>
+    <linearGradient id="glass-step-01-heat" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#fff8ce"/><stop offset="1" stop-color="#f1b753"/></linearGradient>
+
+  </defs>
+  <path d="M0 0h300v205H0Z" fill="#eae7de"/>
+      <path class="tool" d="M31 169V91a57 57 0 0 1 114 0v78H31Z"/>
+      <path class="shade" d="M47 162V92a41 41 0 0 1 82 0v70H47Z"/>
+      <path class="glass" style="fill:url(#glass-step-01-heat)" d="M47 141q19-9 39-1t43-1v23H47Z"/>
+      <path class="ink" d="M22 169h133M32 117h14m84 0h14M46 53l11 12m62 0 11-12M88 35v15"/>
+      <path class="tool" d="m103 131 167-59 2 5-167 59Z"/>
+      <path class="glass" style="fill:url(#glass-step-01-heat)" d="M107 132q-15-9-22 0-7 8 2 12 14 6 22-8Z"/>
+      <path class="motion" d="M168 90q-15 1-21 12m0 0 1-7m-1 7 8-3M63 127q-5-7 0-13m10 12q-5-7 0-13"/>
+      <path class="leader" d="M206 54h-26l-33 10"/>
+      <text x="212" y="58" class="label">FURNACE</text>
+</svg>

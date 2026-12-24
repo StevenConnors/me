@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="plate" width="300" height="205" viewBox="0 0 300 205" role="img" aria-labelledby="glass-step-09-title" aria-describedby="glass-step-09-desc">
+  <title id="glass-step-09-title">True the base</title>
+  <desc id="glass-step-09-desc">A folded pad of damp newspaper, held in the hand, touches the flat end of the cylinder while it turns on the blowpipe.</desc>
+  <style>
+  .ink,.tool,.metal,.shade,.dark,.glass,.glass-core,.paper,.hand,.sleeve,.heat,.steel,.bow {stroke:#2c2b26;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .ink,.steel-line,.fine,.shine,.motion,.leader,.context {fill:none}
+  .tool,.paper,.cavity {fill:#f7f3eb}
+  .metal {fill:#b8b0a2}
+  .shade {fill:#d8d1c3}
+  .dark {fill:#775041}
+  .glass {fill:#d9a17d}
+  .glass-core {fill:#e4a676;stroke:#a26443;stroke-width:1.1}
+  .heat {fill:#e9c6ad;stroke:#9a6753}
+  .hand {fill:#e7c7ad}
+  .sleeve {fill:#b0a798}
+  .steel {fill:#c6c7c3;stroke-width:1.5}
+  .bow {fill:#8d918e;stroke-width:1.5}
+  .steel-line {stroke:#767d79;stroke-width:.9;stroke-linecap:round}
+  .fine,.shine,.motion,.leader,.context,.cavity {stroke-linecap:round;stroke-linejoin:round}
+  .fine,.shine {stroke:#795e4b;stroke-width:1.05}
+  .cavity {stroke:#795e4b;stroke-width:1.1}
+  .motion {stroke:#914b30;stroke-width:1.55}
+  .leader {stroke:#61574a;stroke-width:1}
+  .context {stroke:#a39887;stroke-width:1.25}
+  .label {fill:#534a3d;font:700 9.5px Arial,Helvetica,sans-serif;letter-spacing:.075em}
+</style>
+  <defs>
+    <linearGradient id="glass-step-09-heat" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#e5a17c"/><stop offset="1" stop-color="#bb5e48"/></linearGradient>
+
+  </defs>
+  <path d="M0 0h300v205H0Z" fill="#eae7de"/>
+      <path class="tool" d="M25 102h88v7H25"/>
+
+  <path class="glass" style="fill:url(#glass-step-09-heat)" d="M109 100q9 0 16-11l5-7q6-7 18-7h72q12 0 12 23v15q0 23-12 23h-72q-12 0-18-7l-5-7q-7-11-16-11Z"/>
+  <path class="shine" d="M148 84h56"/>
+
+      <path class="motion" d="M67 85q-11-12 1-21 12-8 23 3m0 0-8-2m8 2-1-8"/>
+      <path class="hand" d="m270 167-15-15q-9-6-10-15l-4-11q-3-6 1-8 4-2 7 3l6 11-4-25q-1-5 3-6 4-1 6 5l4 15-2-12q0-5 4-4 4 1 5 7l3 14q4 8 3 17l14 15Z"/>
+      <path class="sleeve" d="m268 165 19-12 11 12v24h-21Z"/>
+      <path class="paper" d="m230 88 16 5 7 12-9 27-15 2 3-13v-21Z"/>
+      <path class="fine" d="m235 93 6 8-3 19m7-14-3 18m4-9-2 11"/>
+      <path class="leader" d="M227 59v20m-4-20h-22"/>
+      <text x="136" y="63" class="label">FLAT BASE</text>
+</svg>
