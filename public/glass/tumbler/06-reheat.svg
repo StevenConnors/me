@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="plate" width="300" height="205" viewBox="0 0 300 205" role="img" aria-labelledby="glass-step-06-title" aria-describedby="glass-step-06-desc">
+  <title id="glass-step-06-title">Reheat the glass</title>
+  <desc id="glass-step-06-desc">A blowpipe holds the second gather in the glowing mouth of a reheating chamber, above its floor.</desc>
+  <style>
+  .ink,.tool,.metal,.shade,.dark,.glass,.glass-core,.paper,.hand,.sleeve,.heat,.steel,.bow {stroke:#2c2b26;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .ink,.steel-line,.fine,.shine,.motion,.leader,.context {fill:none}
+  .tool,.paper,.cavity {fill:#f7f3eb}
+  .metal {fill:#b8b0a2}
+  .shade {fill:#d8d1c3}
+  .dark {fill:#775041}
+  .glass {fill:#d9a17d}
+  .glass-core {fill:#e4a676;stroke:#a26443;stroke-width:1.1}
+  .heat {fill:#e9c6ad;stroke:#9a6753}
+  .hand {fill:#e7c7ad}
+  .sleeve {fill:#b0a798}
+  .steel {fill:#c6c7c3;stroke-width:1.5}
+  .bow {fill:#8d918e;stroke-width:1.5}
+  .steel-line {stroke:#767d79;stroke-width:.9;stroke-linecap:round}
+  .fine,.shine,.motion,.leader,.context,.cavity {stroke-linecap:round;stroke-linejoin:round}
+  .fine,.shine {stroke:#795e4b;stroke-width:1.05}
+  .cavity {stroke:#795e4b;stroke-width:1.1}
+  .motion {stroke:#914b30;stroke-width:1.55}
+  .leader {stroke:#61574a;stroke-width:1}
+  .context {stroke:#a39887;stroke-width:1.25}
+  .label {fill:#534a3d;font:700 9.5px Arial,Helvetica,sans-serif;letter-spacing:.075em}
+</style>
+  <defs>
+    <linearGradient id="glass-step-06-heat" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#ffedab"/><stop offset="1" stop-color="#f4ae50"/></linearGradient>
+
+  </defs>
+  <path d="M0 0h300v205H0Z" fill="#eae7de"/>
+      <path class="tool" d="M150 155v-50a59 59 0 0 1 118 0v50Z"/>
+      <path class="shade" d="M166 147v-42a43 43 0 0 1 86 0v42Z"/>
+      <path class="heat" d="M176 143v-36a33 33 0 0 1 66 0v36Z"/>
+      <path class="ink" d="M149 156h120m-112 0-6 15h119l-6-15m-110-34h12m86 0h15m-99-55 13 11m54 0 14-12"/>
+      <path class="tool" d="M25 102h148v6H25"/>
+      <path class="glass" style="fill:url(#glass-step-06-heat)" d="M172 102q9-1 16-11 10-13 28-13 22 0 22 27t-22 27q-18 0-28-13-7-10-16-11Z"/>
+      <path class="shine" d="M201 92q8-6 17-6"/>
+      <path class="motion" d="M67 85q-11-12 1-21 12-8 23 3m0 0-8-2m8 2-1-8"/>
+      <path class="motion" d="M177 91q-4-5 0-10m10 8q-4-5 0-10"/>
+      <path class="leader" d="M117 47h43l14 17"/>
+      <text x="41" y="51" class="label">GLORY HOLE</text>
+</svg>

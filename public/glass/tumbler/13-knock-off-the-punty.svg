@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="plate" width="300" height="205" viewBox="0 0 300 205" role="img" aria-labelledby="glass-step-13-title" aria-describedby="glass-step-13-desc">
+  <title id="glass-step-13-title">Knock off the punty</title>
+  <desc id="glass-step-13-desc">The punty lifts away from the base of the inverted tumbler, leaving a small punty mark. The rim faces the receiving surface.</desc>
+  <style>
+  .ink,.tool,.metal,.shade,.dark,.glass,.glass-core,.paper,.hand,.sleeve,.heat,.steel,.bow {stroke:#2c2b26;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .ink,.steel-line,.fine,.shine,.motion,.leader,.context {fill:none}
+  .tool,.paper,.cavity {fill:#f7f3eb}
+  .metal {fill:#b8b0a2}
+  .shade {fill:#d8d1c3}
+  .dark {fill:#775041}
+  .glass {fill:#d9a17d}
+  .glass-core {fill:#e4a676;stroke:#a26443;stroke-width:1.1}
+  .heat {fill:#e9c6ad;stroke:#9a6753}
+  .hand {fill:#e7c7ad}
+  .sleeve {fill:#b0a798}
+  .steel {fill:#c6c7c3;stroke-width:1.5}
+  .bow {fill:#8d918e;stroke-width:1.5}
+  .steel-line {stroke:#767d79;stroke-width:.9;stroke-linecap:round}
+  .fine,.shine,.motion,.leader,.context,.cavity {stroke-linecap:round;stroke-linejoin:round}
+  .fine,.shine {stroke:#795e4b;stroke-width:1.05}
+  .cavity {stroke:#795e4b;stroke-width:1.1}
+  .motion {stroke:#914b30;stroke-width:1.55}
+  .leader {stroke:#61574a;stroke-width:1}
+  .context {stroke:#a39887;stroke-width:1.25}
+  .label {fill:#534a3d;font:700 9.5px Arial,Helvetica,sans-serif;letter-spacing:.075em}
+</style>
+  <defs>
+    <linearGradient id="glass-step-13-heat" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#c78772"/><stop offset="1" stop-color="#995241"/></linearGradient>
+
+  </defs>
+  <path d="M0 0h300v205H0Z" fill="#eae7de"/>
+      <path class="metal" d="M143 26h8v53h-8Z"/>
+      <path class="glass" style="fill:url(#glass-step-13-heat)" d="M141 80h12l-2 5h-8Z"/>
+      <path class="glass" style="fill:url(#glass-step-13-heat)" d="M111 152l6-43q2-14 30-14 28 0 30 14l6 43Z"/>
+      <ellipse class="glass" style="fill:url(#glass-step-13-heat)" cx="147" cy="152" rx="36" ry="10"/>
+      <ellipse class="shade" cx="147" cy="151" rx="28" ry="6"/>
+      <path class="shine" d="m124 115-4 23m11-22-3 22"/>
+      <path class="motion" d="M161 88V61m0 0-4 6m4-6 4 6"/>
+      <path class="context" d="M84 170h127m-104 6h81"/>
+      <path class="leader" d="M199 78h-16l-33 17"/>
+      <text x="204" y="81" class="label">PUNTY MARK</text>
+</svg>

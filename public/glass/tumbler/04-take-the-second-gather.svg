@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="plate" width="300" height="205" viewBox="0 0 300 205" role="img" aria-labelledby="glass-step-04-title" aria-describedby="glass-step-04-desc">
+  <title id="glass-step-04-title">Take the second gather</title>
+  <desc id="glass-step-04-desc">Cutaway: the small air cavity remains inside the first gather while a hatched, hotter layer wraps around it in the furnace.</desc>
+  <style>
+  .ink,.tool,.metal,.shade,.dark,.glass,.glass-core,.paper,.hand,.sleeve,.heat,.steel,.bow {stroke:#2c2b26;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .ink,.steel-line,.fine,.shine,.motion,.leader,.context {fill:none}
+  .tool,.paper,.cavity {fill:#f7f3eb}
+  .metal {fill:#b8b0a2}
+  .shade {fill:#d8d1c3}
+  .dark {fill:#775041}
+  .glass {fill:#d9a17d}
+  .glass-core {fill:#e4a676;stroke:#a26443;stroke-width:1.1}
+  .heat {fill:#e9c6ad;stroke:#9a6753}
+  .hand {fill:#e7c7ad}
+  .sleeve {fill:#b0a798}
+  .steel {fill:#c6c7c3;stroke-width:1.5}
+  .bow {fill:#8d918e;stroke-width:1.5}
+  .steel-line {stroke:#767d79;stroke-width:.9;stroke-linecap:round}
+  .fine,.shine,.motion,.leader,.context,.cavity {stroke-linecap:round;stroke-linejoin:round}
+  .fine,.shine {stroke:#795e4b;stroke-width:1.05}
+  .cavity {stroke:#795e4b;stroke-width:1.1}
+  .motion {stroke:#914b30;stroke-width:1.55}
+  .leader {stroke:#61574a;stroke-width:1}
+  .context {stroke:#a39887;stroke-width:1.25}
+  .label {fill:#534a3d;font:700 9.5px Arial,Helvetica,sans-serif;letter-spacing:.075em}
+</style>
+  <defs>
+    <linearGradient id="glass-step-04-heat" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#fff8ce"/><stop offset="1" stop-color="#f1b753"/></linearGradient>
+    <pattern id="glass-step-04-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(33)"><rect width="5" height="5" fill="#fff8ce"/><path d="M0 0v5" stroke="#9a6144" stroke-width="1" opacity=".7"/></pattern>
+  </defs>
+  <path d="M0 0h300v205H0Z" fill="#ede5d9"/>
+      <path class="tool" d="M123 174v-54a73 73 0 0 1 146 0v54Z"/>
+      <path class="shade" d="M139 167v-48a57 57 0 0 1 114 0v48Z"/>
+      <path class="glass" style="fill:url(#glass-step-04-heat)" d="M139 151q19-5 36 0t46 0 32 0v16H139Z"/>
+      <path class="ink" d="M116 174h159m-151-38h14m115 0h15m-128-63 11 9m91 0 11-9m-57-26v15"/>
+      <path class="tool" d="M23 118h126v10H23"/>
+      <path class="glass" style="fill:url(#glass-step-04-hatch)" d="M148 118q16-2 23-13 12-14 29-14 35 0 35 33t-35 33q-19 0-31-16-9-11-21-13Z"/>
+      <path class="glass-core" d="M149 121q14-2 24-12 10-10 26-10 26 0 26 25t-26 25q-17 0-27-11-10-10-23-13Z"/>
+      <path class="cavity" d="M143 121h9q11-1 22-8 8-5 18-5 15 0 15 16t-15 16q-10 0-18-6-11-8-22-8h-9"/>
+      <path class="leader" d="M123 74h35l29 41m-76 66h41l29-28"/>
+      <text x="16" y="78" class="label">STARTER BUBBLE</text>
+      <text x="16" y="185" class="label">SECOND GATHER</text>
+</svg>
