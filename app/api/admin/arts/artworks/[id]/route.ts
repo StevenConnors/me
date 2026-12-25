@@ -5,6 +5,7 @@ import { PUBLIC_CACHE_TAGS, revalidatePublicTags } from '@/lib/cache/public-data
 import { ArtsRepository, ArtEditConflictError } from '@/lib/arts/repository';
 import { ArtworkAuthorPatchSchema } from '@/lib/arts/schemas';
 import { apiError, requireAuthorApi } from '@/lib/http/admin-api';
+import { MediaRepository } from '@/lib/media/repository';
 
 export const runtime = 'nodejs';
 
@@ -27,7 +28,23 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
   try {
     const { id } = await context.params;
-    const artwork = await (await ArtsRepository.connect()).updateArtwork(id, parsed.data);
+    const artsRepository = await ArtsRepository.connect();
+    if (parsed.data.status === 'published') {
+      const current = await artsRepository.findArtworkById(id);
+      if (!current) return apiError('ARTWORK_NOT_FOUND', 'This artwork no longer exists', 404);
+      const primaryPhoto = current.photos.find((photo) => photo.role === 'primary');
+      const primaryAsset = primaryPhoto
+        ? await (await MediaRepository.connect()).findById(primaryPhoto.mediaAssetId)
+        : null;
+      if (!primaryAsset || primaryAsset.status !== 'ready' || primaryAsset.resourceType !== 'image') {
+        return apiError(
+          'PRIMARY_PHOTO_NOT_READY',
+          'The primary photo must be a ready image before this artwork can be published',
+          409,
+        );
+      }
+    }
+    const artwork = await artsRepository.updateArtwork(id, parsed.data);
     if (!artwork) return apiError('ARTWORK_NOT_FOUND', 'This artwork no longer exists', 404);
     revalidatePublicTags(PUBLIC_CACHE_TAGS.arts);
     return NextResponse.json({ artwork });

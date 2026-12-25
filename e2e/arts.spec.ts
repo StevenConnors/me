@@ -12,6 +12,7 @@ const DraftResponseSchema = z.object({
   createdArtworkIds: z.array(z.string()),
   skippedClientKeys: z.array(z.string()),
 });
+const ApiErrorSchema = z.object({ error: z.object({ message: z.string() }) });
 const ReviewResponseSchema = z.object({
   artworks: z.array(z.object({
     _id: z.string(),
@@ -502,6 +503,115 @@ test('the author can review, publish, and view verified artwork while unverified
     });
   } finally {
     await db.collection<ArtsTestRecord>('artworks').deleteMany({ artistSlug });
+    await db.collection<ArtsTestRecord>('artists').deleteMany({ _id: artistSlug });
+    await db.collection<ArtsTestRecord>('art_photos').deleteMany({ _id: { $in: photoIds } });
+    await db.collection<ArtsTestRecord>('media_assets').deleteMany({ _id: { $in: mediaIds } });
+    await mongo.close();
+  }
+});
+
+test('publishing requires a ready image primary photo and leaves invalid drafts unchanged', async ({ page, request }) => {
+  test.setTimeout(120_000);
+  const mongo = new MongoClient(
+    process.env.E2E_MONGODB_URI ?? 'mongodb://127.0.0.1:27018/journey_editor_e2e',
+    { serverSelectionTimeoutMS: 10_000 },
+  );
+  await mongo.connect();
+  const db = mongo.db();
+  const suffix = new ObjectId().toHexString();
+  const artistSlug = `arts-primary-${suffix}`;
+  const artworkSlug = `${artistSlug}-work`;
+  const clientKey = `arts-primary-${suffix}`;
+  const photoIds: string[] = [];
+  const mediaIds: string[] = [];
+
+  try {
+    const primary = await uploadPhoto(
+      request,
+      `${suffix}-primary.png`,
+      Buffer.concat([sampleImage, Buffer.from(`primary-${suffix}`)]),
+    );
+    expect(primary.response.status()).toBe(201);
+    photoIds.push(primary.body.photoId);
+    mediaIds.push(primary.body.mediaAssetId);
+    const label = await uploadPhoto(
+      request,
+      `${suffix}-label.png`,
+      Buffer.concat([sampleImage, Buffer.from(`label-${suffix}`)]),
+    );
+    expect(label.response.status()).toBe(201);
+    photoIds.push(label.body.photoId);
+    mediaIds.push(label.body.mediaAssetId);
+
+    const drafts = await request.post('/api/admin/arts/drafts', {
+      headers: auth,
+      data: {
+        artists: [{ slug: artistSlug, name: 'Primary Photo Artist', sortName: 'Primary Photo Artist' }],
+        artworks: [{
+          slug: artworkSlug,
+          clientKey,
+          artistSlug,
+          title: 'Primary Photo Artwork',
+          photos: [
+            { mediaAssetId: primary.body.mediaAssetId, role: 'primary' },
+            { mediaAssetId: label.body.mediaAssetId, role: 'label' },
+          ],
+          labelText: 'Primary Photo Label',
+          evidence: {
+            tier: 'label',
+            sources: [],
+          },
+        }],
+        processedPhotoIds: photoIds,
+        ignoredPhotoIds: [],
+      },
+    });
+    expect(drafts.status()).toBe(200);
+    const draftResult = DraftResponseSchema.parse(await drafts.json());
+    const artworkId = draftResult.createdArtworkIds[0];
+    if (!artworkId) throw new Error('The primary-photo draft was not created');
+
+    const primaryAsset = await db.collection<ArtsTestRecord>('media_assets').findOne({
+      _id: primary.body.mediaAssetId,
+    });
+    if (!primaryAsset) throw new Error('The primary media asset was not stored');
+
+    const expectRejectedPublish = async () => {
+      const response = await page.request.patch(`/api/admin/arts/artworks/${artworkId}`, {
+        data: { status: 'published' },
+      });
+      expect(response.status()).toBe(409);
+      const error = ApiErrorSchema.parse(await response.json());
+      expect(error.error.message).toMatch(/primary photo.*ready image/i);
+      const storedArtwork = await db.collection<ArtsTestRecord>('artworks').findOne({ _id: artworkId });
+      expect(storedArtwork?.status).toBe('draft');
+    };
+
+    await db.collection<ArtsTestRecord>('media_assets').updateOne(
+      { _id: primary.body.mediaAssetId },
+      { $set: { status: 'pending' } },
+    );
+    await expectRejectedPublish();
+    await db.collection<ArtsTestRecord>('media_assets').updateOne(
+      { _id: primary.body.mediaAssetId },
+      { $set: { status: 'ready' } },
+    );
+
+    await db.collection<ArtsTestRecord>('media_assets').updateOne(
+      { _id: primary.body.mediaAssetId },
+      { $set: { resourceType: 'video' } },
+    );
+    await expectRejectedPublish();
+    await db.collection<ArtsTestRecord>('media_assets').updateOne(
+      { _id: primary.body.mediaAssetId },
+      { $set: { resourceType: 'image' } },
+    );
+
+    await db.collection<ArtsTestRecord>('media_assets').deleteOne({ _id: primary.body.mediaAssetId });
+    await expectRejectedPublish();
+    await db.collection<ArtsTestRecord>('media_assets').insertOne(primaryAsset);
+  } finally {
+    await db.collection<ArtsTestRecord>('artworks').deleteMany({ clientKey });
     await db.collection<ArtsTestRecord>('artists').deleteMany({ _id: artistSlug });
     await db.collection<ArtsTestRecord>('art_photos').deleteMany({ _id: { $in: photoIds } });
     await db.collection<ArtsTestRecord>('media_assets').deleteMany({ _id: { $in: mediaIds } });
