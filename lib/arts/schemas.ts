@@ -52,6 +52,17 @@ export const ArtistInputSchema = z.object({
 }).strict();
 export type ArtistInput = z.infer<typeof ArtistInputSchema>;
 
+export const ArtistAuthorPatchSchema = z.object({
+  name: nonEmptyString.max(200).optional(),
+  sortName: nonEmptyString.max(200).optional(),
+  bio: z.string().trim().max(4_000).nullable().optional(),
+  nationality: nonEmptyString.max(120).nullable().optional(),
+  birthYear: z.number().int().min(0).max(3000).nullable().optional(),
+  deathYear: z.number().int().min(0).max(3000).nullable().optional(),
+  sourceUrls: z.array(httpsUrl).max(100).optional(),
+}).strict().refine((patch) => Object.keys(patch).length > 0, 'At least one artist field must be updated');
+export type ArtistAuthorPatch = z.infer<typeof ArtistAuthorPatchSchema>;
+
 export const ArtworkPhotoSchema = z.object({
   mediaAssetId: nonEmptyString,
   role: z.enum(['primary', 'detail', 'label', 'wall-text']),
@@ -104,6 +115,25 @@ const artworkContentSchema = z.object({
   devinSessionUrl: z.string().url().optional(),
 }).strict();
 
+export const ArtworkStatusSchema = z.enum(['draft', 'published', 'rejected']);
+
+export const ArtworkAuthorPatchSchema = z.object({
+  title: nonEmptyString.max(300).optional(),
+  year: z.string().trim().max(120).nullable().optional(),
+  medium: z.string().trim().max(500).nullable().optional(),
+  dimensions: z.string().trim().max(200).nullable().optional(),
+  venue: venueSchema.nullable().optional(),
+  exhibition: exhibitionSchema.nullable().optional(),
+  viewedOn: z.string().date().nullable().optional(),
+  labelText: z.string().trim().max(10_000).nullable().optional(),
+  wallTextExcerpt: z.string().trim().max(10_000).nullable().optional(),
+  summary: z.string().trim().max(1_200).nullable().optional(),
+  personalNote: z.string().trim().max(4_000).nullable().optional(),
+  devinSessionUrl: z.string().url().nullable().optional(),
+  status: z.enum(['published', 'rejected']).optional(),
+}).strict().refine((patch) => Object.keys(patch).length > 0, 'At least one artwork field must be updated');
+export type ArtworkAuthorPatch = z.infer<typeof ArtworkAuthorPatchSchema>;
+
 function refineArtwork(
   artwork: z.infer<typeof artworkContentSchema> & { status?: 'draft' | 'published' | 'rejected' },
   context: z.RefinementCtx,
@@ -153,7 +183,7 @@ function refineArtwork(
 
 export const ArtworkSchema = artworkContentSchema.extend({
   _id: nonEmptyString,
-  status: z.enum(['draft', 'published', 'rejected']),
+  status: ArtworkStatusSchema,
   createdBy: z.enum(['devin', 'author']),
   createdAt: z.date(),
   updatedAt: z.date(),

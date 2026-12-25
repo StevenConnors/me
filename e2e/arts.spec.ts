@@ -12,6 +12,28 @@ const DraftResponseSchema = z.object({
   createdArtworkIds: z.array(z.string()),
   skippedClientKeys: z.array(z.string()),
 });
+const ReviewResponseSchema = z.object({
+  artworks: z.array(z.object({
+    _id: z.string(),
+    slug: z.string(),
+    artistSlug: z.string(),
+    title: z.string(),
+    status: z.enum(['draft', 'published', 'rejected']),
+    photos: z.array(z.object({
+      mediaAssetId: z.string(),
+      role: z.enum(['primary', 'detail', 'label', 'wall-text']),
+      imageUrl: z.string(),
+    })),
+    evidence: z.object({
+      tier: z.enum(['label', 'visual-match', 'unverified']),
+      sources: z.array(z.object({ url: z.string(), title: z.string() }).passthrough()),
+    }),
+    artist: z.object({
+      name: z.string(),
+      sortName: z.string(),
+    }).passthrough().nullable(),
+  })),
+});
 const InboxResponseSchema = z.object({
   photos: z.array(z.object({
     photoId: z.string(),
@@ -195,6 +217,186 @@ test('art import deduplicates uploads and drafts, then removes processed and ign
     await db.collection<ArtsTestRecord>('artists').deleteMany({ _id: artistSlug });
     await db.collection<ArtsTestRecord>('art_photos').deleteMany({ _id: { $in: uploadedPhotoIds } });
     await db.collection<ArtsTestRecord>('media_assets').deleteMany({ _id: { $in: uploadedMediaIds } });
+    await mongo.close();
+  }
+});
+
+test('the author can review, publish, and view verified artwork while unverified work stays private', async ({ page, request }) => {
+  test.setTimeout(120_000);
+  const mongo = new MongoClient(
+    process.env.E2E_MONGODB_URI ?? 'mongodb://127.0.0.1:27018/journey_editor_e2e',
+    { serverSelectionTimeoutMS: 10_000 },
+  );
+  await mongo.connect();
+  const db = mongo.db();
+  const suffix = new ObjectId().toHexString();
+  const artistSlug = `arts-review-${suffix}`;
+  const artworkSlug = `${artistSlug}-verified`;
+  const clientKey = `arts-review-${suffix}`;
+  const photoIds: string[] = [];
+  const mediaIds: string[] = [];
+  const pageErrors: string[] = [];
+  const consoleErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') consoleErrors.push(message.text());
+  });
+
+  try {
+    const primary = await uploadPhoto(request, `${suffix}-primary.png`, sampleImage, '2025-05-10T12:30:00.000Z');
+    expect(primary.response.status()).toBe(201);
+    photoIds.push(primary.body.photoId);
+    mediaIds.push(primary.body.mediaAssetId);
+    const label = await uploadPhoto(
+      request,
+      `${suffix}-label.png`,
+      Buffer.concat([sampleImage, Buffer.from(`label-${suffix}`)]),
+      '2025-05-10T12:30:00.000Z',
+    );
+    expect(label.response.status()).toBe(201);
+    photoIds.push(label.body.photoId);
+    mediaIds.push(label.body.mediaAssetId);
+    const unverifiedPhoto = await uploadPhoto(
+      request,
+      `${suffix}-unverified.png`,
+      Buffer.concat([sampleImage, Buffer.from(`unverified-${suffix}`)]),
+      '2025-05-10T12:30:00.000Z',
+    );
+    expect(unverifiedPhoto.response.status()).toBe(201);
+    photoIds.push(unverifiedPhoto.body.photoId);
+    mediaIds.push(unverifiedPhoto.body.mediaAssetId);
+
+    const drafts = await request.post('/api/admin/arts/drafts', {
+      headers: auth,
+      data: {
+        artists: [{ slug: artistSlug, name: 'Arts Review Artist', sortName: 'Arts Review Artist' }],
+        artworks: [
+          {
+            slug: artworkSlug,
+            clientKey,
+            artistSlug,
+            title: 'Verified Arts Review Work',
+            photos: [
+              { mediaAssetId: primary.body.mediaAssetId, role: 'primary' },
+              { mediaAssetId: label.body.mediaAssetId, role: 'label' },
+            ],
+            labelText: 'Verified Arts Review Label',
+            evidence: {
+              tier: 'label',
+              sources: [{ url: 'https://museum.example/arts-review', title: 'Arts Review Museum Record', kind: 'museum' }],
+            },
+          },
+          {
+            slug: `${artistSlug}-unverified`,
+            clientKey: `${clientKey}-unverified`,
+            artistSlug,
+            title: 'Unverified Arts Review Work',
+            photos: [{ mediaAssetId: unverifiedPhoto.body.mediaAssetId, role: 'primary' }],
+            evidence: { tier: 'unverified', sources: [] },
+          },
+        ],
+        processedPhotoIds: photoIds,
+        ignoredPhotoIds: [],
+      },
+    });
+    expect(drafts.status()).toBe(200);
+    const draftResult = DraftResponseSchema.parse(await drafts.json());
+    expect(draftResult.createdArtworkIds).toHaveLength(2);
+
+    const reviewList = await page.request.get('/api/admin/arts/artworks?status=draft');
+    expect(reviewList.status()).toBe(200);
+    const reviewResponse = ReviewResponseSchema.parse(await reviewList.json());
+    expect(reviewResponse.artworks).toHaveLength(2);
+    const verified = reviewResponse.artworks.find((artwork) => artwork.slug === artworkSlug);
+    const unverified = reviewResponse.artworks.find((artwork) => artwork.slug === `${artistSlug}-unverified`);
+    expect(verified).toBeDefined();
+    expect(unverified).toBeDefined();
+    if (!verified || !unverified) throw new Error('The draft review list omitted a submitted artwork');
+
+    const blockedPublish = await page.request.patch(`/api/admin/arts/artworks/${unverified._id}`, {
+      data: { status: 'published' },
+    });
+    expect(blockedPublish.status()).toBe(400);
+
+    const artistUpdate = await page.request.patch(`/api/admin/arts/artists/${artistSlug}`, {
+      data: { name: 'Author-edited Arts Artist', sortName: 'Author-edited Arts Artist', bio: 'Author-written biography.' },
+    });
+    expect(artistUpdate.status()).toBe(200);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/admin/arts');
+    await expect(page.getByRole('heading', { name: 'Arts review', level: 1 })).toBeVisible({ timeout: 30_000 });
+    const verifiedCard = page.getByRole('article', { name: 'Verified Arts Review Work', exact: true });
+    const unverifiedCard = page.getByRole('article', { name: 'Unverified Arts Review Work', exact: true });
+    await expect(verifiedCard.getByRole('img', { name: /primary photo/i })).toBeVisible();
+    await expect(verifiedCard.getByRole('img', { name: /label photo/i })).toBeVisible();
+    await expect(unverifiedCard.getByRole('button', { name: 'Publish' })).toBeDisabled();
+    await expect(page.getByRole('link', { name: 'Arts' })).toBeVisible();
+
+    const updatedTitle = 'Author-corrected Arts Review Work';
+    await verifiedCard.getByRole('textbox', { name: 'Artwork title' }).fill(updatedTitle);
+    await verifiedCard.getByRole('button', { name: 'Save artwork' }).click();
+    await expect(verifiedCard.getByRole('textbox', { name: 'Artwork title' })).toHaveValue(updatedTitle);
+
+    const updatedReview = ReviewResponseSchema.parse(await (await page.request.get(
+      '/api/admin/arts/artworks?status=draft',
+    )).json());
+    const savedArtwork = updatedReview.artworks.find((artwork) => artwork._id === verified._id);
+    expect(savedArtwork?.title).toBe(updatedTitle);
+    expect(savedArtwork?.evidence).toEqual(verified.evidence);
+    expect(savedArtwork?.artist).toMatchObject({ name: 'Author-edited Arts Artist' });
+
+    await verifiedCard.getByRole('button', { name: 'Publish' }).click();
+    await expect(page.getByRole('article', { name: updatedTitle })).toHaveCount(0);
+    await unverifiedCard.getByRole('button', { name: 'Reject' }).click();
+    await expect(page.getByRole('article', { name: 'Unverified Arts Review Work' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Rejected' }).click();
+    await expect(page.getByRole('article', { name: 'Unverified Arts Review Work' })).toBeVisible();
+    await page.getByRole('button', { name: 'Published' }).click();
+    await expect(page.getByRole('article', { name: updatedTitle })).toBeVisible();
+
+    await page.goto('/arts');
+    await expect(page.getByRole('heading', { name: 'Arts', level: 1 })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('heading', { name: 'Author-edited Arts Artist', level: 2 })).toBeVisible();
+    await expect(page.getByRole('link', { name: updatedTitle })).toBeVisible();
+    await expect(page.getByText('Unverified Arts Review Work')).toHaveCount(0);
+    await expect(page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Arts' })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+    await page.getByRole('link', { name: updatedTitle }).click();
+    await expect(page.getByRole('heading', { name: updatedTitle, level: 1 })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('Verified Arts Review Label')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Arts Review Museum Record' })).toHaveAttribute(
+      'href',
+      'https://museum.example/arts-review',
+    );
+    const detailText = await page.locator('body').innerText();
+    expect(detailText).not.toContain('48.8606');
+    expect(detailText).not.toContain('2.3376');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(pageErrors).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+
+    await test.info().attach('e2e-fixture-arts-review.json', {
+      body: JSON.stringify({
+        publishedSlug: artworkSlug,
+        publishedTitle: updatedTitle,
+        artist: 'Author-edited Arts Artist',
+        evidenceTier: savedArtwork?.evidence.tier,
+        unverifiedPublishStatus: blockedPublish.status(),
+        publicDetailContainsGps: /48\.8606|2\.3376/.test(detailText),
+      }, null, 2),
+      contentType: 'application/json',
+    });
+    await test.info().attach('e2e-fixture-arts-review.png', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    });
+  } finally {
+    await db.collection<ArtsTestRecord>('artworks').deleteMany({ artistSlug });
+    await db.collection<ArtsTestRecord>('artists').deleteMany({ _id: artistSlug });
+    await db.collection<ArtsTestRecord>('art_photos').deleteMany({ _id: { $in: photoIds } });
+    await db.collection<ArtsTestRecord>('media_assets').deleteMany({ _id: { $in: mediaIds } });
     await mongo.close();
   }
 });
