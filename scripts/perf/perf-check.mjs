@@ -9,7 +9,15 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
 import { chromium } from "@playwright/test";
 import sharp from "sharp";
-import { fixtureCloud, fixtureDatabase, fixtureImage, fixtureJourney, fixturePhoto } from "./fixtures.mjs";
+import {
+  fixtureArtwork,
+  fixtureArtworkSlug,
+  fixtureCloud,
+  fixtureDatabase,
+  fixtureImage,
+  fixtureJourney,
+  fixturePhoto,
+} from "./fixtures.mjs";
 import { withFixtureServer } from "./owned-server.mjs";
 import { assertMeasurementIdentity, assertSample } from "./sample-guard.mjs";
 
@@ -89,6 +97,22 @@ async function missingFixture(page, route) {
   if (route === "/travel" && !await page.getByRole("list", { name: "Visited places" })
     .getByRole("link", { name: fixtureJourney, exact: true }).isVisible()) {
     return "visited place with the fixture journey";
+  }
+  if (route === "/arts" || route === `/arts/${fixtureArtworkSlug}`) {
+    const artwork = page.locator("main img").first();
+    const image = await artwork.evaluate((element) => ({
+      alt: element.getAttribute("alt") ?? "",
+      loaded: element.complete && element.naturalWidth > 0,
+    }));
+    if (!await artwork.isVisible() || !image.loaded || !image.alt.startsWith(fixtureArtwork)) {
+      return "loaded fixture artwork image";
+    }
+    if (route === "/arts" && !await page.getByRole("link", { name: fixtureArtwork, exact: true }).isVisible()) {
+      return "published fixture artwork";
+    }
+    if (route !== "/arts" && !await page.getByRole("heading", { name: fixtureArtwork, exact: true }).isVisible()) {
+      return "fixture artwork detail";
+    }
   }
   return "";
 }
@@ -185,7 +209,8 @@ async function run() {
   if (!Number.isInteger(port) || port < 1 || port > 65535 || !Number.isInteger(runs) || runs < 1 || !PROFILES[profile] || (width !== undefined && (!Number.isInteger(width) || width < 1))) {
     throw new Error("Refusing to compare: invalid port, runs, profile, or width");
   }
-  if (!routes.length || (appDir && routes.some((route) => !["/", "/photos", "/travel"].includes(route)))) {
+  const fixtureRoutes = ["/", "/photos", "/travel", "/arts", `/arts/${fixtureArtworkSlug}`];
+  if (!routes.length || (appDir && routes.some((route) => !fixtureRoutes.includes(route)))) {
     throw new Error("Refusing to compare: no fixture check for the requested routes");
   }
   const browser = await chromium.launch();

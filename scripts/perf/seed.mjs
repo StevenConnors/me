@@ -1,6 +1,13 @@
 import { stat } from 'node:fs/promises';
 import { MongoClient, ObjectId } from 'mongodb';
-import { fixtureDatabase, fixtureImage, fixtureJourney, fixturePhoto } from './fixtures.mjs';
+import {
+  fixtureArtwork,
+  fixtureArtworkSlug,
+  fixtureDatabase,
+  fixtureImage,
+  fixtureJourney,
+  fixturePhoto,
+} from './fixtures.mjs';
 
 if (process.env.MONGODB_URI !== fixtureDatabase) {
   throw new Error(`Refusing to seed outside the disposable database: ${fixtureDatabase}`);
@@ -51,7 +58,37 @@ try {
     _id: 'travel', schemaVersion: 1, version: 1, updatedAt: now,
     selections: { countries: ['JP', 'FR'], usStates: [], japanPrefectures: [] },
   });
-  console.log('Seeded benchmark fixtures for Home, Photos and Travel.');
+  await put('artists', {
+    _id: 'ux-performance-artist',
+    name: 'UX Performance Artist',
+    sortName: 'UX Performance Artist',
+    sourceUrls: [],
+    createdBy: 'author',
+    createdAt: now,
+    updatedAt: now,
+  });
+  await put('artworks', {
+    _id: id(6),
+    slug: fixtureArtworkSlug,
+    clientKey: fixtureArtworkSlug,
+    artistSlug: 'ux-performance-artist',
+    title: fixtureArtwork,
+    photos: [
+      { mediaAssetId: mediaId, role: 'primary' },
+      { mediaAssetId: mediaId, role: 'label' },
+    ],
+    labelText: 'Performance fixture label.',
+    evidence: {
+      tier: 'label',
+      sources: [{ url: 'https://museum.example/performance', title: 'Performance fixture record', kind: 'museum' }],
+    },
+    status: 'published',
+    createdBy: 'author',
+    createdAt: now,
+    updatedAt: now,
+    publishedAt: now,
+  });
+  console.log('Seeded benchmark fixtures for Home, Photos, Travel and Arts.');
 } finally {
   await client.close();
 }

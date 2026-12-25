@@ -37,7 +37,9 @@ const sections = [
   { key: 'photos', href: '/photos', label: 'Photos' },
   { key: 'travel', href: '/travel', label: 'Travel' },
   { key: 'glass', href: '/glass', label: 'Glass' },
+  { key: 'arts', href: '/arts', label: 'Arts' },
 ] as const;
+const footerSections = sections.filter((section) => section.key !== 'arts');
 const workUrl = 'https://www.linkedin.com/in/steven-connors/';
 
 type HeldPlacesSection = (typeof sections)[number]['key'];
@@ -63,7 +65,7 @@ export function HeldPlacesFooter() {
     <footer className={styles.footer}>
       <p><Link className={styles.identity} href="/">佑治</Link> Travel stories and photography by Yuji.</p>
       <nav aria-label="Footer navigation" className={styles.footerLinks}>
-        {sections.map((section) => <Link href={section.href} key={section.key}>{section.label}</Link>)}
+        {footerSections.map((section) => <Link href={section.href} key={section.key}>{section.label}</Link>)}
         <a href={workUrl} rel="noopener noreferrer" target="_blank">Work<span aria-hidden="true"> ↗</span><span className={styles.visuallyHidden}> (LinkedIn, opens in a new tab)</span></a>
       </nav>
     </footer>

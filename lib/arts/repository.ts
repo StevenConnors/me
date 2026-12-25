@@ -6,12 +6,16 @@ import { getArtsCollections } from '@/lib/db/collections';
 import { MediaAssetSchema, type MediaAsset } from '@/lib/media/schemas';
 import {
   ArtPhotoSchema,
+  ArtistAuthorPatchSchema,
   ArtistInputSchema,
   ArtistSchema,
+  ArtworkAuthorPatchSchema,
   ArtworkSchema,
+  type ArtistAuthorPatch,
   type ArtPhoto,
   type Artist,
   type ArtistInput,
+  type ArtworkAuthorPatch,
   type Artwork,
   type ArtworkDraftInput,
 } from '@/lib/arts/schemas';
@@ -33,6 +37,15 @@ export class ArtSlugConflictError extends Error {
   constructor(readonly slug: string) {
     super(`An artwork with slug ${slug} already exists`);
     this.name = 'ArtSlugConflictError';
+  }
+}
+
+export class ArtEditConflictError extends Error {
+  readonly code = 'ART_EDIT_CONFLICT';
+
+  constructor(readonly recordType: 'artist' | 'artwork') {
+    super(`This ${recordType} changed in another session`);
+    this.name = 'ArtEditConflictError';
   }
 }
 
@@ -131,6 +144,54 @@ export class ArtsRepository {
     return photos.map((photo) => ArtPhotoSchema.parse(photo));
   }
 
+  async listArtworksByStatus(status: Artwork['status']): Promise<Artwork[]> {
+    const artworks = await this.artworks.find({ status })
+      .sort({ updatedAt: -1, _id: 1 })
+      .toArray();
+    return artworks.map((artwork) => ArtworkSchema.parse(artwork));
+  }
+
+  async findArtworkById(id: string): Promise<Artwork | null> {
+    const artwork = await this.artworks.findOne({ _id: id });
+    return artwork ? ArtworkSchema.parse(artwork) : null;
+  }
+
+  async updateArtwork(id: string, unparsedPatch: ArtworkAuthorPatch): Promise<Artwork | null> {
+    const patch = ArtworkAuthorPatchSchema.parse(unparsedPatch);
+    const current = await this.findArtworkById(id);
+    if (!current) return null;
+
+    const now = new Date();
+    const artwork = ArtworkSchema.parse(omitUndefinedFields({
+      ...current,
+      title: patch.title ?? current.title,
+      year: patch.year === null ? undefined : patch.year ?? current.year,
+      medium: patch.medium === null ? undefined : patch.medium ?? current.medium,
+      dimensions: patch.dimensions === null ? undefined : patch.dimensions ?? current.dimensions,
+      venue: patch.venue === null ? undefined : patch.venue ?? current.venue,
+      exhibition: patch.exhibition === null ? undefined : patch.exhibition ?? current.exhibition,
+      viewedOn: patch.viewedOn === null ? undefined : patch.viewedOn ?? current.viewedOn,
+      labelText: patch.labelText === null ? undefined : patch.labelText ?? current.labelText,
+      wallTextExcerpt: patch.wallTextExcerpt === null ? undefined : patch.wallTextExcerpt ?? current.wallTextExcerpt,
+      summary: patch.summary === null ? undefined : patch.summary ?? current.summary,
+      personalNote: patch.personalNote === null ? undefined : patch.personalNote ?? current.personalNote,
+      devinSessionUrl: patch.devinSessionUrl === null ? undefined : patch.devinSessionUrl ?? current.devinSessionUrl,
+      status: patch.status ?? current.status,
+      updatedAt: now,
+      publishedAt: patch.status === 'published'
+        ? now
+        : patch.status === 'rejected'
+          ? undefined
+          : current.publishedAt,
+    }));
+    const result = await this.artworks.replaceOne(
+      { _id: id, updatedAt: current.updatedAt },
+      artwork,
+    );
+    if (result.matchedCount === 0) throw new ArtEditConflictError('artwork');
+    return artwork;
+  }
+
   async findPhotoById(id: string): Promise<ArtPhoto | null> {
     const photo = await this.artPhotos.findOne({ _id: id });
     return photo ? ArtPhotoSchema.parse(photo) : null;
@@ -177,6 +238,31 @@ export class ArtsRepository {
     if (!clientKeys.length) return [];
     const artworks = await this.artworks.find({ clientKey: { $in: Array.from(new Set(clientKeys)) } }).toArray();
     return artworks.map((artwork) => ArtworkSchema.parse(artwork));
+  }
+
+  async updateArtist(slug: string, unparsedPatch: ArtistAuthorPatch): Promise<Artist | null> {
+    const patch = ArtistAuthorPatchSchema.parse(unparsedPatch);
+    const current = await this.findArtistBySlug(slug);
+    if (!current) return null;
+
+    const artist = ArtistSchema.parse(omitUndefinedFields({
+      ...current,
+      name: patch.name ?? current.name,
+      sortName: patch.sortName ?? current.sortName,
+      bio: patch.bio === null ? undefined : patch.bio ?? current.bio,
+      nationality: patch.nationality === null ? undefined : patch.nationality ?? current.nationality,
+      birthYear: patch.birthYear === null ? undefined : patch.birthYear ?? current.birthYear,
+      deathYear: patch.deathYear === null ? undefined : patch.deathYear ?? current.deathYear,
+      sourceUrls: patch.sourceUrls ?? current.sourceUrls,
+      createdBy: 'author',
+      updatedAt: new Date(),
+    }));
+    const result = await this.artists.replaceOne(
+      { _id: slug, updatedAt: current.updatedAt },
+      artist,
+    );
+    if (result.matchedCount === 0) throw new ArtEditConflictError('artist');
+    return artist;
   }
 
   async upsertAgentArtist(unparsedInput: ArtistInput): Promise<Artist> {

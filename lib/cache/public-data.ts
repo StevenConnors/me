@@ -10,6 +10,7 @@ export const PUBLIC_CACHE_TAGS = {
   photos: 'public:photos',
   travel: 'public:travel',
   glass: 'public:glass',
+  arts: 'public:arts',
 } as const;
 
 export type PublicCacheTag = (typeof PUBLIC_CACHE_TAGS)[keyof typeof PUBLIC_CACHE_TAGS];

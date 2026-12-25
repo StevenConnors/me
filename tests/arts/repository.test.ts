@@ -12,6 +12,9 @@ class DuplicateKeyError extends Error {
 function recordMatches(record: Record<string, unknown>, filter: Record<string, unknown>): boolean {
   return Object.entries(filter).every(([key, condition]) => {
     const value = record[key];
+    if (value instanceof Date && condition instanceof Date) {
+      return value.getTime() === condition.getTime();
+    }
     if (typeof condition === 'object' && condition !== null && '$in' in condition) {
       const options = condition.$in;
       return Array.isArray(options) && options.some((option) => option === value);
@@ -243,6 +246,69 @@ describe('ArtsRepository', () => {
 
     expect(result).toEqual(existing);
     expect(artists.records).toEqual([existing]);
+  });
+
+  it('marks author-edited artists as author-owned and preserves those edits on import', async () => {
+    const existing: Artist = {
+      _id: 'test-artist',
+      name: 'Agent name',
+      sortName: 'Agent name',
+      sourceUrls: ['https://museum.example/artist'],
+      createdBy: 'devin',
+      createdAt: now,
+      updatedAt: now,
+    };
+    const artists = new MemoryCollection<Artist>([existing]);
+    const arts = repository({ artists });
+
+    const edited = await arts.updateArtist('test-artist', {
+      name: 'Author name',
+      sortName: 'Author sort name',
+      bio: 'Author biography',
+    });
+    const imported = await arts.upsertAgentArtist({
+      slug: 'test-artist',
+      name: 'Agent update',
+      sortName: 'Agent update',
+      sourceUrls: [],
+    });
+
+    expect(edited).toMatchObject({ name: 'Author name', createdBy: 'author' });
+    expect(artists.records[0]).not.toHaveProperty('nationality');
+    expect(artists.records[0]).not.toHaveProperty('birthYear');
+    expect(artists.records[0]).not.toHaveProperty('deathYear');
+    expect(imported).toEqual(edited);
+    expect(artists.records).toEqual([edited]);
+  });
+
+  it('keeps evidence unchanged when an author edits a work and blocks an unverified publish', async () => {
+    const artwork: Artwork = {
+      _id: 'artwork-id',
+      slug: 'test-work',
+      clientKey: 'test-client-key',
+      artistSlug: 'test-artist',
+      title: 'Agent title',
+      photos: [{ mediaAssetId: 'media-primary', role: 'primary' }],
+      evidence: {
+        tier: 'unverified',
+        sources: [],
+        notes: 'Agent review needed',
+      },
+      status: 'draft',
+      createdBy: 'devin',
+      createdAt: now,
+      updatedAt: now,
+    };
+    const artworks = new MemoryCollection<Artwork>([artwork], ['slug', 'clientKey']);
+    const arts = repository({ artworks });
+
+    const updated = await arts.updateArtwork(artwork._id, { title: 'Author title' });
+
+    expect(updated).toMatchObject({ title: 'Author title', evidence: artwork.evidence, status: 'draft' });
+    expect(artworks.records[0]).not.toHaveProperty('year');
+    expect(artworks.records[0]).not.toHaveProperty('viewedOn');
+    await expect(arts.updateArtwork(artwork._id, { status: 'published' })).rejects.toThrow();
+    expect(artworks.records[0]).toMatchObject({ title: 'Author title', status: 'draft' });
   });
 
   it('does not replace an existing Devin-owned artist when a new bio is imported', async () => {

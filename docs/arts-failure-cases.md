@@ -24,20 +24,37 @@
 
 ## Evidence and author review
 
+- Author artwork and artist endpoints reject requests without an author session.
+- Editing artwork fields persists without replacing its evidence record.
+- Saving artwork details must preserve exhibition fields that the form does not edit, including start and end dates.
+- Publishing must reject an artwork whose primary media asset is missing, not ready, or not an image, without changing its status.
+- Saving either the artwork or artist form must preserve unsaved values in the other form.
+- Review cards sharing an artist must sync clean artist fields from updates without submitting stale fields from another card.
+- Editing an artist marks it author-owned so later Devin imports cannot overwrite it.
+- Publishing an unverified artwork is rejected by the API as well as disabled in the review queue.
+- Missing or non-ready photo assets must not prevent an artwork from appearing in the review queue.
+- If the primary photo asset is unavailable, the review card must render without an artwork photo.
+- Review actions must appear after evidence and before a collapsed "Edit details" disclosure.
+- Unverified cards must show why publishing is disabled and render any evidence notes.
 - Exactly one artwork photo must have the primary role.
 - Label evidence must include both a label photo and verbatim label text.
 - Visual-match evidence must include a reference image URL.
 - All evidence source URLs must use HTTPS.
 - Exhibition URLs must use HTTPS.
 - An unverified artwork must be rejected by the server when a publish status is requested.
-- The author queue must show user photos beside label or reference evidence and must disable Publish for unverified drafts.
+- The author queue must show user photos beside label or reference evidence and must save, publish, and reject drafts.
+- Drafts, published works, and rejected works must be filterable in the author queue.
 - Author changes to artist and artwork fields must persist without changing agent-owned evidence.
 
 ## Public gallery
 
 - Only published, verified artworks may appear publicly, grouped by artist sort name.
 - Public cards and detail pages must show the stored art information and source links without exposing GPS coordinates.
+- Exhibition links must match source-link styling on public detail pages.
+- Publishing a verified draft must make its artwork visible on the public index and detail page.
 - Empty and unavailable states must not imply that art records exist when none were loaded.
 - Artwork titles, notes, artist names, and source titles must render as text rather than markup.
 - Public and admin pages must remain usable without horizontal overflow at a 390 px viewport.
 - Public navigation must link to Arts, while admin navigation must link to the review queue.
+- The review and public pages must not produce browser runtime or console errors.
+- The public index and detail routes must not regress mobile LCP, layout stability, or downloaded JavaScript beyond the repository performance budgets.

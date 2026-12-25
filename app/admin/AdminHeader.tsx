@@ -17,6 +17,7 @@ export function AdminHeader({ email }: { email?: string | null }) {
       <nav className={`${styles.navigation} ${navigationOpen ? styles.navigationOpen : ''}`} aria-label="Admin navigation" id="admin-navigation" onClick={() => setNavigationOpen(false)}>
         <Link href="/admin/journeys" className={styles.navLink}>Journeys</Link>
         <Link href="/admin/analytics" className={styles.navLink}>Analytics</Link>
+        <Link href="/admin/arts" className={styles.navLink}>Arts</Link>
         <Link href="/admin/photos" className={styles.navLink}>Photos</Link>
         <Link href="/admin/travel" className={styles.navLink}>Travel</Link>
         <Link href="/admin/trips" className={styles.navLink}>Trips</Link>
