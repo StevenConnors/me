@@ -182,25 +182,18 @@ export class ArtsRepository {
   async upsertAgentArtist(unparsedInput: ArtistInput): Promise<Artist> {
     const input = ArtistInputSchema.parse(unparsedInput);
     const existing = await this.findArtistBySlug(input.slug);
+    if (existing) return existing;
+
     const now = new Date();
-    if (existing?.createdBy === 'author') return existing;
 
     const { slug, ...fields } = input;
     const artist = ArtistSchema.parse(omitUndefinedFields({
       _id: slug,
       ...fields,
       createdBy: 'devin',
-      createdAt: existing?.createdAt ?? now,
+      createdAt: now,
       updatedAt: now,
     }));
-    if (existing) {
-      await this.artists.replaceOne(
-        { _id: artist._id, createdBy: 'devin' },
-        artist,
-      );
-      const current = await this.findArtistBySlug(input.slug);
-      return current ?? artist;
-    }
 
     try {
       await this.artists.insertOne(artist);
@@ -209,12 +202,7 @@ export class ArtsRepository {
       if (!isDuplicateKeyError(error)) throw error;
       const concurrent = await this.findArtistBySlug(input.slug);
       if (!concurrent) throw error;
-      if (concurrent.createdBy === 'author') return concurrent;
-      await this.artists.replaceOne(
-        { _id: concurrent._id, createdBy: 'devin' },
-        artist,
-      );
-      return (await this.findArtistBySlug(input.slug)) ?? concurrent;
+      return concurrent;
     }
   }
 

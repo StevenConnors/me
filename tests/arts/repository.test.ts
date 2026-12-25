@@ -245,6 +245,32 @@ describe('ArtsRepository', () => {
     expect(artists.records).toEqual([existing]);
   });
 
+  it('does not replace an existing Devin-owned artist when a new bio is imported', async () => {
+    const existing: Artist = {
+      _id: 'devin-artist',
+      name: 'Museum Artist',
+      sortName: 'Artist, Museum',
+      bio: 'The existing reviewed biography.',
+      sourceUrls: ['https://museum.example/artist'],
+      createdBy: 'devin',
+      createdAt: now,
+      updatedAt: now,
+    };
+    const artists = new MemoryCollection<Artist>([existing]);
+    const arts = repository({ artists });
+
+    const result = await arts.upsertAgentArtist({
+      slug: existing._id,
+      name: existing.name,
+      sortName: existing.sortName,
+      bio: 'A new generated biography.',
+      sourceUrls: existing.sourceUrls,
+    });
+
+    expect(result).toEqual(existing);
+    expect(artists.records).toEqual([existing]);
+  });
+
   it('lists pending photos but omits processed and ignored photos', async () => {
     const photos = new MemoryCollection<ArtPhoto>([
       artPhoto('pending'),
