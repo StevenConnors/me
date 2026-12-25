@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 
 import type { AdminReviewArtwork } from '@/lib/arts/presentation';
 import type { ArtistAuthorPatch, ArtworkAuthorPatch } from '@/lib/arts/schemas';
@@ -13,6 +13,54 @@ type ReviewPhoto = AdminReviewArtwork['photos'][number];
 type ReviewEvidence = AdminReviewArtwork['evidence'];
 type ReviewEvidenceSource = ReviewEvidence['sources'][number];
 type ReviewArtist = NonNullable<AdminReviewArtwork['artist']>;
+type ArtistFormValues = { name: string; sortName: string; bio: string };
+type ArtworkFormValues = {
+  title: string;
+  year: string;
+  medium: string;
+  dimensions: string;
+  venueName: string;
+  venueCity: string;
+  venueCountry: string;
+  exhibitionTitle: string;
+  exhibitionUrl: string;
+  viewedOn: string;
+  labelText: string;
+  wallTextExcerpt: string;
+  summary: string;
+  personalNote: string;
+};
+
+function artistFormValues(artist: ReviewArtist | null | undefined): ArtistFormValues {
+  return {
+    name: artist?.name ?? '',
+    sortName: artist?.sortName ?? '',
+    bio: artist?.bio ?? '',
+  };
+}
+
+function artworkFormValues(artwork: AdminReviewArtwork): ArtworkFormValues {
+  return {
+    title: artwork.title,
+    year: artwork.year ?? '',
+    medium: artwork.medium ?? '',
+    dimensions: artwork.dimensions ?? '',
+    venueName: artwork.venue?.name ?? '',
+    venueCity: artwork.venue?.city ?? '',
+    venueCountry: artwork.venue?.country ?? '',
+    exhibitionTitle: artwork.exhibition?.title ?? '',
+    exhibitionUrl: artwork.exhibition?.url ?? '',
+    viewedOn: artwork.viewedOn ?? '',
+    labelText: artwork.labelText ?? '',
+    wallTextExcerpt: artwork.wallTextExcerpt ?? '',
+    summary: artwork.summary ?? '',
+    personalNote: artwork.personalNote ?? '',
+  };
+}
+
+function formValuesMatch<T extends Record<string, string>>(left: T, right: T): boolean {
+  return (Object.keys(left) as (keyof T)[]).every((key) => left[key] === right[key]);
+}
 
 const tabs: { status: ReviewStatus; label: string }[] = [
   { status: 'draft', label: 'Drafts' },
@@ -151,6 +199,72 @@ function ReviewCard({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const isUnverified = artwork.evidence.tier === 'unverified';
+  const syncedArtworkValues = useRef(artworkFormValues(artwork));
+  const syncedArtistValues = useRef(artistFormValues(artwork.artist));
+
+  useEffect(() => {
+    const currentValues: ArtworkFormValues = {
+      title,
+      year,
+      medium,
+      dimensions,
+      venueName,
+      venueCity,
+      venueCountry,
+      exhibitionTitle,
+      exhibitionUrl,
+      viewedOn,
+      labelText,
+      wallTextExcerpt,
+      summary,
+      personalNote,
+    };
+    if (!formValuesMatch(currentValues, syncedArtworkValues.current)) return;
+
+    const nextValues = artworkFormValues(artwork);
+    syncedArtworkValues.current = nextValues;
+    setTitle(nextValues.title);
+    setYear(nextValues.year);
+    setMedium(nextValues.medium);
+    setDimensions(nextValues.dimensions);
+    setVenueName(nextValues.venueName);
+    setVenueCity(nextValues.venueCity);
+    setVenueCountry(nextValues.venueCountry);
+    setExhibitionTitle(nextValues.exhibitionTitle);
+    setExhibitionUrl(nextValues.exhibitionUrl);
+    setViewedOn(nextValues.viewedOn);
+    setLabelText(nextValues.labelText);
+    setWallTextExcerpt(nextValues.wallTextExcerpt);
+    setSummary(nextValues.summary);
+    setPersonalNote(nextValues.personalNote);
+  }, [
+    artwork,
+    title,
+    year,
+    medium,
+    dimensions,
+    venueName,
+    venueCity,
+    venueCountry,
+    exhibitionTitle,
+    exhibitionUrl,
+    viewedOn,
+    labelText,
+    wallTextExcerpt,
+    summary,
+    personalNote,
+  ]);
+
+  useEffect(() => {
+    const currentValues = { name: artistName, sortName: artistSortName, bio: artistBio };
+    if (!formValuesMatch(currentValues, syncedArtistValues.current)) return;
+
+    const nextValues = artistFormValues(artwork.artist);
+    syncedArtistValues.current = nextValues;
+    setArtistName(nextValues.name);
+    setArtistSortName(nextValues.sortName);
+    setArtistBio(nextValues.bio);
+  }, [artwork.artist, artistName, artistSortName, artistBio]);
 
   async function saveArtwork(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -181,6 +295,24 @@ function ReviewCard({
       summary: summary.trim() || null,
       personalNote: personalNote.trim() || null,
     });
+    if (!result.error) {
+      syncedArtworkValues.current = {
+        title,
+        year,
+        medium,
+        dimensions,
+        venueName,
+        venueCity,
+        venueCountry,
+        exhibitionTitle,
+        exhibitionUrl,
+        viewedOn,
+        labelText,
+        wallTextExcerpt,
+        summary,
+        personalNote,
+      };
+    }
     setMessage(result.error ?? 'Artwork saved.');
     setBusy(false);
   }
@@ -190,11 +322,21 @@ function ReviewCard({
     if (!artwork.artist) return;
     setBusy(true);
     setMessage('');
-    const result = await onSaveArtist(artwork.artist._id, {
-      name: artistName,
-      sortName: artistSortName,
-      bio: artistBio.trim() || null,
-    });
+    const syncedValues = syncedArtistValues.current;
+    const patch: ArtistAuthorPatch = {
+      ...(artistName !== syncedValues.name ? { name: artistName } : {}),
+      ...(artistSortName !== syncedValues.sortName ? { sortName: artistSortName } : {}),
+      ...(artistBio !== syncedValues.bio ? { bio: artistBio.trim() || null } : {}),
+    };
+    if (Object.keys(patch).length === 0) {
+      setMessage('Artist saved.');
+      setBusy(false);
+      return;
+    }
+    const result = await onSaveArtist(artwork.artist._id, patch);
+    if (!result.error) {
+      syncedArtistValues.current = { name: artistName, sortName: artistSortName, bio: artistBio };
+    }
     setMessage(result.error ?? 'Artist saved.');
     setBusy(false);
   }

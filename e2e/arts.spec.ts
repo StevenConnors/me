@@ -38,6 +38,7 @@ const ReviewResponseSchema = z.object({
     artist: z.object({
       name: z.string(),
       sortName: z.string(),
+      bio: z.string().optional(),
     }).passthrough().nullable(),
   })),
 });
@@ -419,6 +420,8 @@ test('the author can review, publish, and view verified artwork while unverified
     await expect(page.getByRole('link', { name: 'Arts' })).toBeVisible();
 
     await editDetails.getByText('Edit details', { exact: true }).click();
+    const unverifiedEditDetails = unverifiedCard.locator('details');
+    await unverifiedEditDetails.getByText('Edit details', { exact: true }).click();
     const firstUpdatedTitle = 'Author-corrected Arts Review Work';
     await verifiedCard.getByRole('textbox', { name: 'Artwork title' }).fill(firstUpdatedTitle);
     await verifiedCard.getByRole('button', { name: 'Save artwork' }).click();
@@ -438,11 +441,34 @@ test('the author can review, publish, and view verified artwork while unverified
     const unsavedTitle = 'Unsaved Arts Review title';
     await verifiedCard.getByRole('textbox', { name: 'Artwork title' }).fill(unsavedTitle);
     const savedArtistName = 'Author-saved Arts Artist';
+    const savedArtistSortName = 'Author-saved Arts Artist, A';
     await verifiedCard.getByRole('textbox', { name: 'Artist name' }).fill(savedArtistName);
+    await verifiedCard.getByRole('textbox', { name: 'Artist sort name' }).fill(savedArtistSortName);
     await verifiedCard.getByRole('button', { name: 'Save artist' }).click();
     await expect(verifiedCard.getByRole('textbox', { name: 'Artwork title' })).toHaveValue(unsavedTitle);
     await expect(verifiedCard.getByRole('textbox', { name: 'Artist name' })).toHaveValue(savedArtistName);
+    await expect(unverifiedEditDetails.getByRole('textbox', { name: 'Artist name' })).toHaveValue(savedArtistName);
+    await expect(unverifiedEditDetails.getByRole('textbox', { name: 'Artist sort name' })).toHaveValue(savedArtistSortName);
 
+    const updatedBio = 'Author-updated biography from the second review card.';
+    await unverifiedEditDetails.getByRole('textbox', { name: 'Artist biography' }).fill(updatedBio);
+    await unverifiedEditDetails.getByRole('button', { name: 'Save artist' }).click();
+    await expect(verifiedCard.getByRole('textbox', { name: 'Artist biography' })).toHaveValue(updatedBio);
+
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Arts review', level: 1 })).toBeVisible({ timeout: 30_000 });
+    await unverifiedEditDetails.getByText('Edit details', { exact: true }).click();
+    await expect(unverifiedEditDetails.getByRole('textbox', { name: 'Artist name' })).toHaveValue(savedArtistName);
+    await expect(unverifiedEditDetails.getByRole('textbox', { name: 'Artist sort name' })).toHaveValue(savedArtistSortName);
+    await expect(unverifiedEditDetails.getByRole('textbox', { name: 'Artist biography' })).toHaveValue(updatedBio);
+    const storedArtist = await db.collection<ArtsTestRecord>('artists').findOne({ _id: artistSlug });
+    expect(storedArtist).toMatchObject({
+      name: savedArtistName,
+      sortName: savedArtistSortName,
+      bio: updatedBio,
+    });
+
+    await editDetails.getByText('Edit details', { exact: true }).click();
     const unsavedArtistName = 'Unsaved Arts Artist name';
     const updatedTitle = 'Final Author-corrected Arts Review Work';
     await verifiedCard.getByRole('textbox', { name: 'Artist name' }).fill(unsavedArtistName);
@@ -457,7 +483,11 @@ test('the author can review, publish, and view verified artwork while unverified
     const savedArtwork = updatedReview.artworks.find((artwork) => artwork._id === verified._id);
     expect(savedArtwork?.title).toBe(updatedTitle);
     expect(savedArtwork?.evidence).toEqual(verified.evidence);
-    expect(savedArtwork?.artist).toMatchObject({ name: savedArtistName });
+    expect(savedArtwork?.artist).toMatchObject({
+      name: savedArtistName,
+      sortName: savedArtistSortName,
+      bio: updatedBio,
+    });
 
     await verifiedCard.getByRole('button', { name: 'Publish' }).click();
     await expect(page.getByRole('article', { name: updatedTitle })).toHaveCount(0);
