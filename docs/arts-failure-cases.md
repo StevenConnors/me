@@ -58,6 +58,17 @@
 - Drafts, published works, and rejected works must be filterable in the author queue.
 - Author changes to artist and artwork fields must persist without changing agent-owned evidence.
 
+## Waiting and skipped photos
+
+- Uploaded photos that have not been identified must appear in a waiting list with an accurate count, and must survive a reload.
+- The list must update when an upload finishes and when the author returns to the page after running identification.
+- The page must not say it is safe to leave while photos are still uploading.
+- A photo used in a draft must leave the waiting list; a photo identification ignored must move to a separate skipped list.
+- A failed load must show an error, never an empty waiting list.
+- The list must not expose coordinates, and only the author may read it.
+- Photos whose media asset is missing must be left out without changing their stored status.
+- The lists must not overflow horizontally at a 390 px viewport.
+
 ## Public gallery
 
 - Only published, verified artworks may appear publicly, grouped by artist sort name.

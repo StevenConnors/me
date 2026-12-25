@@ -6,6 +6,7 @@ vi.mock('@/lib/auth/session', () => ({
 }));
 
 import { POST } from '@/app/api/admin/arts/uploads/route';
+import { GET as listPhotos } from '@/app/api/admin/arts/photos/route';
 import { GET as listArtworks } from '@/app/api/admin/arts/artworks/route';
 import { PATCH as updateArtist } from '@/app/api/admin/arts/artists/[slug]/route';
 
@@ -27,6 +28,7 @@ describe('art upload authentication', () => {
       { params: Promise.resolve({ slug: 'test-artist' }) },
     );
 
+    expect((await listPhotos()).status).toBe(401);
     expect(listResponse.status).toBe(401);
     expect(artistResponse.status).toBe(401);
   });

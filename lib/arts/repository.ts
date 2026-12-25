@@ -144,6 +144,14 @@ export class ArtsRepository {
     return photos.map((photo) => ArtPhotoSchema.parse(photo));
   }
 
+  async listPhotosByStatus(status: 'pending' | 'ignored', limit: number): Promise<ArtPhoto[]> {
+    const photos = await this.artPhotos.find({ status })
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(limit)
+      .toArray();
+    return photos.map((photo) => ArtPhotoSchema.parse(photo));
+  }
+
   async listArtworksByStatus(status: Artwork['status']): Promise<Artwork[]> {
     const artworks = await this.artworks.find({ status })
       .sort({ updatedAt: -1, _id: 1 })
