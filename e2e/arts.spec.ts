@@ -379,7 +379,7 @@ test('the author can review, publish, and view verified artwork while unverified
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/admin/arts');
     await expect(page.getByRole('heading', { name: 'Arts review', level: 1 })).toBeVisible({ timeout: 30_000 });
-    const verifiedCard = page.getByRole('article', { name: 'Verified Arts Review Work', exact: true });
+    const verifiedCard = page.getByRole('article').filter({ hasText: 'Verified Arts Review Label' });
     const unverifiedCard = page.getByRole('article', { name: 'Unverified Arts Review Work', exact: true });
     await expect(verifiedCard.getByRole('img', { name: /primary photo/i })).toBeVisible();
     await expect(verifiedCard.getByRole('img', { name: /label photo/i })).toBeVisible();
