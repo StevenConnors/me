@@ -26,6 +26,16 @@ describe('photo capture metadata', () => {
     expect(readCaptureMetadata(file)).toEqual({ takenAt: '2026-12-25T14:05:09-05:00' });
   });
 
+  it('reads a HEIC Exif item that points directly to its TIFF block', () => {
+    const tiff = exifBlock({ date: '2026:12:25 14:05:09', offset: '+09:00', gps }).subarray('Exif\0\0'.length);
+    const metadata = readCaptureMetadata(Buffer.concat([
+      Buffer.from('\0\0\0\x18ftypheic....infeExif\0mdat\0\0\0\0', 'latin1'),
+      tiff,
+    ]));
+    expect(metadata.takenAt).toBe('2026-12-25T14:05:09+09:00');
+    expect(metadata.location?.latitude).toBeCloseTo(-33.86, 6);
+  });
+
   it('leaves out a date without a time zone and unusable coordinates', () => {
     const zero: [number, number][] = [[0, 0], [0, 0], [0, 0]];
     expect(readCaptureMetadata(exifBlock({

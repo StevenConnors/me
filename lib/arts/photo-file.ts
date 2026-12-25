@@ -6,27 +6,35 @@ export type CaptureMetadata = {
 type ExifValue = string | number[];
 
 const EXIF_MARKER = [0x45, 0x78, 0x69, 0x66, 0, 0];
+const ZERO_HEADER_OFFSET = [0, 0, 0, 0];
 const TYPE_SIZES = new Map([[2, 1], [3, 2], [4, 4], [5, 8]]);
 const TAG = { exifIfd: 0x8769, gpsIfd: 0x8825, dateTimeOriginal: 0x9003, offsetTimeOriginal: 0x9011 };
 
-/**
- * Reads capture time and GPS from a JPEG or HEIC. Both hold the same TIFF block
- * after an "Exif\0\0" marker, so scanning for it avoids parsing either container.
- */
+/** Reads capture time and GPS from a JPEG or HEIC by scanning for the TIFF block both formats embed. */
 export function readCaptureMetadata(bytes: Uint8Array): CaptureMetadata {
+  const start = findTiff(bytes, EXIF_MARKER)
+    // A HEIC Exif item may omit the marker; its zero header offset then sits right before the TIFF block.
+    ?? (isHeif(bytes) ? findTiff(bytes, ZERO_HEADER_OFFSET) : undefined);
+  if (start === undefined) return {};
+  const tiff = new DataView(bytes.buffer, bytes.byteOffset + start, bytes.byteLength - start);
+  return readTiff(tiff, tiff.getUint16(0) === 0x4949);
+}
+
+function isHeif(bytes: Uint8Array): boolean {
+  return new TextDecoder('latin1').decode(bytes.subarray(4, 8)) === 'ftyp';
+}
+
+function findTiff(bytes: Uint8Array, prefix: number[]): number | undefined {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  for (let index = bytes.indexOf(EXIF_MARKER[0]); index !== -1; index = bytes.indexOf(EXIF_MARKER[0], index + 1)) {
-    if (!EXIF_MARKER.every((byte, offset) => bytes[index + offset] === byte)) continue;
-    const start = index + EXIF_MARKER.length;
-    if (start + 8 > bytes.length) continue;
+  for (let index = bytes.indexOf(prefix[0]); index !== -1; index = bytes.indexOf(prefix[0], index + 1)) {
+    const start = index + prefix.length;
+    if (start + 8 > bytes.length) return undefined;
+    if (!prefix.every((byte, offset) => bytes[index + offset] === byte)) continue;
     const byteOrder = view.getUint16(start);
     if (byteOrder !== 0x4949 && byteOrder !== 0x4d4d) continue;
-    const littleEndian = byteOrder === 0x4949;
-    if (view.getUint16(start + 2, littleEndian) !== 42) continue;
-    const tiff = new DataView(view.buffer, view.byteOffset + start, view.byteLength - start);
-    return readTiff(tiff, littleEndian);
+    if (view.getUint16(start + 2, byteOrder === 0x4949) === 42) return start;
   }
-  return {};
+  return undefined;
 }
 
 function readTiff(view: DataView, littleEndian: boolean): CaptureMetadata {
