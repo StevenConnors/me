@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 
 import { apiError, requireImportApi } from '@/lib/http/admin-api';
 import { ArtsRepository } from '@/lib/arts/repository';
+import type { ArtPhoto } from '@/lib/arts/schemas';
 import { getCloudinaryMediaProvider } from '@/lib/media/provider';
+import type { MediaAsset } from '@/lib/media/schemas';
 
 export const runtime = 'nodejs';
 
@@ -18,9 +20,30 @@ export async function GET(request: NextRequest) {
 
   try {
     const repository = await ArtsRepository.connect();
-    const photos = await repository.listInbox(limit);
-    const mediaAssets = await repository.findMediaAssetsByIds(photos.map((photo) => photo.mediaAssetId));
-    const mediaById = new Map(mediaAssets.map((asset) => [asset._id, asset]));
+    const photos: ArtPhoto[] = [];
+    const mediaById = new Map<string, MediaAsset>();
+    while (photos.length < limit) {
+      const remaining = limit - photos.length;
+      const batch = await repository.listInbox(remaining);
+      if (!batch.length) break;
+
+      const mediaAssets = await repository.findMediaAssetsByIds(batch.map((photo) => photo.mediaAssetId));
+      const batchMediaById = new Map(mediaAssets.map((asset) => [asset._id, asset]));
+      const stalePhotoIds = batch
+        .filter((photo) => !batchMediaById.has(photo.mediaAssetId))
+        .map((photo) => photo._id);
+      await repository.markPhotos(stalePhotoIds, 'ignored');
+
+      for (const photo of batch) {
+        const asset = batchMediaById.get(photo.mediaAssetId);
+        if (!asset) continue;
+        photos.push(photo);
+        mediaById.set(asset._id, asset);
+      }
+
+      if (batch.length < remaining) break;
+    }
+
     const provider = getCloudinaryMediaProvider();
     return NextResponse.json({
       photos: photos.flatMap((photo) => {

@@ -263,6 +263,72 @@ test('art inbox skips photos whose media asset is missing', async ({ request }) 
   }
 });
 
+test('art inbox ignores stale media and fills the requested limit', async ({ request }) => {
+  const mongo = new MongoClient(
+    process.env.E2E_MONGODB_URI ?? 'mongodb://127.0.0.1:27018/journey_editor_e2e',
+    { serverSelectionTimeoutMS: 10_000 },
+  );
+  await mongo.connect();
+  const db = mongo.db();
+  const suffix = new ObjectId().toHexString();
+  const uploadedPhotoIds: string[] = [];
+  const uploadedMediaIds: string[] = [];
+
+  try {
+    const stale = await uploadPhoto(
+      request,
+      `${suffix}-stale.png`,
+      Buffer.concat([sampleImage, Buffer.from(`stale-${suffix}`)]),
+      '2026-12-24T12:42:37+09:00',
+    );
+    expect(stale.response.status()).toBe(201);
+    uploadedPhotoIds.push(stale.body.photoId);
+    uploadedMediaIds.push(stale.body.mediaAssetId);
+
+    const newer = await uploadPhoto(
+      request,
+      `${suffix}-newer.png`,
+      Buffer.concat([sampleImage, Buffer.from(`newer-${suffix}`)]),
+      '2026-12-24T12:43:37+09:00',
+    );
+    expect(newer.response.status()).toBe(201);
+    uploadedPhotoIds.push(newer.body.photoId);
+    uploadedMediaIds.push(newer.body.mediaAssetId);
+
+    await db.collection<ArtsTestRecord>('art_photos').updateOne(
+      { _id: stale.body.photoId },
+      { $set: { createdAt: new Date('2020-01-01T00:00:00.000Z') } },
+    );
+    await db.collection<ArtsTestRecord>('art_photos').updateOne(
+      { _id: newer.body.photoId },
+      { $set: { createdAt: new Date('2021-01-01T00:00:00.000Z') } },
+    );
+    await db.collection<ArtsTestRecord>('media_assets').deleteOne({ _id: stale.body.mediaAssetId });
+
+    const response = await request.get('/api/admin/arts/inbox?limit=1', { headers: auth });
+    expect(response.status()).toBe(200);
+    const inbox = InboxResponseSchema.parse(await response.json());
+    expect(inbox.photos.map((photo) => photo.photoId)).toEqual([newer.body.photoId]);
+    const ignoredStalePhoto = await db.collection<ArtsTestRecord>('art_photos').findOne({
+      _id: stale.body.photoId,
+    });
+    expect(ignoredStalePhoto?.status).toBe('ignored');
+    expect(ignoredStalePhoto?.processedAt).toBeInstanceOf(Date);
+    await test.info().attach('e2e-fixture-arts-stale-inbox.json', {
+      body: JSON.stringify({
+        requestedLimit: 1,
+        returnedPhotoIds: inbox.photos.map((photo) => photo.photoId),
+        stalePhotoStatus: ignoredStalePhoto?.status,
+      }, null, 2),
+      contentType: 'application/json',
+    });
+  } finally {
+    await db.collection<ArtsTestRecord>('art_photos').deleteMany({ _id: { $in: uploadedPhotoIds } });
+    await db.collection<ArtsTestRecord>('media_assets').deleteMany({ _id: { $in: uploadedMediaIds } });
+    await mongo.close();
+  }
+});
+
 test('a missing artist rejects a draft batch without writes', async ({ request }) => {
   const mongo = new MongoClient(
     process.env.E2E_MONGODB_URI ?? 'mongodb://127.0.0.1:27018/journey_editor_e2e',

@@ -10,7 +10,7 @@
 - ISO 8601 upload timestamps with timezone offsets must be accepted, and `captureDate` must retain the local date in the submitted timestamp.
 - Uploads without `takenAt` must omit `captureDate` and remain readable through the inbox.
 - Optional ArtPhoto, artist, and artwork fields must be omitted from MongoDB documents rather than stored as null.
-- The inbox must skip pending art photos whose media asset was deleted.
+- The inbox must mark pending photos with missing media ignored and keep filling the requested limit from newer photos.
 - A checksum match with a missing media asset must be removed so the upload can be retried.
 - The inbox must return pending photos only and must honor its bounded limit.
 - Drafts must reject media IDs that do not belong to an art-photo record.
