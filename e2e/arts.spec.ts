@@ -387,7 +387,12 @@ test('the author can review, publish, and view verified artwork while unverified
     await expect(verifiedCard.getByRole('textbox', { name: 'Artwork title' })).toBeHidden();
     await expect(verifiedCard.getByRole('textbox', { name: 'Artist name' })).toBeHidden();
     await expect(unverifiedCard.getByRole('button', { name: 'Publish' })).toBeDisabled();
-    await expect(unverifiedCard.getByText('Add a label photo or verified source before publishing')).toBeVisible();
+    const publishHint = unverifiedCard.getByText('Add a label photo or verified source before publishing');
+    await expect(publishHint).toBeVisible();
+    const publishHintBounds = await publishHint.boundingBox();
+    const publishHintLineHeight = await publishHint.evaluate((element) => Number.parseFloat(getComputedStyle(element).lineHeight));
+    if (!publishHintBounds) throw new Error('The unverified publishing hint was not visible.');
+    expect(publishHintBounds.height).toBeLessThanOrEqual(publishHintLineHeight + 1);
     await expect(unverifiedCard.getByText(
       'Possible lead: compare this composition with the museum catalogue before publishing.',
       { exact: true },

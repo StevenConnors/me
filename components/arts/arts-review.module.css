@@ -324,4 +324,15 @@
   .cardHeading {
     gap: 8px;
   }
+
+  .actions,
+  .publishAction {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .publishHint {
+    max-width: none;
+    white-space: nowrap;
+  }
 }
