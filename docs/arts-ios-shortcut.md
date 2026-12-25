@@ -10,13 +10,15 @@ Uploads photos from Apple Photos to the /arts inbox. A scheduled Devin job ident
    1. **Get Details of Images** → **Date Taken** (from Repeat Item). Format it with **Format Date** → ISO 8601, include time.
    2. **Get Details of Images** → **Location** (from Repeat Item), then **Get Details of Locations** → **Latitude**, and again → **Longitude**.
    3. **Resize Image** Repeat Item to width 2048 (auto height).
-   4. **Convert Image** to JPEG, quality 0.8, **Preserve Metadata** on.
+   4. **Convert Image** to JPEG, quality 0.8, **Preserve Metadata** off.
    5. **Get Contents of URL**: `https://yujitanaka.com/api/admin/arts/uploads`, Method **POST**, header `Authorization` = `Bearer ` + `Token`, Request Body **Form**:
       - `file` (File) → Converted Image
       - `takenAt` (Text) → Formatted Date
       - `latitude` / `longitude` (Text) → Latitude / Longitude
       - `album` (Text) → optional, e.g. museum name
       - `batchId` (Text) → `Batch`
+
+Date and location are sent as separate form fields and stored privately, so the image bytes carry no GPS.
 5. After the repeat: **Show Notification** "Sent N photos to Arts" (use **Count** of Shortcut Input).
 
 ## Use it
