@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 
 import type { AdminReviewArtwork } from '@/lib/arts/presentation';
 import type { ArtistAuthorPatch, ArtworkAuthorPatch } from '@/lib/arts/schemas';
+import { ArtsUploader } from './ArtsUploader';
 import styles from './arts-review.module.css';
 
 type ReviewStatus = 'draft' | 'published' | 'rejected';
@@ -135,6 +136,7 @@ export function ArtsReview() {
       <p className={styles.eyebrow}>Collection</p>
       <h1 className={styles.title}>Arts review</h1>
       <p className={styles.lede}>Compare each submission with its evidence before it becomes public.</p>
+      <ArtsUploader />
       <nav aria-label="Artwork status" className={styles.tabs}>
         {tabs.map((tab) => (
           <button
