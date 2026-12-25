@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { ArtworkDraftInputSchema, ArtworkSchema } from '@/lib/arts/schemas';
+import {
+  ArtPhotoUploadMetadataSchema,
+  ArtworkDraftInputSchema,
+  ArtworkSchema,
+} from '@/lib/arts/schemas';
 
 const validDraft = {
   slug: 'gallery-work',
@@ -15,6 +19,12 @@ const validDraft = {
 };
 
 describe('artwork evidence invariants', () => {
+  it('accepts ISO 8601 upload timestamps with timezone offsets', () => {
+    const takenAt = '2026-12-24T12:42:37+09:00';
+
+    expect(ArtPhotoUploadMetadataSchema.parse({ takenAt }).takenAt).toBe(takenAt);
+  });
+
   it('requires exactly one primary photo', () => {
     expect(ArtworkDraftInputSchema.safeParse({
       ...validDraft,
@@ -93,5 +103,16 @@ describe('artwork evidence invariants', () => {
         sources: [{ url: 'http://museum.example/work', title: 'Record', kind: 'museum' }],
       },
     }).success).toBe(false);
+  });
+
+  it('requires HTTPS exhibition URLs', () => {
+    expect(ArtworkDraftInputSchema.safeParse({
+      ...validDraft,
+      exhibition: { title: 'Museum retrospective', url: 'http://museum.example/exhibitions/retrospective' },
+    }).success).toBe(false);
+    expect(ArtworkDraftInputSchema.safeParse({
+      ...validDraft,
+      exhibition: { title: 'Museum retrospective', url: 'https://museum.example/exhibitions/retrospective' },
+    }).success).toBe(true);
   });
 });

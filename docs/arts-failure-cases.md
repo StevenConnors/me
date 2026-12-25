@@ -5,7 +5,9 @@
 - An upload without an import token or author session must return 401 and must not write media or art-photo records.
 - Unsupported image types and images larger than 4 MB must be rejected before they reach the media provider.
 - Re-uploading identical bytes must return the original photo and media IDs without creating a second inbox row.
+- E2E uploads must render their uploaded image bytes at the original image dimensions in local review pages.
 - Upload metadata must be retained for the author/import API while original GPS coordinates remain private from public responses.
+- ISO 8601 upload timestamps with timezone offsets must be accepted, and `captureDate` must retain the local date in the submitted timestamp.
 - The inbox must return pending photos only and must honor its bounded limit.
 - Drafts must reject media IDs that do not belong to an art-photo record.
 - Reposting the same client key must not create or overwrite a draft.
@@ -22,6 +24,8 @@
 - Label evidence must include both a label photo and verbatim label text.
 - Visual-match evidence must include a reference image URL.
 - All evidence source URLs must use HTTPS.
+- Exhibition URLs must use HTTPS.
+- An unverified artwork must be rejected by the server when a publish status is requested.
 - The author queue must show user photos beside label or reference evidence and must save, publish, and reject drafts.
 - Drafts, published works, and rejected works must be filterable in the author queue.
 - Author changes to artist and artwork fields must persist without changing agent-owned evidence.

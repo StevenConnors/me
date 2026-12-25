@@ -15,7 +15,7 @@ export const ArtPhotoSchema = z.object({
   _id: nonEmptyString,
   mediaAssetId: nonEmptyString,
   checksum: z.string().regex(/^[a-f0-9]{64}$/),
-  takenAt: z.string().datetime().optional(),
+  takenAt: z.string().datetime({ offset: true }).optional(),
   location: GeoPointSchema.optional(),
   album: nonEmptyString.max(200).optional(),
   batchId: nonEmptyString.max(200).optional(),
@@ -92,7 +92,7 @@ const exhibitionSchema = z.object({
   title: nonEmptyString.max(300),
   startDate: z.string().date().optional(),
   endDate: z.string().date().optional(),
-  url: z.string().url().optional(),
+  url: httpsUrl.optional(),
 }).strict();
 
 const artworkContentSchema = z.object({
@@ -242,7 +242,7 @@ export const ArtDraftBatchSchema = z.object({
 export type ArtDraftBatch = z.infer<typeof ArtDraftBatchSchema>;
 
 export const ArtPhotoUploadMetadataSchema = z.object({
-  takenAt: z.string().datetime().optional(),
+  takenAt: z.string().datetime({ offset: true }).optional(),
   location: GeoPointSchema.optional(),
   album: nonEmptyString.max(200).optional(),
   batchId: nonEmptyString.max(200).optional(),
