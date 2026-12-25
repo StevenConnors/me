@@ -14,6 +14,8 @@
 - A checksum match with a missing media asset must be removed so the upload can be retried.
 - The inbox must return pending photos only and must honor its bounded limit.
 - Drafts must reject media IDs that do not belong to an art-photo record.
+- A missing artist reference must return 400 before writing artists, artworks, or photo statuses.
+- An artwork slug already owned by another client key must return 409 before writing artists, artworks, or photo statuses.
 - Reposting the same client key must not create or overwrite a draft.
 - Agent updates must not overwrite an artist record created or edited by the author.
 - Marked processed and ignored photos must no longer appear in the pending inbox.

@@ -262,3 +262,161 @@ test('art inbox skips photos whose media asset is missing', async ({ request }) 
     await mongo.close();
   }
 });
+
+test('a missing artist rejects a draft batch without writes', async ({ request }) => {
+  const mongo = new MongoClient(
+    process.env.E2E_MONGODB_URI ?? 'mongodb://127.0.0.1:27018/journey_editor_e2e',
+    { serverSelectionTimeoutMS: 10_000 },
+  );
+  await mongo.connect();
+  const db = mongo.db();
+  const suffix = new ObjectId().toHexString();
+  const batchArtistSlug = `arts-preflight-batch-${suffix}`;
+  const missingArtistSlug = `arts-preflight-missing-${suffix}`;
+  const artworkSlug = `arts-preflight-missing-artist-${suffix}`;
+  const photoIds: string[] = [];
+  const mediaIds: string[] = [];
+
+  try {
+    const upload = await uploadPhoto(
+      request,
+      `${suffix}-missing-artist.png`,
+      Buffer.concat([sampleImage, Buffer.from(`missing-artist-${suffix}`)]),
+      '2026-12-24T12:42:37+09:00',
+    );
+    expect(upload.response.status()).toBe(201);
+    photoIds.push(upload.body.photoId);
+    mediaIds.push(upload.body.mediaAssetId);
+
+    const response = await request.post('/api/admin/arts/drafts', {
+      headers: auth,
+      data: {
+        artists: [{ slug: batchArtistSlug, name: 'Batch Artist', sortName: 'Batch Artist' }],
+        artworks: [{
+          slug: artworkSlug,
+          clientKey: `arts-preflight-missing-artist-${suffix}`,
+          artistSlug: missingArtistSlug,
+          title: 'Work with a missing artist',
+          photos: [{ mediaAssetId: upload.body.mediaAssetId, role: 'primary' }],
+          evidence: { tier: 'unverified', sources: [] },
+        }],
+        processedPhotoIds: [upload.body.photoId],
+        ignoredPhotoIds: [],
+      },
+    });
+    expect(response.status()).toBe(400);
+
+    const [artist, artwork, photo] = await Promise.all([
+      db.collection<ArtsTestRecord>('artists').findOne({ _id: batchArtistSlug }),
+      db.collection<ArtsTestRecord>('artworks').findOne({ slug: artworkSlug }),
+      db.collection<ArtsTestRecord>('art_photos').findOne({ _id: upload.body.photoId }),
+    ]);
+    expect({ artist, artwork, photoStatus: photo?.status }).toEqual({
+      artist: null,
+      artwork: null,
+      photoStatus: 'pending',
+    });
+  } finally {
+    await db.collection<ArtsTestRecord>('artists').deleteMany({ _id: { $in: [batchArtistSlug] } });
+    await db.collection<ArtsTestRecord>('artworks').deleteMany({ slug: { $in: [artworkSlug] } });
+    await db.collection<ArtsTestRecord>('art_photos').deleteMany({ _id: { $in: photoIds } });
+    await db.collection<ArtsTestRecord>('media_assets').deleteMany({ _id: { $in: mediaIds } });
+    await mongo.close();
+  }
+});
+
+test('a slug conflict rejects a draft batch without writes', async ({ request }) => {
+  const mongo = new MongoClient(
+    process.env.E2E_MONGODB_URI ?? 'mongodb://127.0.0.1:27018/journey_editor_e2e',
+    { serverSelectionTimeoutMS: 10_000 },
+  );
+  await mongo.connect();
+  const db = mongo.db();
+  const suffix = new ObjectId().toHexString();
+  const existingArtistSlug = `arts-preflight-existing-${suffix}`;
+  const batchArtistSlug = `arts-preflight-conflict-${suffix}`;
+  const artworkSlug = `arts-preflight-work-${suffix}`;
+  const existingClientKey = `arts-preflight-existing-${suffix}`;
+  const conflictingClientKey = `arts-preflight-conflicting-${suffix}`;
+  const photoIds: string[] = [];
+  const mediaIds: string[] = [];
+
+  try {
+    const existingUpload = await uploadPhoto(
+      request,
+      `${suffix}-existing.png`,
+      Buffer.concat([sampleImage, Buffer.from(`existing-${suffix}`)]),
+      '2026-12-24T12:42:37+09:00',
+    );
+    expect(existingUpload.response.status()).toBe(201);
+    photoIds.push(existingUpload.body.photoId);
+    mediaIds.push(existingUpload.body.mediaAssetId);
+    const existingDraft = await request.post('/api/admin/arts/drafts', {
+      headers: auth,
+      data: {
+        artists: [{ slug: existingArtistSlug, name: 'Existing Artist', sortName: 'Existing Artist' }],
+        artworks: [{
+          slug: artworkSlug,
+          clientKey: existingClientKey,
+          artistSlug: existingArtistSlug,
+          title: 'Existing work',
+          photos: [{ mediaAssetId: existingUpload.body.mediaAssetId, role: 'primary' }],
+          evidence: { tier: 'unverified', sources: [] },
+        }],
+        processedPhotoIds: [existingUpload.body.photoId],
+        ignoredPhotoIds: [],
+      },
+    });
+    expect(existingDraft.status()).toBe(200);
+
+    const conflictUpload = await uploadPhoto(
+      request,
+      `${suffix}-conflict.png`,
+      Buffer.concat([sampleImage, Buffer.from(`conflict-${suffix}`)]),
+      '2026-12-24T12:42:37+09:00',
+    );
+    expect(conflictUpload.response.status()).toBe(201);
+    photoIds.push(conflictUpload.body.photoId);
+    mediaIds.push(conflictUpload.body.mediaAssetId);
+    const response = await request.post('/api/admin/arts/drafts', {
+      headers: auth,
+      data: {
+        artists: [{ slug: batchArtistSlug, name: 'Conflict Batch Artist', sortName: 'Conflict Batch Artist' }],
+        artworks: [{
+          slug: artworkSlug,
+          clientKey: conflictingClientKey,
+          artistSlug: batchArtistSlug,
+          title: 'Conflicting work',
+          photos: [{ mediaAssetId: conflictUpload.body.mediaAssetId, role: 'primary' }],
+          evidence: { tier: 'unverified', sources: [] },
+        }],
+        processedPhotoIds: [conflictUpload.body.photoId],
+        ignoredPhotoIds: [],
+      },
+    });
+    expect(response.status()).toBe(409);
+
+    const [artist, artworks, photo] = await Promise.all([
+      db.collection<ArtsTestRecord>('artists').findOne({ _id: batchArtistSlug }),
+      db.collection<ArtsTestRecord>('artworks').find({ slug: artworkSlug }).toArray(),
+      db.collection<ArtsTestRecord>('art_photos').findOne({ _id: conflictUpload.body.photoId }),
+    ]);
+    expect({
+      artist,
+      artworks: artworks.map((artwork) => artwork.clientKey),
+      photoStatus: photo?.status,
+    }).toEqual({
+      artist: null,
+      artworks: [existingClientKey],
+      photoStatus: 'pending',
+    });
+  } finally {
+    await db.collection<ArtsTestRecord>('artists').deleteMany({
+      _id: { $in: [existingArtistSlug, batchArtistSlug] },
+    });
+    await db.collection<ArtsTestRecord>('artworks').deleteMany({ slug: { $in: [artworkSlug] } });
+    await db.collection<ArtsTestRecord>('art_photos').deleteMany({ _id: { $in: photoIds } });
+    await db.collection<ArtsTestRecord>('media_assets').deleteMany({ _id: { $in: mediaIds } });
+    await mongo.close();
+  }
+});

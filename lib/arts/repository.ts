@@ -139,6 +139,24 @@ export class ArtsRepository {
     return artist ? ArtistSchema.parse(artist) : null;
   }
 
+  async findArtistsBySlugs(slugs: string[]): Promise<Artist[]> {
+    if (!slugs.length) return [];
+    const artists = await this.artists.find({ _id: { $in: Array.from(new Set(slugs)) } }).toArray();
+    return artists.map((artist) => ArtistSchema.parse(artist));
+  }
+
+  async findArtworksBySlugs(slugs: string[]): Promise<Artwork[]> {
+    if (!slugs.length) return [];
+    const artworks = await this.artworks.find({ slug: { $in: Array.from(new Set(slugs)) } }).toArray();
+    return artworks.map((artwork) => ArtworkSchema.parse(artwork));
+  }
+
+  async findArtworksByClientKeys(clientKeys: string[]): Promise<Artwork[]> {
+    if (!clientKeys.length) return [];
+    const artworks = await this.artworks.find({ clientKey: { $in: Array.from(new Set(clientKeys)) } }).toArray();
+    return artworks.map((artwork) => ArtworkSchema.parse(artwork));
+  }
+
   async upsertAgentArtist(unparsedInput: ArtistInput): Promise<Artist> {
     const input = ArtistInputSchema.parse(unparsedInput);
     const existing = await this.findArtistBySlug(input.slug);

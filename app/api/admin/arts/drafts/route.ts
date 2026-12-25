@@ -31,15 +31,34 @@ export async function POST(request: Request) {
       return apiError('ART_PHOTO_NOT_FOUND', 'A processed or ignored photo is not in the art-photo inbox', 400);
     }
 
-    await Promise.all(input.artists.map((artist) => repository.upsertAgentArtist(artist)));
     const requestedArtistSlugs = new Set(input.artists.map((artist) => artist.slug));
+    const referencedArtistSlugs = Array.from(new Set(
+      input.artworks
+        .map((artwork) => artwork.artistSlug)
+        .filter((artistSlug) => !requestedArtistSlugs.has(artistSlug)),
+    ));
+    const [existingArtists, existingArtworks, existingClientKeys] = await Promise.all([
+      repository.findArtistsBySlugs(referencedArtistSlugs),
+      repository.findArtworksBySlugs(input.artworks.map((artwork) => artwork.slug)),
+      repository.findArtworksByClientKeys(input.artworks.map((artwork) => artwork.clientKey)),
+    ]);
+    const existingArtistSlugs = new Set(existingArtists.map((artist) => artist._id));
+    const missingArtistSlug = referencedArtistSlugs.find((slug) => !existingArtistSlugs.has(slug));
+    if (missingArtistSlug) {
+      return apiError('ARTIST_NOT_FOUND', `Artist ${missingArtistSlug} does not exist`, 400);
+    }
+
+    const knownClientKeys = new Set(existingClientKeys.map((artwork) => artwork.clientKey));
+    const artworksBySlug = new Map(existingArtworks.map((artwork) => [artwork.slug, artwork]));
     for (const artwork of input.artworks) {
-      if (requestedArtistSlugs.has(artwork.artistSlug)) continue;
-      if (!await repository.findArtistBySlug(artwork.artistSlug)) {
-        return apiError('ARTIST_NOT_FOUND', `Artist ${artwork.artistSlug} does not exist`, 400);
+      if (knownClientKeys.has(artwork.clientKey)) continue;
+      const existing = artworksBySlug.get(artwork.slug);
+      if (existing && existing.clientKey !== artwork.clientKey) {
+        throw new ArtSlugConflictError(artwork.slug);
       }
     }
 
+    await Promise.all(input.artists.map((artist) => repository.upsertAgentArtist(artist)));
     const results = await Promise.all(input.artworks.map((artwork) => repository.insertDraftArtwork(artwork)));
     await Promise.all([
       repository.markPhotos(input.processedPhotoIds, 'processed'),
