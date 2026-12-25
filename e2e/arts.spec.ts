@@ -313,6 +313,8 @@ test('the author can review, publish, and view verified artwork while unverified
             title: 'Verified Arts Review Work',
             exhibition: {
               title: 'Arts Review Exhibition',
+              startDate: '2025-05-01',
+              endDate: '2025-09-30',
               url: 'https://museum.example/arts-review-exhibition',
             },
             photos: [
@@ -414,6 +416,17 @@ test('the author can review, publish, and view verified artwork while unverified
     await verifiedCard.getByRole('textbox', { name: 'Artwork title' }).fill(updatedTitle);
     await verifiedCard.getByRole('button', { name: 'Save artwork' }).click();
     await expect(verifiedCard.getByRole('textbox', { name: 'Artwork title' })).toHaveValue(updatedTitle);
+
+    const draftAfterArtworkSave = ReviewResponseSchema.parse(await (await page.request.get(
+      '/api/admin/arts/artworks?status=draft',
+    )).json());
+    const savedAfterArtworkEdit = draftAfterArtworkSave.artworks.find((artwork) => artwork._id === verified._id);
+    expect(savedAfterArtworkEdit?.exhibition).toEqual({
+      title: 'Arts Review Exhibition',
+      startDate: '2025-05-01',
+      endDate: '2025-09-30',
+      url: 'https://museum.example/arts-review-exhibition',
+    });
 
     const updatedReview = ReviewResponseSchema.parse(await (await page.request.get(
       '/api/admin/arts/artworks?status=draft',

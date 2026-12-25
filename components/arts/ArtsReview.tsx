@@ -190,8 +190,9 @@ function ReviewCard({
         : null,
       exhibition: exhibitionTitle.trim()
         ? {
+            ...artwork.exhibition,
             title: exhibitionTitle.trim(),
-            ...(exhibitionUrl.trim() ? { url: exhibitionUrl.trim() } : {}),
+            ...(exhibitionUrl.trim() ? { url: exhibitionUrl.trim() } : { url: undefined }),
           }
         : null,
       viewedOn: viewedOn || null,
