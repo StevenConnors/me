@@ -32,7 +32,9 @@ export async function POST(request: NextRequest) {
         ArtsRepository.connect(),
       ]);
     const provider = getCloudinaryMediaProvider();
-    const plan = await planMediaDeletion(mediaIds, { mediaRepository, journeyRepository, photosPageRepository, collectionRepository });
+    const plan = await planMediaDeletion(mediaIds, {
+      mediaRepository, journeyRepository, photosPageRepository, collectionRepository, artworkRepository,
+    });
     const results: DeleteResult[] = [];
     for (const item of plan) {
       if (item.classification === 'not_found') {

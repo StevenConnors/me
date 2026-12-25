@@ -19,6 +19,7 @@
 - Reposting the same client key must not create or overwrite a draft.
 - Re-importing an existing artist slug must not overwrite any stored artist fields; author edits use the author PATCH endpoint.
 - Media deletion must be blocked whenever any artwork references the asset, while an art photo without an artwork reference remains deletable.
+- Bulk deletion planning must mark artwork-referenced media as protected before the Photos editor removes it from a draft.
 - Marked processed and ignored photos must no longer appear in the pending inbox.
 
 ## Evidence and author review
