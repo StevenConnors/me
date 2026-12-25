@@ -3,6 +3,7 @@ import { ZodError } from 'zod';
 
 import { PUBLIC_CACHE_TAGS, revalidatePublicTags } from '@/lib/cache/public-data';
 import { apiError, requireAuthorApi } from '@/lib/http/admin-api';
+import { ArtsRepository } from '@/lib/arts/repository';
 import { deleteMediaAsset, MediaInUseError } from '@/lib/media/delete-service';
 import { getCloudinaryMediaProvider } from '@/lib/media/provider';
 import { MediaNotFoundError, MediaRepository } from '@/lib/media/repository';
@@ -20,7 +21,7 @@ function mediaError(error: unknown) {
     return apiError('MEDIA_NOT_FOUND', 'This media asset no longer exists', 404);
   }
   if (error instanceof MediaInUseError) {
-    return apiError('MEDIA_IN_USE', 'This media is still used by a page, journey, or collection and cannot be deleted', 409);
+    return apiError('MEDIA_IN_USE', 'This media is still used by a page, journey, collection, or artwork and cannot be deleted', 409);
   }
   if (error instanceof MediaProviderError) {
     return apiError(error.code, error.message, error.status ?? 503);
@@ -76,6 +77,7 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
       journeyRepository: await JourneyRepository.connect(),
       photosPageRepository: await PhotosPageRepository.connect(),
       collectionRepository: await MediaCollectionRepository.connect(),
+      artworkRepository: await ArtsRepository.connect(),
       mediaProvider: getCloudinaryMediaProvider(),
     });
     revalidatePublicTags(PUBLIC_CACHE_TAGS.home, PUBLIC_CACHE_TAGS.photos, PUBLIC_CACHE_TAGS.glass, PUBLIC_CACHE_TAGS.journeys);

@@ -77,4 +77,42 @@ describe('deleteMediaAsset', () => {
 
     expect(deleteAsset).not.toHaveBeenCalled();
   });
+
+  it('protects assets referenced by any artwork', async () => {
+    const deleteById = vi.fn(async () => undefined);
+    const deleteAsset = vi.fn(async () => undefined);
+    const isMediaReferenced = vi.fn(async () => true);
+
+    await expect(
+      deleteMediaAsset(media._id, {
+        mediaRepository: { findById: async () => media, deleteById },
+        journeyRepository: { isMediaReferenced: async () => false },
+        artworkRepository: { isMediaReferenced },
+        mediaProvider: { deleteAsset },
+      }),
+    ).rejects.toBeInstanceOf(MediaInUseError);
+
+    expect(isMediaReferenced).toHaveBeenCalledWith(media._id);
+    expect(deleteAsset).not.toHaveBeenCalled();
+    expect(deleteById).not.toHaveBeenCalled();
+  });
+
+  it('still deletes a pending-photo-only asset when no artwork references it', async () => {
+    const deleteById = vi.fn(async () => undefined);
+    const deleteAsset = vi.fn(async () => undefined);
+    const isMediaReferenced = vi.fn(async () => false);
+
+    await expect(
+      deleteMediaAsset(media._id, {
+        mediaRepository: { findById: async () => media, deleteById },
+        journeyRepository: { isMediaReferenced: async () => false },
+        artworkRepository: { isMediaReferenced },
+        mediaProvider: { deleteAsset },
+      }),
+    ).resolves.toEqual(media);
+
+    expect(isMediaReferenced).toHaveBeenCalledWith(media._id);
+    expect(deleteAsset).toHaveBeenCalledOnce();
+    expect(deleteById).toHaveBeenCalledWith(media._id);
+  });
 });

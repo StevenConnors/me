@@ -9,7 +9,7 @@ export class MediaInUseError extends Error {
   readonly code = 'MEDIA_IN_USE';
 
   constructor(readonly mediaId: string) {
-    super(`Media asset ${mediaId} is still referenced by a page, journey, or collection`);
+    super(`Media asset ${mediaId} is still referenced by a page, journey, collection, or artwork`);
     this.name = 'MediaInUseError';
   }
 }
@@ -31,6 +31,7 @@ export async function deleteMediaAsset(
     journeyRepository: MediaReferenceRepository;
     photosPageRepository?: PhotosReferenceRepository;
     collectionRepository?: CollectionReferenceRepository;
+    artworkRepository?: { isMediaReferenced(id: string): Promise<boolean> };
     mediaProvider: AssetDeletionProvider;
   },
 ): Promise<MediaAsset> {
@@ -43,6 +44,9 @@ export async function deleteMediaAsset(
     throw new MediaInUseError(mediaId);
   }
   if (await dependencies.collectionRepository?.isMediaReferenced(mediaId)) {
+    throw new MediaInUseError(mediaId);
+  }
+  if (await dependencies.artworkRepository?.isMediaReferenced(mediaId)) {
     throw new MediaInUseError(mediaId);
   }
 

@@ -17,7 +17,8 @@
 - A missing artist reference must return 400 before writing artists, artworks, or photo statuses.
 - An artwork slug already owned by another client key must return 409 before writing artists, artworks, or photo statuses.
 - Reposting the same client key must not create or overwrite a draft.
-- Agent updates must not overwrite an artist record created or edited by the author.
+- Re-importing an existing artist slug must not overwrite any stored artist fields; author edits use the author PATCH endpoint.
+- Media deletion must be blocked whenever any artwork references the asset, while an art photo without an artwork reference remains deletable.
 - Marked processed and ignored photos must no longer appear in the pending inbox.
 
 ## Evidence and author review
