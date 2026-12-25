@@ -80,15 +80,37 @@ export class ArtsRepository {
 
   async findPhotoByChecksum(checksum: string): Promise<ArtPhoto | null> {
     const photo = await this.artPhotos.findOne({ checksum });
-    if (!photo) return null;
+    return photo ? ArtPhotoSchema.parse(photo) : null;
+  }
 
-    const parsedPhoto = ArtPhotoSchema.parse(photo);
-    const mediaAsset = await this.mediaAssets.findOne({ _id: parsedPhoto.mediaAssetId });
-    if (!mediaAsset) {
-      await this.artPhotos.deleteOne({ _id: parsedPhoto._id });
-      return null;
+  async hasMediaAsset(id: string): Promise<boolean> {
+    return Boolean(await this.mediaAssets.findOne({ _id: id }));
+  }
+
+  async restoreMissingMediaPhoto(
+    existingInput: ArtPhoto,
+    photoInput: ArtPhoto,
+    mediaAssetInput: MediaAsset,
+  ): Promise<ArtPhoto> {
+    const existing = ArtPhotoSchema.parse(omitUndefinedFields(existingInput));
+    const photo = ArtPhotoSchema.parse(omitUndefinedFields(photoInput));
+    const mediaAsset = MediaAssetSchema.parse(omitUndefinedFields(mediaAssetInput));
+    if (photo._id !== existing._id || photo.checksum !== existing.checksum || photo.mediaAssetId !== mediaAsset._id) {
+      throw new Error('The restored art photo must retain its identity and checksum');
     }
-    return parsedPhoto;
+
+    await this.mediaAssets.insertOne(mediaAsset);
+    try {
+      const result = await this.artPhotos.replaceOne(
+        { _id: existing._id, mediaAssetId: existing.mediaAssetId },
+        photo,
+      );
+      if (result.matchedCount === 0) throw new Error('The art photo changed while its media was restored');
+      return photo;
+    } catch (error) {
+      await this.mediaAssets.deleteOne({ _id: mediaAsset._id });
+      throw error;
+    }
   }
 
   async insertUploadedPhoto(

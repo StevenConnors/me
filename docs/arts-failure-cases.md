@@ -4,14 +4,14 @@
 
 - An upload without an import token or author session must return 401 and must not write media or art-photo records.
 - Unsupported image types and images larger than 4 MB must be rejected before they reach the media provider.
-- Re-uploading identical bytes must return the original photo and media IDs without creating a second inbox row.
+- Re-uploading identical bytes with an available media asset must return the original photo and media IDs without creating a second inbox row.
 - E2E uploads must render their uploaded image bytes at the original image dimensions in local review pages.
 - Upload metadata must be retained for the author/import API while original GPS coordinates remain private from public responses.
 - ISO 8601 upload timestamps with timezone offsets must be accepted, and `captureDate` must retain the local date in the submitted timestamp.
 - Uploads without `takenAt` must omit `captureDate` and remain readable through the inbox.
 - Optional ArtPhoto, artist, and artwork fields must be omitted from MongoDB documents rather than stored as null.
-- The inbox must skip pending art photos whose media asset was deleted.
-- A checksum match with a missing media asset must be removed so the upload can be retried.
+- The inbox must mark pending photos with missing media ignored and keep filling the requested limit from newer photos.
+- A checksum match with a missing media asset must retain its art-photo ID and metadata when re-uploaded, and a failed upload must leave it unchanged.
 - The inbox must return pending photos only and must honor its bounded limit.
 - Drafts must reject media IDs that do not belong to an art-photo record.
 - A missing artist reference must return 400 before writing artists, artworks, or photo statuses.

@@ -154,19 +154,52 @@ describe('ArtsRepository', () => {
     expect(media.records).toHaveLength(1);
   });
 
-  it('replaces a checksum match whose media asset is missing', async () => {
+  it('restores a missing media asset without changing the photo identity', async () => {
     const checksum = 'b'.repeat(64);
-    const orphan = { ...artPhoto('photo-orphan', 'pending', checksum), mediaAssetId: 'media-orphan' };
+    const orphan = {
+      ...artPhoto('photo-orphan', 'processed', checksum),
+      mediaAssetId: 'media-orphan',
+      takenAt: '2026-12-24T12:42:37+09:00',
+      location: { latitude: 48.8606, longitude: 2.3376 },
+      album: 'Museum visit',
+      batchId: 'shortcut-batch',
+      processedAt: now,
+    };
     const photos = new MemoryCollection<ArtPhoto>([orphan], ['checksum']);
     const media = new MemoryCollection<MediaAsset>();
     const arts = repository({ artPhotos: photos, mediaAssets: media });
-    const replacement = { ...artPhoto('photo-replacement', 'pending', checksum), mediaAssetId: 'media-replacement' };
+    const replacementAsset = mediaAsset('media-replacement');
+    const replacement: ArtPhoto = {
+      _id: orphan._id,
+      mediaAssetId: replacementAsset._id,
+      checksum,
+      takenAt: orphan.takenAt,
+      location: orphan.location,
+      album: orphan.album,
+      batchId: orphan.batchId,
+      status: 'pending',
+      createdAt: orphan.createdAt,
+    };
 
-    const result = await arts.insertUploadedPhoto(replacement, mediaAsset('media-replacement'));
+    expect(await arts.findPhotoByChecksum(checksum)).toEqual(orphan);
+    expect(photos.records).toEqual([orphan]);
+    expect(await arts.hasMediaAsset('media-orphan')).toBe(false);
 
-    expect(result).toEqual({ photo: replacement, created: true });
-    expect(photos.records).toEqual([replacement]);
-    expect(media.records).toEqual([mediaAsset('media-replacement')]);
+    const restored = await arts.restoreMissingMediaPhoto(orphan, replacement, replacementAsset);
+
+    expect(restored).toMatchObject({
+      _id: 'photo-orphan',
+      mediaAssetId: 'media-replacement',
+      status: 'pending',
+      takenAt: '2026-12-24T12:42:37+09:00',
+      location: { latitude: 48.8606, longitude: 2.3376 },
+      album: 'Museum visit',
+      batchId: 'shortcut-batch',
+    });
+    expect(Object.prototype.hasOwnProperty.call(restored, 'processedAt')).toBe(false);
+    expect(photos.records).toEqual([restored]);
+    expect(media.records).toEqual([replacementAsset]);
+    expect(await arts.hasMediaAsset('media-replacement')).toBe(true);
   });
 
   it('does not create another draft when a client key is repeated', async () => {

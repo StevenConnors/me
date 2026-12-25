@@ -55,16 +55,22 @@ async function uploadPhoto(
   filename: string,
   bytes: Buffer,
   takenAt?: string,
+  metadata: { latitude?: string; longitude?: string; album?: string; batchId?: string } = {
+    latitude: '48.8606',
+    longitude: '2.3376',
+    album: 'Museum visit',
+    batchId: 'shortcut-batch',
+  },
 ) {
   const response = await request.post('/api/admin/arts/uploads', {
     headers: auth,
     multipart: {
       file: { name: filename, mimeType: 'image/png', buffer: bytes },
       ...(takenAt ? { takenAt } : {}),
-      latitude: '48.8606',
-      longitude: '2.3376',
-      album: 'Museum visit',
-      batchId: 'shortcut-batch',
+      ...(metadata.latitude !== undefined ? { latitude: metadata.latitude } : {}),
+      ...(metadata.longitude !== undefined ? { longitude: metadata.longitude } : {}),
+      ...(metadata.album !== undefined ? { album: metadata.album } : {}),
+      ...(metadata.batchId !== undefined ? { batchId: metadata.batchId } : {}),
     },
   });
   return { response, body: UploadResponseSchema.parse(await response.json()) };
@@ -517,6 +523,147 @@ test('art inbox skips photos whose media asset is missing', async ({ request }) 
     expect(response.status()).toBe(200);
     const inbox = InboxResponseSchema.parse(await response.json());
     expect(inbox.photos.some((photo) => photo.photoId === upload.body.photoId)).toBe(false);
+  } finally {
+    await db.collection<ArtsTestRecord>('art_photos').deleteMany({ _id: { $in: uploadedPhotoIds } });
+    await db.collection<ArtsTestRecord>('media_assets').deleteMany({ _id: { $in: uploadedMediaIds } });
+    await mongo.close();
+  }
+});
+
+test('art inbox ignores stale media and fills the requested limit', async ({ request }) => {
+  const mongo = new MongoClient(
+    process.env.E2E_MONGODB_URI ?? 'mongodb://127.0.0.1:27018/journey_editor_e2e',
+    { serverSelectionTimeoutMS: 10_000 },
+  );
+  await mongo.connect();
+  const db = mongo.db();
+  const suffix = new ObjectId().toHexString();
+  const uploadedPhotoIds: string[] = [];
+  const uploadedMediaIds: string[] = [];
+
+  try {
+    const stale = await uploadPhoto(
+      request,
+      `${suffix}-stale.png`,
+      Buffer.concat([sampleImage, Buffer.from(`stale-${suffix}`)]),
+      '2026-12-24T12:42:37+09:00',
+    );
+    expect(stale.response.status()).toBe(201);
+    uploadedPhotoIds.push(stale.body.photoId);
+    uploadedMediaIds.push(stale.body.mediaAssetId);
+
+    const newer = await uploadPhoto(
+      request,
+      `${suffix}-newer.png`,
+      Buffer.concat([sampleImage, Buffer.from(`newer-${suffix}`)]),
+      '2026-12-24T12:43:37+09:00',
+    );
+    expect(newer.response.status()).toBe(201);
+    uploadedPhotoIds.push(newer.body.photoId);
+    uploadedMediaIds.push(newer.body.mediaAssetId);
+
+    await db.collection<ArtsTestRecord>('art_photos').updateOne(
+      { _id: stale.body.photoId },
+      { $set: { createdAt: new Date('2020-01-01T00:00:00.000Z') } },
+    );
+    await db.collection<ArtsTestRecord>('art_photos').updateOne(
+      { _id: newer.body.photoId },
+      { $set: { createdAt: new Date('2021-01-01T00:00:00.000Z') } },
+    );
+    await db.collection<ArtsTestRecord>('media_assets').deleteOne({ _id: stale.body.mediaAssetId });
+
+    const response = await request.get('/api/admin/arts/inbox?limit=1', { headers: auth });
+    expect(response.status()).toBe(200);
+    const inbox = InboxResponseSchema.parse(await response.json());
+    expect(inbox.photos.map((photo) => photo.photoId)).toEqual([newer.body.photoId]);
+    const ignoredStalePhoto = await db.collection<ArtsTestRecord>('art_photos').findOne({
+      _id: stale.body.photoId,
+    });
+    expect(ignoredStalePhoto?.status).toBe('ignored');
+    expect(ignoredStalePhoto?.processedAt).toBeInstanceOf(Date);
+    await test.info().attach('e2e-fixture-arts-stale-inbox.json', {
+      body: JSON.stringify({
+        requestedLimit: 1,
+        returnedPhotoIds: inbox.photos.map((photo) => photo.photoId),
+        stalePhotoStatus: ignoredStalePhoto?.status,
+      }, null, 2),
+      contentType: 'application/json',
+    });
+  } finally {
+    await db.collection<ArtsTestRecord>('art_photos').deleteMany({ _id: { $in: uploadedPhotoIds } });
+    await db.collection<ArtsTestRecord>('media_assets').deleteMany({ _id: { $in: uploadedMediaIds } });
+    await mongo.close();
+  }
+});
+
+test('re-uploading a stale checksum restores the same photo and preserves omitted metadata', async ({ request }) => {
+  const mongo = new MongoClient(
+    process.env.E2E_MONGODB_URI ?? 'mongodb://127.0.0.1:27018/journey_editor_e2e',
+    { serverSelectionTimeoutMS: 10_000 },
+  );
+  await mongo.connect();
+  const db = mongo.db();
+  const suffix = new ObjectId().toHexString();
+  const bytes = Buffer.concat([sampleImage, Buffer.from(`stale-checksum-${suffix}`)]);
+  const uploadedPhotoIds: string[] = [];
+  const uploadedMediaIds: string[] = [];
+
+  try {
+    const original = await uploadPhoto(
+      request,
+      `${suffix}-original.png`,
+      bytes,
+      '2026-12-24T12:42:37+09:00',
+    );
+    expect(original.response.status()).toBe(201);
+    uploadedPhotoIds.push(original.body.photoId);
+    uploadedMediaIds.push(original.body.mediaAssetId);
+    await db.collection<ArtsTestRecord>('art_photos').updateOne(
+      { _id: original.body.photoId },
+      { $set: { status: 'processed', processedAt: new Date('2026-12-25T00:00:00.000Z') } },
+    );
+    await db.collection<ArtsTestRecord>('media_assets').deleteOne({ _id: original.body.mediaAssetId });
+
+    const restored = await uploadPhoto(
+      request,
+      `${suffix}-restored.png`,
+      bytes,
+      undefined,
+      { album: 'Updated museum visit' },
+    );
+    expect(restored.response.status()).toBe(201);
+    uploadedPhotoIds.push(restored.body.photoId);
+    uploadedMediaIds.push(restored.body.mediaAssetId);
+    expect(restored.body.photoId).toBe(original.body.photoId);
+    expect(restored.body.mediaAssetId).not.toBe(original.body.mediaAssetId);
+
+    const [photo, mediaAsset] = await Promise.all([
+      db.collection<ArtsTestRecord>('art_photos').findOne({ _id: original.body.photoId }),
+      db.collection<ArtsTestRecord>('media_assets').findOne({ _id: restored.body.mediaAssetId }),
+    ]);
+    expect(photo).toMatchObject({
+      _id: original.body.photoId,
+      mediaAssetId: restored.body.mediaAssetId,
+      status: 'pending',
+      takenAt: '2026-12-24T12:42:37+09:00',
+      location: { latitude: 48.8606, longitude: 2.3376 },
+      album: 'Updated museum visit',
+      batchId: 'shortcut-batch',
+    });
+    expect(photo && Object.prototype.hasOwnProperty.call(photo, 'processedAt')).toBe(false);
+    expect(mediaAsset?.captureDate).toBe('2026-12-24');
+    await test.info().attach('e2e-fixture-arts-stale-reupload.json', {
+      body: JSON.stringify({
+        stablePhotoId: photo?._id,
+        changedMediaAssetId: mediaAsset?._id,
+        status: photo?.status,
+        preservedTakenAt: photo?.takenAt,
+        preservedLocation: photo?.location,
+        updatedAlbum: photo?.album,
+        preservedBatchId: photo?.batchId,
+      }, null, 2),
+      contentType: 'application/json',
+    });
   } finally {
     await db.collection<ArtsTestRecord>('art_photos').deleteMany({ _id: { $in: uploadedPhotoIds } });
     await db.collection<ArtsTestRecord>('media_assets').deleteMany({ _id: { $in: uploadedMediaIds } });
