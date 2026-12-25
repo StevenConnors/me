@@ -237,4 +237,8 @@ export class ArtsRepository {
       { $set: { status, processedAt: new Date() } },
     );
   }
+
+  async isMediaReferenced(mediaAssetId: string): Promise<boolean> {
+    return Boolean(await this.artworks.findOne({ 'photos.mediaAssetId': mediaAssetId }));
+  }
 }

@@ -1,5 +1,5 @@
 import type { Collection } from 'mongodb';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { ArtsRepository } from '@/lib/arts/repository';
 import type { ArtPhoto, Artist, Artwork } from '@/lib/arts/schemas';
@@ -280,5 +280,31 @@ describe('ArtsRepository', () => {
     const arts = repository({ artPhotos: photos });
 
     await expect(arts.listInbox(50)).resolves.toEqual([artPhoto('pending')]);
+  });
+
+  it('checks artwork photo references regardless of artwork status', async () => {
+    const artwork: Artwork = {
+      _id: 'artwork-id',
+      slug: 'referenced-work',
+      clientKey: 'referenced-work',
+      artistSlug: 'test-artist',
+      title: 'Referenced work',
+      photos: [{ mediaAssetId: 'media-referenced', role: 'primary' }],
+      evidence: { tier: 'unverified', sources: [] },
+      status: 'rejected',
+      createdBy: 'devin',
+      createdAt: now,
+      updatedAt: now,
+    };
+    const artworks = new MemoryCollection<Artwork>();
+    const findOne = vi.spyOn(artworks, 'findOne')
+      .mockResolvedValueOnce(artwork)
+      .mockResolvedValueOnce(null);
+    const arts = repository({ artworks });
+
+    await expect(arts.isMediaReferenced('media-referenced')).resolves.toBe(true);
+    await expect(arts.isMediaReferenced('media-unused')).resolves.toBe(false);
+    expect(findOne).toHaveBeenNthCalledWith(1, { 'photos.mediaAssetId': 'media-referenced' });
+    expect(findOne).toHaveBeenNthCalledWith(2, { 'photos.mediaAssetId': 'media-unused' });
   });
 });
