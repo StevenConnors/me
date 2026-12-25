@@ -3,6 +3,7 @@ import { z, ZodError } from 'zod';
 
 import { PUBLIC_CACHE_TAGS, revalidatePublicTags } from '@/lib/cache/public-data';
 import { apiError, requireAuthorApi } from '@/lib/http/admin-api';
+import { ArtsRepository } from '@/lib/arts/repository';
 import { planMediaDeletion, type MediaDeletionPlanItem } from '@/lib/media/bulk-delete-service';
 import { deleteMediaAsset, MediaInUseError } from '@/lib/media/delete-service';
 import { getCloudinaryMediaProvider } from '@/lib/media/provider';
@@ -22,11 +23,18 @@ export async function POST(request: NextRequest) {
   if (authorization.response) return authorization.response;
   try {
     const { mediaIds } = RequestSchema.parse(await request.json());
-    const [mediaRepository, journeyRepository, photosPageRepository, collectionRepository] = await Promise.all([
-      MediaRepository.connect(), JourneyRepository.connect(), PhotosPageRepository.connect(), MediaCollectionRepository.connect(),
-    ]);
+    const [mediaRepository, journeyRepository, photosPageRepository, collectionRepository, artworkRepository] =
+      await Promise.all([
+        MediaRepository.connect(),
+        JourneyRepository.connect(),
+        PhotosPageRepository.connect(),
+        MediaCollectionRepository.connect(),
+        ArtsRepository.connect(),
+      ]);
     const provider = getCloudinaryMediaProvider();
-    const plan = await planMediaDeletion(mediaIds, { mediaRepository, journeyRepository, photosPageRepository, collectionRepository });
+    const plan = await planMediaDeletion(mediaIds, {
+      mediaRepository, journeyRepository, photosPageRepository, collectionRepository, artworkRepository,
+    });
     const results: DeleteResult[] = [];
     for (const item of plan) {
       if (item.classification === 'not_found') {
@@ -38,7 +46,14 @@ export async function POST(request: NextRequest) {
         continue;
       }
       try {
-        await deleteMediaAsset(item.id, { mediaRepository, journeyRepository, photosPageRepository, collectionRepository, mediaProvider: provider });
+        await deleteMediaAsset(item.id, {
+          mediaRepository,
+          journeyRepository,
+          photosPageRepository,
+          collectionRepository,
+          artworkRepository,
+          mediaProvider: provider,
+        });
         results.push({ ...item, result: 'deleted' });
       } catch (error) {
         if (error instanceof MediaNotFoundError) results.push({ ...item, result: 'not_found' });

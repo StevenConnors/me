@@ -7,6 +7,7 @@ import { MediaRepository } from '@/lib/media/repository';
 import { JourneyRepository } from '@/lib/journeys/repository';
 import { PhotosPageRepository } from '@/lib/photos/repository';
 import { MediaCollectionRepository } from '@/lib/media/collections';
+import { ArtsRepository } from '@/lib/arts/repository';
 
 export const runtime = 'nodejs';
 
@@ -17,10 +18,13 @@ export async function POST(request: NextRequest) {
   if (authorization.response) return authorization.response;
   try {
     const { mediaIds } = RequestSchema.parse(await request.json());
-    const [mediaRepository, journeyRepository, photosPageRepository, collectionRepository] = await Promise.all([
+    const [mediaRepository, journeyRepository, photosPageRepository, collectionRepository, artworkRepository] = await Promise.all([
       MediaRepository.connect(), JourneyRepository.connect(), PhotosPageRepository.connect(), MediaCollectionRepository.connect(),
+      ArtsRepository.connect(),
     ]);
-    const plan = await planMediaDeletion(mediaIds, { mediaRepository, journeyRepository, photosPageRepository, collectionRepository });
+    const plan = await planMediaDeletion(mediaIds, {
+      mediaRepository, journeyRepository, photosPageRepository, collectionRepository, artworkRepository,
+    });
     return NextResponse.json({ plan });
   } catch (error) {
     if (error instanceof ZodError) return apiError('INVALID_BULK_DELETE', 'Select between 1 and 500 uploads', 400, error.issues);

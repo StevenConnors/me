@@ -1,0 +1,43 @@
+# Arts failure cases
+
+## Import and draft API
+
+- An upload without an import token or author session must return 401 and must not write media or art-photo records.
+- Unsupported image types and images larger than 4 MB must be rejected before they reach the media provider.
+- Re-uploading identical bytes with an available media asset must return the original photo and media IDs without creating a second inbox row.
+- E2E uploads must render their uploaded image bytes at the original image dimensions in local review pages.
+- Upload metadata must be retained for the author/import API while original GPS coordinates remain private from public responses.
+- ISO 8601 upload timestamps with timezone offsets must be accepted, and `captureDate` must retain the local date in the submitted timestamp.
+- Uploads without `takenAt` must omit `captureDate` and remain readable through the inbox.
+- Optional ArtPhoto, artist, and artwork fields must be omitted from MongoDB documents rather than stored as null.
+- The inbox must mark pending photos with missing media ignored and keep filling the requested limit from newer photos.
+- A checksum match with a missing media asset must retain its art-photo ID and metadata when re-uploaded, and a failed upload must leave it unchanged.
+- The inbox must return pending photos only and must honor its bounded limit.
+- Drafts must reject media IDs that do not belong to an art-photo record.
+- A missing artist reference must return 400 before writing artists, artworks, or photo statuses.
+- An artwork slug already owned by another client key must return 409 before writing artists, artworks, or photo statuses.
+- Reposting the same client key must not create or overwrite a draft.
+- Re-importing an existing artist slug must not overwrite any stored artist fields; author edits use the author PATCH endpoint.
+- Media deletion must be blocked whenever any artwork references the asset, while an art photo without an artwork reference remains deletable.
+- Bulk deletion planning must mark artwork-referenced media as protected before the Photos editor removes it from a draft.
+- Marked processed and ignored photos must no longer appear in the pending inbox.
+
+## Evidence and author review
+
+- Exactly one artwork photo must have the primary role.
+- Label evidence must include both a label photo and verbatim label text.
+- Visual-match evidence must include a reference image URL.
+- All evidence source URLs must use HTTPS.
+- Exhibition URLs must use HTTPS.
+- An unverified artwork must be rejected by the server when a publish status is requested.
+- The author queue must show user photos beside label or reference evidence and must disable Publish for unverified drafts.
+- Author changes to artist and artwork fields must persist without changing agent-owned evidence.
+
+## Public gallery
+
+- Only published, verified artworks may appear publicly, grouped by artist sort name.
+- Public cards and detail pages must show the stored art information and source links without exposing GPS coordinates.
+- Empty and unavailable states must not imply that art records exist when none were loaded.
+- Artwork titles, notes, artist names, and source titles must render as text rather than markup.
+- Public and admin pages must remain usable without horizontal overflow at a 390 px viewport.
+- Public navigation must link to Arts, while admin navigation must link to the review queue.

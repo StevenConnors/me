@@ -25,8 +25,8 @@ const media = (id: string): MediaAsset => ({
 
 describe('planMediaDeletion', () => {
   it('classifies every selected upload before a destructive request', async () => {
-    const records = new Map(['ready', 'published', 'journey', 'draft', 'collection'].map((id) => [id, media(id)]));
-    const plan = await planMediaDeletion(['ready', 'published', 'journey', 'gone', 'draft', 'collection'], {
+    const records = new Map(['ready', 'published', 'journey', 'draft', 'collection', 'artwork'].map((id) => [id, media(id)]));
+    const plan = await planMediaDeletion(['ready', 'published', 'journey', 'gone', 'draft', 'collection', 'artwork'], {
       mediaRepository: { findById: async (id) => records.get(id) ?? null },
       photosPageRepository: {
         isMediaReferenced: async (id) => id !== 'ready',
@@ -34,6 +34,7 @@ describe('planMediaDeletion', () => {
       },
       journeyRepository: { isMediaReferenced: async (id) => id === 'journey' },
       collectionRepository: { isMediaReferenced: async (id) => id === 'collection' },
+      artworkRepository: { isMediaReferenced: async (id) => id === 'artwork' },
     });
 
     expect(plan).toEqual([
@@ -43,6 +44,7 @@ describe('planMediaDeletion', () => {
       { id: 'gone', filename: 'Unknown upload', classification: 'not_found' },
       { id: 'draft', filename: 'draft.jpg', classification: 'used_by_photos_draft' },
       { id: 'collection', filename: 'collection.jpg', classification: 'used_by_collection' },
+      { id: 'artwork', filename: 'artwork.jpg', classification: 'used_by_artwork' },
     ]);
   });
 });
