@@ -11,6 +11,24 @@ export function serializeReviewArtwork(
   mediaById: Map<string, MediaAsset>,
   provider: Pick<MediaProvider, 'buildImageUrl'>,
 ): AdminReviewArtwork {
+  const photos = artwork.photos.flatMap((photo) => {
+    const asset = mediaById.get(photo.mediaAssetId);
+    if (!asset || asset.status !== 'ready' || asset.resourceType !== 'image') return [];
+    return [{
+      ...photo,
+      imageUrl: provider.buildImageUrl({
+        providerPublicId: asset.providerPublicId,
+        version: asset.version,
+        width: 1200,
+        sourceWidth: asset.width,
+        sourceHeight: asset.height,
+      }),
+      width: asset.width,
+      height: asset.height,
+    }];
+  });
+  const hasPrimaryPhoto = photos.some((photo) => photo.role === 'primary');
+
   return AdminReviewArtworkSchema.parse({
     _id: artwork._id,
     slug: artwork.slug,
@@ -23,24 +41,7 @@ export function serializeReviewArtwork(
     ...(artwork.venue ? { venue: artwork.venue } : {}),
     ...(artwork.exhibition ? { exhibition: artwork.exhibition } : {}),
     ...(artwork.viewedOn ? { viewedOn: artwork.viewedOn } : {}),
-    photos: artwork.photos.map((photo) => {
-      const asset = mediaById.get(photo.mediaAssetId);
-      if (!asset || asset.status !== 'ready' || asset.resourceType !== 'image') {
-        throw new Error('An artwork review image is unavailable');
-      }
-      return {
-        ...photo,
-        imageUrl: provider.buildImageUrl({
-          providerPublicId: asset.providerPublicId,
-          version: asset.version,
-          width: 1200,
-          sourceWidth: asset.width,
-          sourceHeight: asset.height,
-        }),
-        width: asset.width,
-        height: asset.height,
-      };
-    }),
+    photos: hasPrimaryPhoto ? photos : [],
     ...(artwork.labelText ? { labelText: artwork.labelText } : {}),
     ...(artwork.wallTextExcerpt ? { wallTextExcerpt: artwork.wallTextExcerpt } : {}),
     ...(artwork.summary ? { summary: artwork.summary } : {}),

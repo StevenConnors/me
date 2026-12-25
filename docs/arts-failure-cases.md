@@ -20,6 +20,8 @@
 - Editing artwork fields persists without replacing its evidence record.
 - Editing an artist marks it author-owned so later Devin imports cannot overwrite it.
 - Publishing an unverified artwork is rejected by the API as well as disabled in the review queue.
+- Missing or non-ready photo assets must not prevent an artwork from appearing in the review queue.
+- If the primary photo asset is unavailable, the review card must render without an artwork photo.
 - Exactly one artwork photo must have the primary role.
 - Label evidence must include both a label photo and verbatim label text.
 - Visual-match evidence must include a reference image URL.
