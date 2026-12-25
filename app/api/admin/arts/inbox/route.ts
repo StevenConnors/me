@@ -21,15 +21,12 @@ export async function GET(request: NextRequest) {
     const photos = await repository.listInbox(limit);
     const mediaAssets = await repository.findMediaAssetsByIds(photos.map((photo) => photo.mediaAssetId));
     const mediaById = new Map(mediaAssets.map((asset) => [asset._id, asset]));
-    if (mediaById.size !== photos.length) {
-      return apiError('ART_MEDIA_UNAVAILABLE', 'An inbox image is temporarily unavailable', 503);
-    }
     const provider = getCloudinaryMediaProvider();
     return NextResponse.json({
-      photos: photos.map((photo) => {
+      photos: photos.flatMap((photo) => {
         const asset = mediaById.get(photo.mediaAssetId);
-        if (!asset) throw new Error('Art inbox media lookup was incomplete');
-        return {
+        if (!asset) return [];
+        return [{
           photoId: photo._id,
           mediaAssetId: photo.mediaAssetId,
           imageUrl: provider.buildImageUrl({
@@ -43,7 +40,7 @@ export async function GET(request: NextRequest) {
           ...(photo.location ? { location: photo.location } : {}),
           ...(photo.album ? { album: photo.album } : {}),
           ...(photo.batchId ? { batchId: photo.batchId } : {}),
-        };
+        }];
       }),
     });
   } catch (error) {

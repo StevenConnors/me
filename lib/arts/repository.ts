@@ -80,15 +80,23 @@ export class ArtsRepository {
 
   async findPhotoByChecksum(checksum: string): Promise<ArtPhoto | null> {
     const photo = await this.artPhotos.findOne({ checksum });
-    return photo ? ArtPhotoSchema.parse(photo) : null;
+    if (!photo) return null;
+
+    const parsedPhoto = ArtPhotoSchema.parse(photo);
+    const mediaAsset = await this.mediaAssets.findOne({ _id: parsedPhoto.mediaAssetId });
+    if (!mediaAsset) {
+      await this.artPhotos.deleteOne({ _id: parsedPhoto._id });
+      return null;
+    }
+    return parsedPhoto;
   }
 
   async insertUploadedPhoto(
     photoInput: ArtPhoto,
     mediaAssetInput: MediaAsset,
   ): Promise<{ photo: ArtPhoto; created: boolean }> {
-    const photo = ArtPhotoSchema.parse(photoInput);
-    const mediaAsset = MediaAssetSchema.parse(mediaAssetInput);
+    const photo = ArtPhotoSchema.parse(omitUndefinedFields(photoInput));
+    const mediaAsset = MediaAssetSchema.parse(omitUndefinedFields(mediaAssetInput));
     const existing = await this.findPhotoByChecksum(photo.checksum);
     if (existing) return { photo: existing, created: false };
 
@@ -198,6 +206,18 @@ export class ArtsRepository {
     return artists.map((artist) => ArtistSchema.parse(artist));
   }
 
+  async findArtworksBySlugs(slugs: string[]): Promise<Artwork[]> {
+    if (!slugs.length) return [];
+    const artworks = await this.artworks.find({ slug: { $in: Array.from(new Set(slugs)) } }).toArray();
+    return artworks.map((artwork) => ArtworkSchema.parse(artwork));
+  }
+
+  async findArtworksByClientKeys(clientKeys: string[]): Promise<Artwork[]> {
+    if (!clientKeys.length) return [];
+    const artworks = await this.artworks.find({ clientKey: { $in: Array.from(new Set(clientKeys)) } }).toArray();
+    return artworks.map((artwork) => ArtworkSchema.parse(artwork));
+  }
+
   async updateArtist(slug: string, unparsedPatch: ArtistAuthorPatch): Promise<Artist | null> {
     const patch = ArtistAuthorPatchSchema.parse(unparsedPatch);
     const current = await this.findArtistBySlug(slug);
@@ -230,13 +250,13 @@ export class ArtsRepository {
     if (existing?.createdBy === 'author') return existing;
 
     const { slug, ...fields } = input;
-    const artist = ArtistSchema.parse({
+    const artist = ArtistSchema.parse(omitUndefinedFields({
       _id: slug,
       ...fields,
       createdBy: 'devin',
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
-    });
+    }));
     if (existing) {
       await this.artists.replaceOne(
         { _id: artist._id, createdBy: 'devin' },
@@ -267,14 +287,14 @@ export class ArtsRepository {
     if (existing) return { artwork: ArtworkSchema.parse(existing), created: false };
 
     const now = new Date();
-    const artwork = ArtworkSchema.parse({
+    const artwork = ArtworkSchema.parse(omitUndefinedFields({
       _id: new ObjectId().toHexString(),
       ...input,
       status: 'draft',
       createdBy: 'devin',
       createdAt: now,
       updatedAt: now,
-    });
+    }));
     try {
       await this.artworks.insertOne(artwork);
       return { artwork, created: true };

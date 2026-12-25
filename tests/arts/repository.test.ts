@@ -154,6 +154,21 @@ describe('ArtsRepository', () => {
     expect(media.records).toHaveLength(1);
   });
 
+  it('replaces a checksum match whose media asset is missing', async () => {
+    const checksum = 'b'.repeat(64);
+    const orphan = { ...artPhoto('photo-orphan', 'pending', checksum), mediaAssetId: 'media-orphan' };
+    const photos = new MemoryCollection<ArtPhoto>([orphan], ['checksum']);
+    const media = new MemoryCollection<MediaAsset>();
+    const arts = repository({ artPhotos: photos, mediaAssets: media });
+    const replacement = { ...artPhoto('photo-replacement', 'pending', checksum), mediaAssetId: 'media-replacement' };
+
+    const result = await arts.insertUploadedPhoto(replacement, mediaAsset('media-replacement'));
+
+    expect(result).toEqual({ photo: replacement, created: true });
+    expect(photos.records).toEqual([replacement]);
+    expect(media.records).toEqual([mediaAsset('media-replacement')]);
+  });
+
   it('does not create another draft when a client key is repeated', async () => {
     const artworks = new MemoryCollection<Artwork>([], ['slug', 'clientKey']);
     const arts = repository({ artworks });
