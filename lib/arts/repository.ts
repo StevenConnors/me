@@ -67,7 +67,15 @@ export class ArtsRepository {
 
   async findPhotoByChecksum(checksum: string): Promise<ArtPhoto | null> {
     const photo = await this.artPhotos.findOne({ checksum });
-    return photo ? ArtPhotoSchema.parse(photo) : null;
+    if (!photo) return null;
+
+    const parsedPhoto = ArtPhotoSchema.parse(photo);
+    const mediaAsset = await this.mediaAssets.findOne({ _id: parsedPhoto.mediaAssetId });
+    if (!mediaAsset) {
+      await this.artPhotos.deleteOne({ _id: parsedPhoto._id });
+      return null;
+    }
+    return parsedPhoto;
   }
 
   async insertUploadedPhoto(

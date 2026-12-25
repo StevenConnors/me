@@ -228,3 +228,37 @@ test('art import deduplicates uploads and drafts, then removes processed and ign
     await mongo.close();
   }
 });
+
+test('art inbox skips photos whose media asset is missing', async ({ request }) => {
+  const mongo = new MongoClient(
+    process.env.E2E_MONGODB_URI ?? 'mongodb://127.0.0.1:27018/journey_editor_e2e',
+    { serverSelectionTimeoutMS: 10_000 },
+  );
+  await mongo.connect();
+  const db = mongo.db();
+  const suffix = new ObjectId().toHexString();
+  const uploadedPhotoIds: string[] = [];
+  const uploadedMediaIds: string[] = [];
+
+  try {
+    const upload = await uploadPhoto(
+      request,
+      `${suffix}-deleted-media.png`,
+      Buffer.concat([sampleImage, Buffer.from(`deleted-media-${suffix}`)]),
+      '2026-12-24T12:42:37+09:00',
+    );
+    expect(upload.response.status()).toBe(201);
+    uploadedPhotoIds.push(upload.body.photoId);
+    uploadedMediaIds.push(upload.body.mediaAssetId);
+    await db.collection<ArtsTestRecord>('media_assets').deleteOne({ _id: upload.body.mediaAssetId });
+
+    const response = await request.get('/api/admin/arts/inbox?limit=50', { headers: auth });
+    expect(response.status()).toBe(200);
+    const inbox = InboxResponseSchema.parse(await response.json());
+    expect(inbox.photos.some((photo) => photo.photoId === upload.body.photoId)).toBe(false);
+  } finally {
+    await db.collection<ArtsTestRecord>('art_photos').deleteMany({ _id: { $in: uploadedPhotoIds } });
+    await db.collection<ArtsTestRecord>('media_assets').deleteMany({ _id: { $in: uploadedMediaIds } });
+    await mongo.close();
+  }
+});
