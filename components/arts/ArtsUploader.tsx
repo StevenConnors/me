@@ -25,7 +25,7 @@ type UploadItem = {
   state: UploadState;
 };
 
-export function ArtsUploader() {
+export function ArtsUploader({ onRunningChange }: { onRunningChange: (running: boolean) => void }) {
   const [items, setItems] = useState<UploadItem[]>([]);
   const [running, setRunning] = useState(false);
 
@@ -36,6 +36,7 @@ export function ArtsUploader() {
   // One at a time: decoding several full-size photos at once can exhaust memory on a phone.
   const run = async (queue: UploadItem[]) => {
     setRunning(true);
+    onRunningChange(true);
     for (const item of queue) {
       try {
         let prepared = item.prepared;
@@ -51,6 +52,7 @@ export function ArtsUploader() {
       }
     }
     setRunning(false);
+    onRunningChange(false);
   };
 
   const choose = (event: ChangeEvent<HTMLInputElement>) => {

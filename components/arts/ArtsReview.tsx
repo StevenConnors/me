@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 
 import type { AdminReviewArtwork } from '@/lib/arts/presentation';
 import type { ArtistAuthorPatch, ArtworkAuthorPatch } from '@/lib/arts/schemas';
+import { ArtsInbox } from './ArtsInbox';
 import { ArtsUploader } from './ArtsUploader';
 import styles from './arts-review.module.css';
 
@@ -74,6 +75,7 @@ export function ArtsReview() {
   const [artworks, setArtworks] = useState<AdminReviewArtwork[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
 
   const loadArtworks = useCallback(async (nextStatus: ReviewStatus) => {
     setError(null);
@@ -136,7 +138,8 @@ export function ArtsReview() {
       <p className={styles.eyebrow}>Collection</p>
       <h1 className={styles.title}>Arts review</h1>
       <p className={styles.lede}>Compare each submission with its evidence before it becomes public.</p>
-      <ArtsUploader />
+      <ArtsUploader onRunningChange={setUploading} />
+      <ArtsInbox uploading={uploading} />
       <nav aria-label="Artwork status" className={styles.tabs}>
         {tabs.map((tab) => (
           <button
