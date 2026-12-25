@@ -36,7 +36,7 @@ Start the disposable DB once: `npm run e2e:db:up`. Run the narrowest specs first
 | Photos media deletion guards | `e2e/media-photos-delete.spec.ts` |
 | `app/travel/**`, `components/travel/**`, `lib/travel/**` | `e2e/travel*.spec.ts` |
 | `app/glass/**`, `lib/glass/**` | `e2e/glass-collection.spec.ts` |
-| `app/arts/**`, `app/admin/(protected)/arts/**`, `app/api/admin/arts/**`, `components/arts/**`, `lib/arts/**` | `e2e/arts.spec.ts` |
+| `app/arts/**`, `app/admin/(protected)/arts/**`, `app/api/admin/arts/**`, `components/arts/**`, `lib/arts/**` | `e2e/arts.spec.ts`, `e2e/arts-uploader.spec.ts` |
 | `app/stories/**`, `content/stories/**`, `components/Story.tsx`, `components/Step.tsx` | `e2e/legacy-story.spec.ts`, `e2e/authoring-flow.spec.ts`, `e2e/journey-public-url.spec.ts` |
 | collections / suggestions | `e2e/collection*.spec.ts`, `e2e/media-enrichment*.spec.ts` |
 | auth, `middleware`, `next.config.js`, `package.json`, shared layout | full suite |

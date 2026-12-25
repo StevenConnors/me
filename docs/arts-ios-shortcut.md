@@ -1,6 +1,8 @@
 # "Send to Arts" iOS Shortcut
 
-Uploads photos from Apple Photos to the /arts inbox. A scheduled Devin job identifies them and posts drafts to /admin/arts for review.
+Uploads photos from Apple Photos to the /arts inbox. The Devin Automation, run on demand, identifies them and posts drafts to /admin/arts for review.
+
+The Shortcut is optional: the photo picker at `/admin/arts` does the same job from Safari with your signed-in session and no token.
 
 ## Build it (Shortcuts app → + → name it "Send to Arts")
 1. Tap the (i) button → turn on **Show in Share Sheet**, set **Receive** to **Images**. Under "If there's no input", choose **Ask For Photos** (allow multiple).

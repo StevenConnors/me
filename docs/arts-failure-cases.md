@@ -22,6 +22,18 @@
 - Bulk deletion planning must mark artwork-referenced media as protected before the Photos editor removes it from a draft.
 - Marked processed and ignored photos must no longer appear in the pending inbox.
 
+## Web uploader
+
+- An uploaded JPEG must contain no GPS, while the photo's capture time and coordinates are stored as private metadata.
+- A photo without a date and time zone, or without a location, must say so and still upload; neither may be filled in from the file's modified time.
+- HEIC metadata must be read from the original file before conversion.
+- A failed photo must show the server's message and HTTP status, must not stop the rest of the batch, and must be retryable alone.
+- Retrying after a lost response must resend identical bytes, so the server returns the existing photo.
+- New, duplicate and failed photos must be counted separately, from the HTTP status.
+- A file the browser cannot decode must fail with a reason and send no request.
+- The import token must never reach browser code.
+- The uploader must not cause horizontal overflow at 390 px.
+
 ## Evidence and author review
 
 - Author artwork and artist endpoints reject requests without an author session.
