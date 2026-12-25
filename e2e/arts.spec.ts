@@ -280,6 +280,10 @@ test('the author can review, publish, and view verified artwork while unverified
             clientKey,
             artistSlug,
             title: 'Verified Arts Review Work',
+            exhibition: {
+              title: 'Arts Review Exhibition',
+              url: 'https://museum.example/arts-review-exhibition',
+            },
             photos: [
               { mediaAssetId: primary.body.mediaAssetId, role: 'primary' },
               { mediaAssetId: label.body.mediaAssetId, role: 'label' },
@@ -296,7 +300,11 @@ test('the author can review, publish, and view verified artwork while unverified
             artistSlug,
             title: 'Unverified Arts Review Work',
             photos: [{ mediaAssetId: unverifiedPhoto.body.mediaAssetId, role: 'primary' }],
-            evidence: { tier: 'unverified', sources: [] },
+            evidence: {
+              tier: 'unverified',
+              sources: [],
+              notes: 'Possible lead: compare this composition with the museum catalogue before publishing.',
+            },
           },
         ],
         processedPhotoIds: photoIds,
@@ -310,9 +318,10 @@ test('the author can review, publish, and view verified artwork while unverified
     const reviewList = await page.request.get('/api/admin/arts/artworks?status=draft');
     expect(reviewList.status()).toBe(200);
     const reviewResponse = ReviewResponseSchema.parse(await reviewList.json());
-    expect(reviewResponse.artworks).toHaveLength(2);
-    const verified = reviewResponse.artworks.find((artwork) => artwork.slug === artworkSlug);
-    const unverified = reviewResponse.artworks.find((artwork) => artwork.slug === `${artistSlug}-unverified`);
+    const testDrafts = reviewResponse.artworks.filter((artwork) => artwork.artistSlug === artistSlug);
+    expect(testDrafts).toHaveLength(2);
+    const verified = testDrafts.find((artwork) => artwork.slug === artworkSlug);
+    const unverified = testDrafts.find((artwork) => artwork.slug === `${artistSlug}-unverified`);
     expect(verified).toBeDefined();
     expect(unverified).toBeDefined();
     if (!verified || !unverified) throw new Error('The draft review list omitted a submitted artwork');
@@ -334,9 +343,37 @@ test('the author can review, publish, and view verified artwork while unverified
     const unverifiedCard = page.getByRole('article', { name: 'Unverified Arts Review Work', exact: true });
     await expect(verifiedCard.getByRole('img', { name: /primary photo/i })).toBeVisible();
     await expect(verifiedCard.getByRole('img', { name: /label photo/i })).toBeVisible();
+    const editDetails = verifiedCard.locator('details');
+    await expect(editDetails).toBeVisible();
+    await expect(editDetails).not.toHaveAttribute('open', '');
+    const editDetailsClosedByDefault = await editDetails.getAttribute('open') === null;
+    const evidence = verifiedCard.getByRole('region', { name: 'Evidence' });
+    const reviewActions = verifiedCard.getByRole('group', { name: 'Review actions' });
+    const [evidenceBounds, actionsBounds, detailsBounds] = await Promise.all([
+      evidence.boundingBox(),
+      reviewActions.boundingBox(),
+      editDetails.boundingBox(),
+    ]);
+    if (!evidenceBounds || !actionsBounds || !detailsBounds) {
+      throw new Error('The evidence, review actions, or edit disclosure was not visible.');
+    }
+    expect(evidenceBounds.y).toBeLessThan(actionsBounds.y);
+    expect(actionsBounds.y).toBeLessThan(detailsBounds.y);
+    await expect(verifiedCard.getByRole('textbox', { name: 'Artwork title' })).toBeHidden();
+    await expect(verifiedCard.getByRole('textbox', { name: 'Artist name' })).toBeHidden();
     await expect(unverifiedCard.getByRole('button', { name: 'Publish' })).toBeDisabled();
+    await expect(unverifiedCard.getByText('Add a label photo or verified source before publishing')).toBeVisible();
+    await expect(unverifiedCard.getByText(
+      'Possible lead: compare this composition with the museum catalogue before publishing.',
+      { exact: true },
+    )).toBeVisible();
+    const evidenceNotesVisible = await unverifiedCard.getByText(
+      'Possible lead: compare this composition with the museum catalogue before publishing.',
+      { exact: true },
+    ).isVisible();
     await expect(page.getByRole('link', { name: 'Arts' })).toBeVisible();
 
+    await editDetails.getByText('Edit details', { exact: true }).click();
     const updatedTitle = 'Author-corrected Arts Review Work';
     await verifiedCard.getByRole('textbox', { name: 'Artwork title' }).fill(updatedTitle);
     await verifiedCard.getByRole('button', { name: 'Save artwork' }).click();
@@ -374,6 +411,20 @@ test('the author can review, publish, and view verified artwork while unverified
       'href',
       'https://museum.example/arts-review',
     );
+    const sourceLink = page.getByRole('link', { name: 'Arts Review Museum Record' });
+    const exhibitionLink = page.getByRole('link', { name: 'Arts Review Exhibition' });
+    const readLinkStyle = (link: typeof sourceLink) => link.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        color: style.color,
+        textDecorationLine: style.textDecorationLine,
+        textDecorationColor: style.textDecorationColor,
+      };
+    });
+    const sourceLinkStyle = await readLinkStyle(sourceLink);
+    const exhibitionLinkStyle = await readLinkStyle(exhibitionLink);
+    expect(exhibitionLinkStyle).toEqual(sourceLinkStyle);
+    expect(exhibitionLinkStyle.color).not.toBe('rgb(0, 0, 238)');
     const detailText = await page.locator('body').innerText();
     expect(detailText).not.toContain('48.8606');
     expect(detailText).not.toContain('2.3376');
@@ -388,6 +439,10 @@ test('the author can review, publish, and view verified artwork while unverified
         artist: 'Author-edited Arts Artist',
         evidenceTier: savedArtwork?.evidence.tier,
         unverifiedPublishStatus: blockedPublish.status(),
+        unverifiedPublishReason: 'Add a label photo or verified source before publishing',
+        evidenceNotesVisible,
+        editDetailsClosedByDefault,
+        exhibitionLinkMatchesSource: exhibitionLinkStyle.color === sourceLinkStyle.color,
         publicDetailContainsGps: /48\.8606|2\.3376/.test(detailText),
       }, null, 2),
       contentType: 'application/json',

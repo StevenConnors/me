@@ -94,7 +94,7 @@ export function ArtsArtworkDetail({
                 ].filter((value): value is string => Boolean(value)).join(' · ') : null}
                 {artwork.venue && artwork.exhibition ? ' · ' : null}
                 {artwork.exhibition?.url ? (
-                  <a href={artwork.exhibition.url} rel="noopener noreferrer" target="_blank">
+                  <a className={styles.sourceLink} href={artwork.exhibition.url} rel="noopener noreferrer" target="_blank">
                     {artwork.exhibition.title}
                   </a>
                 ) : artwork.exhibition?.title}
@@ -131,7 +131,7 @@ export function ArtsArtworkDetail({
               <ul className={styles.sourceList}>
                 {artwork.sources.map((source) => (
                   <li key={source.url}>
-                    <a href={source.url} rel="noopener noreferrer" target="_blank">
+                    <a className={styles.sourceLink} href={source.url} rel="noopener noreferrer" target="_blank">
                       {source.title}<span aria-hidden="true"> ↗</span>
                       <span className={styles.visuallyHidden}> (opens in a new tab)</span>
                     </a>

@@ -150,6 +150,7 @@ function ReviewCard({
   const [artistBio, setArtistBio] = useState(artwork.artist?.bio ?? '');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const isUnverified = artwork.evidence.tier === 'unverified';
 
   useEffect(() => {
     setTitle(artwork.title);
@@ -235,145 +236,159 @@ function ReviewCard({
         </div>
         <span className={styles.status}>{artwork.status}</span>
       </header>
-      <section aria-label="Artwork and reference images" className={styles.evidenceGrid}>
-        {artwork.photos.map((photo) => (
-          <figure className={styles.evidencePhoto} key={`${photo.mediaAssetId}-${photo.role}`}>
-            <Image
-              alt={`${photo.role.replace('-', ' ')} photo`}
-              height={photo.height}
-              src={photo.imageUrl}
-              unoptimized
-              width={photo.width}
-            />
-            <figcaption>{photo.role.replace('-', ' ')}</figcaption>
-          </figure>
-        ))}
-        {artwork.evidence.sources.flatMap((source) => source.referenceImageUrl ? [
-          <figure className={styles.evidencePhoto} key={source.referenceImageUrl}>
-            <a href={source.referenceImageUrl} rel="noopener noreferrer" target="_blank">
+      <section aria-label="Evidence" className={styles.evidence}>
+        <section aria-label="Artwork and reference images" className={styles.evidenceGrid}>
+          {artwork.photos.map((photo) => (
+            <figure className={styles.evidencePhoto} key={`${photo.mediaAssetId}-${photo.role}`}>
               <Image
-                alt={`Reference image for ${artwork.title}`}
-                height={900}
-                src={source.referenceImageUrl}
+                alt={`${photo.role.replace('-', ' ')} photo`}
+                height={photo.height}
+                src={photo.imageUrl}
                 unoptimized
-                width={1200}
+                width={photo.width}
               />
-            </a>
-            <figcaption>Reference image</figcaption>
-          </figure>,
-        ] : [])}
+              <figcaption>{photo.role.replace('-', ' ')}</figcaption>
+            </figure>
+          ))}
+          {artwork.evidence.sources.flatMap((source) => source.referenceImageUrl ? [
+            <figure className={styles.evidencePhoto} key={source.referenceImageUrl}>
+              <a href={source.referenceImageUrl} rel="noopener noreferrer" target="_blank">
+                <Image
+                  alt={`Reference image for ${artwork.title}`}
+                  height={900}
+                  src={source.referenceImageUrl}
+                  unoptimized
+                  width={1200}
+                />
+              </a>
+              <figcaption>Reference image</figcaption>
+            </figure>,
+          ] : [])}
+        </section>
+        <ul className={styles.sourceList}>
+          {artwork.evidence.sources.map((source) => (
+            <li key={source.url}>
+              <a href={source.url} rel="noopener noreferrer" target="_blank">{source.title}<span aria-hidden="true"> ↗</span></a>
+              <span>{source.kind}</span>
+            </li>
+          ))}
+        </ul>
+        {artwork.evidence.notes ? <p className={styles.evidenceNotes}>{artwork.evidence.notes}</p> : null}
+        {artwork.labelText ? <p className={styles.labelText}><strong>Verbatim label</strong>{artwork.labelText}</p> : null}
+        {artwork.wallTextExcerpt ? <p className={styles.labelText}><strong>Wall text</strong>{artwork.wallTextExcerpt}</p> : null}
       </section>
-      <ul className={styles.sourceList}>
-        {artwork.evidence.sources.map((source) => (
-          <li key={source.url}>
-            <a href={source.url} rel="noopener noreferrer" target="_blank">{source.title}<span aria-hidden="true"> ↗</span></a>
-            <span>{source.kind}</span>
-          </li>
-        ))}
-      </ul>
-      {artwork.evidence.notes ? <p className={styles.evidenceNotes}>{artwork.evidence.notes}</p> : null}
-      {artwork.labelText ? <p className={styles.labelText}><strong>Verbatim label</strong>{artwork.labelText}</p> : null}
-      {artwork.wallTextExcerpt ? <p className={styles.labelText}><strong>Wall text</strong>{artwork.wallTextExcerpt}</p> : null}
 
-      <form className={styles.editForm} onSubmit={saveArtwork}>
-        <div className={styles.fieldGrid}>
-          <label className={styles.field}>
-            <span>Artwork title</span>
-            <input onChange={(event) => setTitle(event.target.value)} required value={title} />
-          </label>
-          <label className={styles.field}>
-            <span>Year</span>
-            <input onChange={(event) => setYear(event.target.value)} value={year} />
-          </label>
-          <label className={styles.field}>
-            <span>Medium</span>
-            <input onChange={(event) => setMedium(event.target.value)} value={medium} />
-          </label>
-          <label className={styles.field}>
-            <span>Dimensions</span>
-            <input onChange={(event) => setDimensions(event.target.value)} value={dimensions} />
-          </label>
-          <label className={styles.field}>
-            <span>Venue name</span>
-            <input onChange={(event) => setVenueName(event.target.value)} value={venueName} />
-          </label>
-          <label className={styles.field}>
-            <span>Venue city</span>
-            <input onChange={(event) => setVenueCity(event.target.value)} value={venueCity} />
-          </label>
-          <label className={styles.field}>
-            <span>Venue country</span>
-            <input onChange={(event) => setVenueCountry(event.target.value)} value={venueCountry} />
-          </label>
-          <label className={styles.field}>
-            <span>Exhibition</span>
-            <input onChange={(event) => setExhibitionTitle(event.target.value)} value={exhibitionTitle} />
-          </label>
-          <label className={styles.field}>
-            <span>Exhibition URL</span>
-            <input onChange={(event) => setExhibitionUrl(event.target.value)} value={exhibitionUrl} />
-          </label>
-          <label className={styles.field}>
-            <span>Date viewed</span>
-            <input onChange={(event) => setViewedOn(event.target.value)} type="date" value={viewedOn} />
-          </label>
-          <label className={styles.field}>
-            <span>Label text</span>
-            <textarea onChange={(event) => setLabelText(event.target.value)} value={labelText} />
-          </label>
-          <label className={styles.field}>
-            <span>Wall text excerpt</span>
-            <textarea onChange={(event) => setWallTextExcerpt(event.target.value)} value={wallTextExcerpt} />
-          </label>
-          <label className={styles.field}>
-            <span>Summary</span>
-            <textarea onChange={(event) => setSummary(event.target.value)} value={summary} />
-          </label>
-          <label className={styles.field}>
-            <span>Personal note</span>
-            <textarea onChange={(event) => setPersonalNote(event.target.value)} value={personalNote} />
-          </label>
-        </div>
-        <button className={styles.secondaryButton} disabled={busy} type="submit">Save artwork</button>
-      </form>
-
-      {artwork.artist ? (
-        <form className={styles.artistForm} onSubmit={saveArtist}>
-          <h3>Artist information</h3>
-          <div className={styles.fieldGrid}>
-            <label className={styles.field}>
-              <span>Artist name</span>
-              <input onChange={(event) => setArtistName(event.target.value)} required value={artistName} />
-            </label>
-            <label className={styles.field}>
-              <span>Artist sort name</span>
-              <input onChange={(event) => setArtistSortName(event.target.value)} required value={artistSortName} />
-            </label>
-            <label className={styles.field}>
-              <span>Artist biography</span>
-              <textarea onChange={(event) => setArtistBio(event.target.value)} value={artistBio} />
-            </label>
-          </div>
-          <button className={styles.secondaryButton} disabled={busy} type="submit">Save artist</button>
-        </form>
-      ) : null}
-
-      {message ? <p className={styles.feedback} role="status">{message}</p> : null}
       {artwork.status === 'draft' ? (
-        <div className={styles.actions}>
-          <button
-            className={styles.publishButton}
-            disabled={busy || artwork.evidence.tier === 'unverified'}
-            onClick={() => void changeStatus('published')}
-            type="button"
-          >
-            Publish
-          </button>
+        <div aria-label="Review actions" className={styles.actions} role="group">
+          <div className={styles.publishAction}>
+            <button
+              aria-describedby={isUnverified ? `${artwork._id}-publish-hint` : undefined}
+              className={styles.publishButton}
+              disabled={busy || isUnverified}
+              onClick={() => void changeStatus('published')}
+              type="button"
+            >
+              Publish
+            </button>
+            {isUnverified ? (
+              <p className={styles.publishHint} id={`${artwork._id}-publish-hint`}>
+                Add a label photo or verified source before publishing
+              </p>
+            ) : null}
+          </div>
           <button className={styles.rejectButton} disabled={busy} onClick={() => void changeStatus('rejected')} type="button">
             Reject
           </button>
         </div>
       ) : null}
+
+      <details className={styles.editDetails}>
+        <summary>Edit details</summary>
+        <form className={styles.editForm} onSubmit={saveArtwork}>
+          <div className={styles.fieldGrid}>
+            <label className={styles.field}>
+              <span>Artwork title</span>
+              <input onChange={(event) => setTitle(event.target.value)} required value={title} />
+            </label>
+            <label className={styles.field}>
+              <span>Year</span>
+              <input onChange={(event) => setYear(event.target.value)} value={year} />
+            </label>
+            <label className={styles.field}>
+              <span>Medium</span>
+              <input onChange={(event) => setMedium(event.target.value)} value={medium} />
+            </label>
+            <label className={styles.field}>
+              <span>Dimensions</span>
+              <input onChange={(event) => setDimensions(event.target.value)} value={dimensions} />
+            </label>
+            <label className={styles.field}>
+              <span>Venue name</span>
+              <input onChange={(event) => setVenueName(event.target.value)} value={venueName} />
+            </label>
+            <label className={styles.field}>
+              <span>Venue city</span>
+              <input onChange={(event) => setVenueCity(event.target.value)} value={venueCity} />
+            </label>
+            <label className={styles.field}>
+              <span>Venue country</span>
+              <input onChange={(event) => setVenueCountry(event.target.value)} value={venueCountry} />
+            </label>
+            <label className={styles.field}>
+              <span>Exhibition</span>
+              <input onChange={(event) => setExhibitionTitle(event.target.value)} value={exhibitionTitle} />
+            </label>
+            <label className={styles.field}>
+              <span>Exhibition URL</span>
+              <input onChange={(event) => setExhibitionUrl(event.target.value)} value={exhibitionUrl} />
+            </label>
+            <label className={styles.field}>
+              <span>Date viewed</span>
+              <input onChange={(event) => setViewedOn(event.target.value)} type="date" value={viewedOn} />
+            </label>
+            <label className={styles.field}>
+              <span>Label text</span>
+              <textarea onChange={(event) => setLabelText(event.target.value)} value={labelText} />
+            </label>
+            <label className={styles.field}>
+              <span>Wall text excerpt</span>
+              <textarea onChange={(event) => setWallTextExcerpt(event.target.value)} value={wallTextExcerpt} />
+            </label>
+            <label className={styles.field}>
+              <span>Summary</span>
+              <textarea onChange={(event) => setSummary(event.target.value)} value={summary} />
+            </label>
+            <label className={styles.field}>
+              <span>Personal note</span>
+              <textarea onChange={(event) => setPersonalNote(event.target.value)} value={personalNote} />
+            </label>
+          </div>
+          <button className={styles.secondaryButton} disabled={busy} type="submit">Save artwork</button>
+        </form>
+
+        {artwork.artist ? (
+          <form className={styles.artistForm} onSubmit={saveArtist}>
+            <h3>Artist information</h3>
+            <div className={styles.fieldGrid}>
+              <label className={styles.field}>
+                <span>Artist name</span>
+                <input onChange={(event) => setArtistName(event.target.value)} required value={artistName} />
+              </label>
+              <label className={styles.field}>
+                <span>Artist sort name</span>
+                <input onChange={(event) => setArtistSortName(event.target.value)} required value={artistSortName} />
+              </label>
+              <label className={styles.field}>
+                <span>Artist biography</span>
+                <textarea onChange={(event) => setArtistBio(event.target.value)} value={artistBio} />
+              </label>
+            </div>
+            <button className={styles.secondaryButton} disabled={busy} type="submit">Save artist</button>
+          </form>
+        ) : null}
+
+        {message ? <p className={styles.feedback} role="status">{message}</p> : null}
+      </details>
     </article>
   );
 }

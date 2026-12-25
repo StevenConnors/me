@@ -22,6 +22,8 @@
 - Publishing an unverified artwork is rejected by the API as well as disabled in the review queue.
 - Missing or non-ready photo assets must not prevent an artwork from appearing in the review queue.
 - If the primary photo asset is unavailable, the review card must render without an artwork photo.
+- Review actions must appear after evidence and before a collapsed "Edit details" disclosure.
+- Unverified cards must show why publishing is disabled and render any evidence notes.
 - Exactly one artwork photo must have the primary role.
 - Label evidence must include both a label photo and verbatim label text.
 - Visual-match evidence must include a reference image URL.
@@ -36,6 +38,7 @@
 
 - Only published, verified artworks may appear publicly, grouped by artist sort name.
 - Public cards and detail pages must show the stored art information and source links without exposing GPS coordinates.
+- Exhibition links must match source-link styling on public detail pages.
 - Publishing a verified draft must make its artwork visible on the public index and detail page.
 - Empty and unavailable states must not imply that art records exist when none were loaded.
 - Artwork titles, notes, artist names, and source titles must render as text rather than markup.
