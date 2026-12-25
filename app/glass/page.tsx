@@ -6,6 +6,8 @@ import styles from '@/components/held-places/held-places.module.css';
 import { cachedPublicRead, PUBLIC_CACHE_TAGS } from '@/lib/cache/public-data';
 import { loadGlassGallery } from '@/lib/glass/gallery';
 
+import { TumblerWalkthrough } from './TumblerWalkthrough';
+
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Glass' };
 
@@ -29,6 +31,7 @@ export default async function GlassPage() {
       ) : (
         <section className={styles.indexEmpty}><h1>Glass is being prepared.</h1><p>Photos will appear here once they are added to the Glass album.</p></section>
       )}
+      <TumblerWalkthrough />
       <HeldPlacesFooter />
     </main>
   );

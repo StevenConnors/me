@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="plate" width="300" height="205" viewBox="0 0 300 205" role="img" aria-labelledby="glass-step-12-title" aria-describedby="glass-step-12-desc">
+  <title id="glass-step-12-title">Open and even the rim</title>
+  <desc id="glass-step-12-desc">The punty now extends left from the base. The two tips of the jacks sit inside the mouth and ease the lip outward.</desc>
+  <style>
+  .ink,.tool,.metal,.shade,.dark,.glass,.glass-core,.paper,.hand,.sleeve,.heat,.steel,.bow {stroke:#2c2b26;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .ink,.steel-line,.fine,.shine,.motion,.leader,.context {fill:none}
+  .tool,.paper,.cavity {fill:#f7f3eb}
+  .metal {fill:#b8b0a2}
+  .shade {fill:#d8d1c3}
+  .dark {fill:#775041}
+  .glass {fill:#d9a17d}
+  .glass-core {fill:#e4a676;stroke:#a26443;stroke-width:1.1}
+  .heat {fill:#e9c6ad;stroke:#9a6753}
+  .hand {fill:#e7c7ad}
+  .sleeve {fill:#b0a798}
+  .steel {fill:#c6c7c3;stroke-width:1.5}
+  .bow {fill:#8d918e;stroke-width:1.5}
+  .steel-line {stroke:#767d79;stroke-width:.9;stroke-linecap:round}
+  .fine,.shine,.motion,.leader,.context,.cavity {stroke-linecap:round;stroke-linejoin:round}
+  .fine,.shine {stroke:#795e4b;stroke-width:1.05}
+  .cavity {stroke:#795e4b;stroke-width:1.1}
+  .motion {stroke:#914b30;stroke-width:1.55}
+  .leader {stroke:#61574a;stroke-width:1}
+  .context {stroke:#a39887;stroke-width:1.25}
+  .label {fill:#534a3d;font:700 9.5px Arial,Helvetica,sans-serif;letter-spacing:.075em}
+</style>
+  <defs>
+    <linearGradient id="glass-step-12-heat" x1="0" y1="0" x2="1" y2=".1"><stop stop-color="#c97756"/><stop offset="1" stop-color="#f7b871"/></linearGradient>
+
+  </defs>
+  <path d="M0 0h300v205H0Z" fill="#eae7de"/>
+      <path class="metal" d="M24 102h57v7H24Z"/>
+      <path class="glass-core" d="M79 101q6-3 9 4-3 7-9 4Z"/>
+      <path class="glass" style="fill:url(#glass-step-12-heat)" d="M86 105q0-28 13-31l65-5v72l-65-5q-13-3-13-31Z"/>
+      <path class="shine" d="m106 83 43-6"/>
+      <ellipse class="glass" style="fill:url(#glass-step-12-heat)" cx="164" cy="105" rx="15" ry="36"/>
+      <ellipse class="dark" cx="164" cy="105" rx="9" ry="29"/>
+      <path class="bow" d="m231 89 37 6q13 2 13 10t-13 10l-37 6-1-6 37-6q8-1 8-4t-8-4l-37-5Z"/>
+      <path class="steel" d="m164 80 34 1 38 7-1 10-38-8-32-5Z"/>
+      <path class="steel" d="m165 125 32-5 38-8 1 10-38 7-34 1Z"/>
+      <path class="steel-line" d="m176 83 53 9m-53 35 53-9"/>
+      <path class="motion" d="M192 75V58m0 0-4 6m4-6 4 6m-4 72v16m0 0-4-6m4 6 4-6"/>
+      <path class="leader" d="M168 161h-12l4-17m84 11h17l5-32"/>
+      <text x="173" y="165" class="label">LIP</text>
+      <text x="207" y="159" class="label">JACKS</text>
+</svg>
