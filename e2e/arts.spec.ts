@@ -32,13 +32,13 @@ async function uploadPhoto(
   request: APIRequestContext,
   filename: string,
   bytes: Buffer,
-  takenAt: string,
+  takenAt?: string,
 ) {
   const response = await request.post('/api/admin/arts/uploads', {
     headers: auth,
     multipart: {
       file: { name: filename, mimeType: 'image/png', buffer: bytes },
-      takenAt,
+      ...(takenAt ? { takenAt } : {}),
       latitude: '48.8606',
       longitude: '2.3376',
       album: 'Museum visit',
@@ -94,6 +94,25 @@ test('art import deduplicates uploads and drafts, then removes processed and ign
     expect(duplicate.response.status()).toBe(200);
     expect(duplicate.body).toEqual(primary.body);
 
+    const withoutTakenAt = await uploadPhoto(
+      request,
+      `${suffix}-without-taken-at.png`,
+      Buffer.concat([sampleImage, Buffer.from('without-taken-at')]),
+    );
+    expect(withoutTakenAt.response.status()).toBe(201);
+    uploadedPhotoIds.push(withoutTakenAt.body.photoId);
+    uploadedMediaIds.push(withoutTakenAt.body.mediaAssetId);
+    const mediaWithoutCaptureDate = await db.collection<ArtsTestRecord>('media_assets').findOne({
+      _id: withoutTakenAt.body.mediaAssetId,
+    });
+    if (!mediaWithoutCaptureDate) throw new Error('The timestamp-free upload did not create a media asset');
+    expect(Object.prototype.hasOwnProperty.call(mediaWithoutCaptureDate, 'captureDate')).toBe(false);
+    const photoWithoutTakenAt = await db.collection<ArtsTestRecord>('art_photos').findOne({
+      _id: withoutTakenAt.body.photoId,
+    });
+    if (!photoWithoutTakenAt) throw new Error('The timestamp-free upload did not create an art photo');
+    expect(Object.prototype.hasOwnProperty.call(photoWithoutTakenAt, 'takenAt')).toBe(false);
+
     const label = await uploadPhoto(request, `${suffix}-label.png`, Buffer.concat([sampleImage, Buffer.from('label')]), takenAt);
     expect(label.response.status()).toBe(201);
     uploadedPhotoIds.push(label.body.photoId);
@@ -114,6 +133,7 @@ test('art import deduplicates uploads and drafts, then removes processed and ign
         takenAt,
         location: { latitude: 48.8606, longitude: 2.3376 },
       }),
+      expect.objectContaining({ photoId: withoutTakenAt.body.photoId }),
       expect.objectContaining({ photoId: label.body.photoId }),
       expect.objectContaining({ photoId: ignored.body.photoId }),
     ]));
@@ -145,7 +165,7 @@ test('art import deduplicates uploads and drafts, then removes processed and ign
           sources: [{ url: 'https://museum.example/artwork/1', title: 'Museum record', kind: 'museum' }],
         },
       }],
-      processedPhotoIds: [primary.body.photoId, label.body.photoId],
+      processedPhotoIds: [primary.body.photoId, withoutTakenAt.body.photoId, label.body.photoId],
       ignoredPhotoIds: [ignored.body.photoId],
     };
 
@@ -173,6 +193,12 @@ test('art import deduplicates uploads and drafts, then removes processed and ign
     const firstResult = DraftResponseSchema.parse(await firstDraft.json());
     expect(firstResult.createdArtworkIds).toHaveLength(1);
     expect(firstResult.skippedClientKeys).toEqual([]);
+    const storedArtist = await db.collection<ArtsTestRecord>('artists').findOne({ _id: artistSlug });
+    const storedArtwork = await db.collection<ArtsTestRecord>('artworks').findOne({ clientKey });
+    if (!storedArtist || !storedArtwork) throw new Error('The draft import did not persist its artist and artwork');
+    expect(Object.prototype.hasOwnProperty.call(storedArtist, 'bio')).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(storedArtwork, 'year')).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(storedArtwork, 'medium')).toBe(false);
 
     const repeatedDraft = await request.post('/api/admin/arts/drafts', { headers: auth, data: draftBody });
     expect(repeatedDraft.status()).toBe(200);

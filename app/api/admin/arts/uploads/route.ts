@@ -122,7 +122,7 @@ export async function POST(request: Request) {
       bytes: uploadedAsset.bytes,
       ...(uploadedAsset.checksum ? { checksum: uploadedAsset.checksum } : {}),
       tags: ['arts-inbox'],
-      captureDate: metadata.takenAt?.slice(0, 10),
+      ...(metadata.takenAt ? { captureDate: metadata.takenAt.slice(0, 10) } : {}),
       showInPhotos: false,
       ...(metadata.location ? { privateMetadata: { originalLocation: metadata.location } } : {}),
       status: 'ready',

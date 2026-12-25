@@ -23,6 +23,10 @@ function isDuplicateKeyError(error: unknown): boolean {
     && error.code === 11000;
 }
 
+function omitUndefinedFields(input: object): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined));
+}
+
 export class ArtSlugConflictError extends Error {
   readonly code = 'ART_SLUG_EXISTS';
 
@@ -70,8 +74,8 @@ export class ArtsRepository {
     photoInput: ArtPhoto,
     mediaAssetInput: MediaAsset,
   ): Promise<{ photo: ArtPhoto; created: boolean }> {
-    const photo = ArtPhotoSchema.parse(photoInput);
-    const mediaAsset = MediaAssetSchema.parse(mediaAssetInput);
+    const photo = ArtPhotoSchema.parse(omitUndefinedFields(photoInput));
+    const mediaAsset = MediaAssetSchema.parse(omitUndefinedFields(mediaAssetInput));
     const existing = await this.findPhotoByChecksum(photo.checksum);
     if (existing) return { photo: existing, created: false };
 
@@ -134,13 +138,13 @@ export class ArtsRepository {
     if (existing?.createdBy === 'author') return existing;
 
     const { slug, ...fields } = input;
-    const artist = ArtistSchema.parse({
+    const artist = ArtistSchema.parse(omitUndefinedFields({
       _id: slug,
       ...fields,
       createdBy: 'devin',
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
-    });
+    }));
     if (existing) {
       await this.artists.replaceOne(
         { _id: artist._id, createdBy: 'devin' },
@@ -171,14 +175,14 @@ export class ArtsRepository {
     if (existing) return { artwork: ArtworkSchema.parse(existing), created: false };
 
     const now = new Date();
-    const artwork = ArtworkSchema.parse({
+    const artwork = ArtworkSchema.parse(omitUndefinedFields({
       _id: new ObjectId().toHexString(),
       ...input,
       status: 'draft',
       createdBy: 'devin',
       createdAt: now,
       updatedAt: now,
-    });
+    }));
     try {
       await this.artworks.insertOne(artwork);
       return { artwork, created: true };

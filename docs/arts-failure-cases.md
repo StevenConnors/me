@@ -8,6 +8,8 @@
 - E2E uploads must render their uploaded image bytes at the original image dimensions in local review pages.
 - Upload metadata must be retained for the author/import API while original GPS coordinates remain private from public responses.
 - ISO 8601 upload timestamps with timezone offsets must be accepted, and `captureDate` must retain the local date in the submitted timestamp.
+- Uploads without `takenAt` must omit `captureDate` and remain readable through the inbox.
+- Optional ArtPhoto, artist, and artwork fields must be omitted from MongoDB documents rather than stored as null.
 - The inbox must return pending photos only and must honor its bounded limit.
 - Drafts must reject media IDs that do not belong to an art-photo record.
 - Reposting the same client key must not create or overwrite a draft.
