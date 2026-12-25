@@ -1,0 +1,200 @@
+import { MongoClient, ObjectId } from 'mongodb';
+import { expect, test, type APIRequestContext } from '@playwright/test';
+import { z } from 'zod';
+
+const TOKEN = 'e2e-photos-import-token-0123456789abcdef';
+const auth = { Authorization: `Bearer ${TOKEN}` };
+const UploadResponseSchema = z.object({
+  photoId: z.string(),
+  mediaAssetId: z.string(),
+});
+const DraftResponseSchema = z.object({
+  createdArtworkIds: z.array(z.string()),
+  skippedClientKeys: z.array(z.string()),
+});
+const InboxResponseSchema = z.object({
+  photos: z.array(z.object({
+    photoId: z.string(),
+    mediaAssetId: z.string(),
+    imageUrl: z.string(),
+    takenAt: z.string().optional(),
+    location: z.object({ latitude: z.number(), longitude: z.number() }).optional(),
+  })),
+});
+type ArtsTestRecord = Record<string, unknown> & { _id: string };
+
+const sampleImage = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/wHwAF/gL+9+vWAAAAAElFTkSuQmCC',
+  'base64',
+);
+
+async function uploadPhoto(
+  request: APIRequestContext,
+  filename: string,
+  bytes: Buffer,
+  takenAt: string,
+) {
+  const response = await request.post('/api/admin/arts/uploads', {
+    headers: auth,
+    multipart: {
+      file: { name: filename, mimeType: 'image/png', buffer: bytes },
+      takenAt,
+      latitude: '48.8606',
+      longitude: '2.3376',
+      album: 'Museum visit',
+      batchId: 'shortcut-batch',
+    },
+  });
+  return { response, body: UploadResponseSchema.parse(await response.json()) };
+}
+
+test('art import deduplicates uploads and drafts, then removes processed and ignored photos from the inbox', async ({ request }) => {
+  test.setTimeout(90_000);
+  const mongo = new MongoClient(
+    process.env.E2E_MONGODB_URI ?? 'mongodb://127.0.0.1:27018/journey_editor_e2e',
+    { serverSelectionTimeoutMS: 10_000 },
+  );
+  await mongo.connect();
+  const db = mongo.db();
+  const suffix = new ObjectId().toHexString();
+  const artistSlug = `arts-e2e-${suffix}`;
+  const clientKey = `arts-e2e-${suffix}`;
+  const uploadedPhotoIds: string[] = [];
+  const uploadedMediaIds: string[] = [];
+
+  try {
+    expect((await request.get('/api/admin/arts/inbox')).status()).toBe(401);
+    expect((await request.post('/api/admin/arts/drafts')).status()).toBe(401);
+    expect((await request.get('/api/admin/arts/inbox?limit=0', { headers: auth })).status()).toBe(400);
+
+    const unsupported = await request.post('/api/admin/arts/uploads', {
+      headers: auth,
+      multipart: { file: { name: 'not-an-image.txt', mimeType: 'text/plain', buffer: Buffer.from('text') } },
+    });
+    expect(unsupported.status()).toBe(400);
+    const oversized = await request.post('/api/admin/arts/uploads', {
+      headers: auth,
+      multipart: {
+        file: { name: 'too-large.png', mimeType: 'image/png', buffer: Buffer.alloc(4 * 1024 * 1024 + 1) },
+      },
+    });
+    expect(oversized.status()).toBe(413);
+
+    const takenAt = '2025-05-10T12:30:00.000Z';
+    const primary = await uploadPhoto(request, `${suffix}-primary.png`, sampleImage, takenAt);
+    expect(primary.response.status()).toBe(201);
+    uploadedPhotoIds.push(primary.body.photoId);
+    uploadedMediaIds.push(primary.body.mediaAssetId);
+
+    const duplicate = await uploadPhoto(request, `${suffix}-copy.png`, sampleImage, takenAt);
+    expect(duplicate.response.status()).toBe(200);
+    expect(duplicate.body).toEqual(primary.body);
+
+    const label = await uploadPhoto(request, `${suffix}-label.png`, Buffer.concat([sampleImage, Buffer.from('label')]), takenAt);
+    expect(label.response.status()).toBe(201);
+    uploadedPhotoIds.push(label.body.photoId);
+    uploadedMediaIds.push(label.body.mediaAssetId);
+
+    const ignored = await uploadPhoto(request, `${suffix}-ignored.png`, Buffer.concat([sampleImage, Buffer.from('ignored')]), takenAt);
+    expect(ignored.response.status()).toBe(201);
+    uploadedPhotoIds.push(ignored.body.photoId);
+    uploadedMediaIds.push(ignored.body.mediaAssetId);
+
+    const inbox = await request.get('/api/admin/arts/inbox?limit=50', { headers: auth });
+    expect(inbox.status()).toBe(200);
+    const inboxPhotos = InboxResponseSchema.parse(await inbox.json()).photos;
+    expect(inboxPhotos).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        photoId: primary.body.photoId,
+        imageUrl: expect.stringContaining('data:image/gif'),
+        takenAt,
+        location: { latitude: 48.8606, longitude: 2.3376 },
+      }),
+      expect.objectContaining({ photoId: label.body.photoId }),
+      expect.objectContaining({ photoId: ignored.body.photoId }),
+    ]));
+    const limitedInbox = await request.get('/api/admin/arts/inbox?limit=1', { headers: auth });
+    expect(InboxResponseSchema.parse(await limitedInbox.json()).photos).toHaveLength(1);
+
+    const storedMedia = await db.collection<ArtsTestRecord>('media_assets').findOne({ _id: primary.body.mediaAssetId });
+    expect(storedMedia).toMatchObject({
+      captureDate: '2025-05-10',
+      tags: ['arts-inbox'],
+      showInPhotos: false,
+      privateMetadata: { originalLocation: { latitude: 48.8606, longitude: 2.3376 } },
+    });
+
+    const draftBody = {
+      artists: [{ slug: artistSlug, name: 'Arts E2E Artist', sortName: 'Arts E2E Artist' }],
+      artworks: [{
+        slug: `${artistSlug}-work`,
+        clientKey,
+        artistSlug,
+        title: 'Arts E2E Work',
+        photos: [
+          { mediaAssetId: primary.body.mediaAssetId, role: 'primary' },
+          { mediaAssetId: label.body.mediaAssetId, role: 'label' },
+        ],
+        labelText: 'Arts E2E museum label',
+        evidence: {
+          tier: 'label',
+          sources: [{ url: 'https://museum.example/artwork/1', title: 'Museum record', kind: 'museum' }],
+        },
+      }],
+      processedPhotoIds: [primary.body.photoId, label.body.photoId],
+      ignoredPhotoIds: [ignored.body.photoId],
+    };
+
+    const invalidPhotoDraft = await request.post('/api/admin/arts/drafts', {
+      headers: auth,
+      data: {
+        ...draftBody,
+        artworks: [{
+          ...draftBody.artworks[0],
+          slug: `${artistSlug}-missing`,
+          clientKey: `${clientKey}-missing`,
+          photos: [
+            { mediaAssetId: 'not-from-art-inbox', role: 'primary' },
+            { mediaAssetId: label.body.mediaAssetId, role: 'label' },
+          ],
+        }],
+        processedPhotoIds: [],
+        ignoredPhotoIds: [],
+      },
+    });
+    expect(invalidPhotoDraft.status()).toBe(400);
+
+    const firstDraft = await request.post('/api/admin/arts/drafts', { headers: auth, data: draftBody });
+    expect(firstDraft.status()).toBe(200);
+    const firstResult = DraftResponseSchema.parse(await firstDraft.json());
+    expect(firstResult.createdArtworkIds).toHaveLength(1);
+    expect(firstResult.skippedClientKeys).toEqual([]);
+
+    const repeatedDraft = await request.post('/api/admin/arts/drafts', { headers: auth, data: draftBody });
+    expect(repeatedDraft.status()).toBe(200);
+    expect(DraftResponseSchema.parse(await repeatedDraft.json())).toEqual({
+      createdArtworkIds: [],
+      skippedClientKeys: [clientKey],
+    });
+
+    const remaining = await request.get('/api/admin/arts/inbox?limit=50', { headers: auth });
+    expect(remaining.status()).toBe(200);
+    expect(InboxResponseSchema.parse(await remaining.json()).photos).toEqual([]);
+    await test.info().attach('e2e-fixture-arts-import.json', {
+      body: JSON.stringify({
+        importedPhotoCount: uploadedPhotoIds.length,
+        duplicateReusedPhoto: duplicate.body.photoId === primary.body.photoId,
+        createdArtworkCount: firstResult.createdArtworkIds.length,
+        skippedClientKeys: [clientKey],
+        pendingCountAfterDraft: 0,
+      }, null, 2),
+      contentType: 'application/json',
+    });
+  } finally {
+    await db.collection<ArtsTestRecord>('artworks').deleteMany({ clientKey });
+    await db.collection<ArtsTestRecord>('artists').deleteMany({ _id: artistSlug });
+    await db.collection<ArtsTestRecord>('art_photos').deleteMany({ _id: { $in: uploadedPhotoIds } });
+    await db.collection<ArtsTestRecord>('media_assets').deleteMany({ _id: { $in: uploadedMediaIds } });
+    await mongo.close();
+  }
+});

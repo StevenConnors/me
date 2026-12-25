@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { z } from 'zod';
 
 import {
   ExportReference,
@@ -14,6 +15,7 @@ import {
   ProviderAssetSchema,
   ProviderUploadResult,
   ProviderUploadResultSchema,
+  ServerMediaUploadInput,
   UploadAuthorization,
   UploadAuthorizationSchema,
   UploadIntent,
@@ -65,6 +67,22 @@ type CloudinaryResource = {
   image_metadata?: unknown;
   media_metadata?: unknown;
 };
+
+const CloudinaryUploadResponseSchema = z.object({
+  asset_id: z.string().min(1),
+  public_id: z.string().min(1),
+  resource_type: z.literal('image'),
+  type: z.string().optional(),
+  version: z.number().int().nonnegative(),
+  original_filename: z.string().optional(),
+  filename: z.string().optional(),
+  format: z.string().min(1),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+  bytes: z.number().int().nonnegative(),
+  etag: z.string().optional(),
+  tags: z.array(z.string()).optional(),
+}).passthrough();
 
 export class MediaProviderError extends Error {
   readonly code: string;
@@ -239,6 +257,58 @@ export class CloudinaryProvider implements MediaProvider {
         signature: createSignature(signedParameters, this.apiSecret, this.signatureAlgorithm),
       },
     });
+  }
+
+  async uploadBuffer(input: ServerMediaUploadInput): Promise<ProviderAsset> {
+    if (!input.bytes.byteLength) {
+      throw new MediaProviderError('EMPTY_UPLOAD', 'The uploaded image is empty');
+    }
+    if (input.bytes.byteLength > this.maxUploadBytes) {
+      throw new MediaProviderError('UPLOAD_TOO_LARGE', 'The image exceeds the configured upload limit');
+    }
+
+    const timestamp = Math.floor(this.now().getTime() / 1_000);
+    const signedParameters: Record<string, CloudinaryScalar> = {
+      allowed_formats: 'jpg,jpeg,png,webp,heic',
+      folder: this.uploadFolder,
+      overwrite: false,
+      tags: input.tags.join(','),
+      timestamp,
+      unique_filename: true,
+      use_filename: false,
+    };
+    const formData = new FormData();
+    for (const [key, value] of Object.entries(signedParameters)) {
+      formData.set(key, String(value));
+    }
+    formData.set('api_key', this.apiKey);
+    formData.set('signature', createSignature(signedParameters, this.apiSecret, this.signatureAlgorithm));
+    formData.set(
+      'file',
+      new Blob([Buffer.from(input.bytes)], { type: input.mimeType }),
+      input.filename,
+    );
+
+    const url = `https://api.cloudinary.com/v1_1/${encodeURIComponent(this.cloudName)}/image/upload`;
+    const response = await this.fetcher(url, {
+      method: 'POST',
+      body: formData,
+      signal: AbortSignal.timeout(25_000),
+    });
+    if (!response.ok) {
+      throw new MediaProviderError('UPLOAD_FAILED', 'Cloudinary image upload failed', response.status);
+    }
+    let responseData: unknown;
+    try {
+      responseData = await response.json();
+    } catch {
+      throw new MediaProviderError('INVALID_UPLOAD_RESPONSE', 'Cloudinary returned an invalid upload response');
+    }
+    const result = CloudinaryUploadResponseSchema.safeParse(responseData);
+    if (!result.success) {
+      throw new MediaProviderError('INVALID_UPLOAD_RESPONSE', 'Cloudinary returned an invalid upload response');
+    }
+    return mapCloudinaryResource(result.data);
   }
 
   /**

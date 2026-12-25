@@ -6,6 +6,7 @@ import type { PhotosPage } from '@/lib/photos/schemas';
 import type { MediaCollection } from '@/lib/media/collections';
 import type { MediaEnrichment } from '@/lib/media/enrichment';
 import type { ApplePhotosImportState } from '@/lib/photos/apple-import/schemas';
+import type { ArtPhoto, Artist, Artwork } from '@/lib/arts/schemas';
 
 export const COLLECTION_NAMES = {
   journeys: 'journeys',
@@ -21,6 +22,9 @@ export const COLLECTION_NAMES = {
   betGroups: 'bet_groups',
   bets: 'bets',
   crapsRooms: 'craps_rooms',
+  artPhotos: 'art_photos',
+  artists: 'artists',
+  artworks: 'artworks',
 } as const;
 
 /**
@@ -87,4 +91,19 @@ export async function getMediaLibraryCollections(db?: Db) {
 export async function getApplePhotosImportCollection(db?: Db): Promise<Collection<ApplePhotosImportState>> {
   const database = db ?? (await getDatabase());
   return database.collection<ApplePhotosImportState>(COLLECTION_NAMES.applePhotosImports);
+}
+
+export async function getArtsCollections(db?: Db): Promise<{
+  artPhotos: Collection<ArtPhoto>;
+  artists: Collection<Artist>;
+  artworks: Collection<Artwork>;
+  mediaAssets: Collection<MediaAsset>;
+}> {
+  const database = db ?? (await getDatabase());
+  return {
+    artPhotos: database.collection<ArtPhoto>(COLLECTION_NAMES.artPhotos),
+    artists: database.collection<Artist>(COLLECTION_NAMES.artists),
+    artworks: database.collection<Artwork>(COLLECTION_NAMES.artworks),
+    mediaAssets: database.collection<MediaAsset>(COLLECTION_NAMES.mediaAssets),
+  };
 }

@@ -1,3 +1,5 @@
+import { createHash, randomUUID } from 'node:crypto';
+
 import {
   ExportReferenceSchema,
   ImageDeliveryInputSchema,
@@ -16,6 +18,7 @@ import {
   type ProviderAssetDeletionInput,
   type ProviderAssetPage,
   type ProviderUploadResult,
+  type ServerMediaUploadInput,
   type UploadAuthorization,
   type UploadIntent,
   type VideoDeliveryInput,
@@ -48,6 +51,29 @@ export class E2EMediaProvider implements MediaProvider {
         unique_filename: true,
         use_filename: false,
       },
+    });
+  }
+
+  async uploadBuffer(input: ServerMediaUploadInput): Promise<ProviderAsset> {
+    const extensionByMimeType: Record<string, string> = {
+      'image/jpeg': 'jpg',
+      'image/png': 'png',
+      'image/heic': 'heic',
+      'image/webp': 'webp',
+    };
+    return ProviderAssetSchema.parse({
+      providerAssetId: `e2e-arts-${randomUUID()}`,
+      providerPublicId: `e2e/arts/${randomUUID()}`,
+      resourceType: 'image',
+      deliveryType: 'upload',
+      version: 1,
+      originalFilename: input.filename,
+      format: extensionByMimeType[input.mimeType],
+      width: 1,
+      height: 1,
+      bytes: input.bytes.byteLength,
+      checksum: createHash('sha256').update(input.bytes).digest('hex'),
+      tags: input.tags,
     });
   }
 

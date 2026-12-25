@@ -1,0 +1,32 @@
+# Arts failure cases
+
+## Import and draft API
+
+- An upload without an import token or author session must return 401 and must not write media or art-photo records.
+- Unsupported image types and images larger than 4 MB must be rejected before they reach the media provider.
+- Re-uploading identical bytes must return the original photo and media IDs without creating a second inbox row.
+- Upload metadata must be retained for the author/import API while original GPS coordinates remain private from public responses.
+- The inbox must return pending photos only and must honor its bounded limit.
+- Drafts must reject media IDs that do not belong to an art-photo record.
+- Reposting the same client key must not create or overwrite a draft.
+- Agent updates must not overwrite an artist record created or edited by the author.
+- Marked processed and ignored photos must no longer appear in the pending inbox.
+
+## Evidence and author review
+
+- Exactly one artwork photo must have the primary role.
+- Label evidence must include both a label photo and verbatim label text.
+- Visual-match evidence must include a reference image URL.
+- All evidence source URLs must use HTTPS.
+- An unverified artwork must be rejected by the server when a publish status is requested.
+- The author queue must show user photos beside label or reference evidence and must disable Publish for unverified drafts.
+- Author changes to artist and artwork fields must persist without changing agent-owned evidence.
+
+## Public gallery
+
+- Only published, verified artworks may appear publicly, grouped by artist sort name.
+- Public cards and detail pages must show the stored art information and source links without exposing GPS coordinates.
+- Empty and unavailable states must not imply that art records exist when none were loaded.
+- Artwork titles, notes, artist names, and source titles must render as text rather than markup.
+- Public and admin pages must remain usable without horizontal overflow at a 390 px viewport.
+- Public navigation must link to Arts, while admin navigation must link to the review queue.

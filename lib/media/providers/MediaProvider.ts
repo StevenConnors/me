@@ -158,6 +158,13 @@ export const ProviderUploadResultSchema = z
 
 export type ProviderUploadResult = z.infer<typeof ProviderUploadResultSchema>;
 
+export type ServerMediaUploadInput = {
+  filename: string;
+  mimeType: string;
+  bytes: Uint8Array;
+  tags: string[];
+};
+
 export const ExportReferenceSchema = z
   .object({
     providerAssetId: nonEmptyString,
@@ -171,6 +178,7 @@ export type ExportReference = z.infer<typeof ExportReferenceSchema>;
 
 export interface MediaProvider {
   createUploadAuthorization(intent: UploadIntent): Promise<UploadAuthorization>;
+  uploadBuffer(input: ServerMediaUploadInput): Promise<ProviderAsset>;
   verifyUploadResult(result: ProviderUploadResult): boolean;
   inspectAsset(providerAssetId: string): Promise<ProviderAsset>;
   deleteAsset(input: ProviderAssetDeletionInput): Promise<void>;
