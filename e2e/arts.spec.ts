@@ -20,6 +20,12 @@ const ReviewResponseSchema = z.object({
     artistSlug: z.string(),
     title: z.string(),
     status: z.enum(['draft', 'published', 'rejected']),
+    exhibition: z.object({
+      title: z.string(),
+      startDate: z.string().optional(),
+      endDate: z.string().optional(),
+      url: z.string().optional(),
+    }).optional(),
     photos: z.array(z.object({
       mediaAssetId: z.string(),
       role: z.enum(['primary', 'detail', 'label', 'wall-text']),
