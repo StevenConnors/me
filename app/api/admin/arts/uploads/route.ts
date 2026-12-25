@@ -6,7 +6,12 @@ import { ZodError } from 'zod';
 
 import { apiError, requireAuthorOrImportApi } from '@/lib/http/admin-api';
 import { ArtsRepository } from '@/lib/arts/repository';
-import { ArtPhotoSchema, ArtPhotoUploadMetadataSchema } from '@/lib/arts/schemas';
+import {
+  ArtPhotoSchema,
+  ArtPhotoUploadMetadataSchema,
+  type ArtPhoto,
+  type ArtPhotoUploadMetadata,
+} from '@/lib/arts/schemas';
 import { getCloudinaryMediaProvider } from '@/lib/media/provider';
 import { MediaProviderError } from '@/lib/media/providers/CloudinaryProvider';
 import { MediaAssetSchema } from '@/lib/media/schemas';
@@ -29,6 +34,31 @@ function formString(formData: FormData, field: string): string | undefined {
   return trimmed || undefined;
 }
 
+function createArtPhoto(
+  existing: ArtPhoto | null,
+  mediaAssetId: string,
+  checksum: string,
+  metadata: ArtPhotoUploadMetadata,
+  now: Date,
+): ArtPhoto {
+  const takenAt = metadata.takenAt ?? existing?.takenAt;
+  const location = metadata.location ?? existing?.location;
+  const album = metadata.album ?? existing?.album;
+  const batchId = metadata.batchId ?? existing?.batchId;
+
+  return ArtPhotoSchema.parse({
+    _id: existing?._id ?? new ObjectId().toHexString(),
+    mediaAssetId,
+    checksum,
+    ...(takenAt ? { takenAt } : {}),
+    ...(location ? { location } : {}),
+    ...(album ? { album } : {}),
+    ...(batchId ? { batchId } : {}),
+    status: 'pending',
+    createdAt: existing?.createdAt ?? now,
+  });
+}
+
 async function removeUploadedAsset(
   provider: ReturnType<typeof getCloudinaryMediaProvider>,
   asset: ProviderAsset,
@@ -40,7 +70,7 @@ async function removeUploadedAsset(
       deliveryType: asset.deliveryType,
     });
   } catch (error) {
-    console.error('Unable to remove duplicate art upload from the media provider', error);
+    console.error('Unable to remove unpersisted art upload from the media provider', error);
   }
 }
 
@@ -90,11 +120,15 @@ export async function POST(request: Request) {
     const checksum = createHash('sha256').update(bytes).digest('hex');
     const repository = await ArtsRepository.connect();
     const duplicate = await repository.findPhotoByChecksum(checksum);
+    let missingMediaPhoto: ArtPhoto | null = null;
     if (duplicate) {
-      return NextResponse.json(
-        { photoId: duplicate._id, mediaAssetId: duplicate.mediaAssetId },
-        { status: 200 },
-      );
+      if (await repository.hasMediaAsset(duplicate.mediaAssetId)) {
+        return NextResponse.json(
+          { photoId: duplicate._id, mediaAssetId: duplicate.mediaAssetId },
+          { status: 200 },
+        );
+      }
+      missingMediaPhoto = duplicate;
     }
 
     provider = getCloudinaryMediaProvider();
@@ -106,6 +140,8 @@ export async function POST(request: Request) {
     });
 
     const now = new Date();
+    const takenAt = metadata.takenAt ?? missingMediaPhoto?.takenAt;
+    const location = metadata.location ?? missingMediaPhoto?.location;
     const mediaAsset = MediaAssetSchema.parse({
       _id: new ObjectId().toHexString(),
       schemaVersion: 1,
@@ -122,23 +158,42 @@ export async function POST(request: Request) {
       bytes: uploadedAsset.bytes,
       ...(uploadedAsset.checksum ? { checksum: uploadedAsset.checksum } : {}),
       tags: ['arts-inbox'],
-      ...(metadata.takenAt ? { captureDate: metadata.takenAt.slice(0, 10) } : {}),
+      ...(takenAt ? { captureDate: takenAt.slice(0, 10) } : {}),
       showInPhotos: false,
-      ...(metadata.location ? { privateMetadata: { originalLocation: metadata.location } } : {}),
+      ...(location ? { privateMetadata: { originalLocation: location } } : {}),
       status: 'ready',
       createdAt: now,
       updatedAt: now,
     });
-    const photo = ArtPhotoSchema.parse({
-      _id: new ObjectId().toHexString(),
-      mediaAssetId: mediaAsset._id,
-      checksum,
-      ...metadata,
-      status: 'pending',
-      createdAt: now,
-    });
+    const photo = createArtPhoto(missingMediaPhoto, mediaAsset._id, checksum, metadata, now);
+    if (missingMediaPhoto) {
+      const restoredPhoto = await repository.restoreMissingMediaPhoto(
+        missingMediaPhoto,
+        photo,
+        mediaAsset,
+      );
+      persisted = true;
+      return NextResponse.json(
+        { photoId: restoredPhoto._id, mediaAssetId: restoredPhoto.mediaAssetId },
+        { status: 201 },
+      );
+    }
+
     const result = await repository.insertUploadedPhoto(photo, mediaAsset);
     if (!result.created) {
+      if (!(await repository.hasMediaAsset(result.photo.mediaAssetId))) {
+        const restoredPhoto = createArtPhoto(result.photo, mediaAsset._id, checksum, metadata, now);
+        const persistedPhoto = await repository.restoreMissingMediaPhoto(
+          result.photo,
+          restoredPhoto,
+          mediaAsset,
+        );
+        persisted = true;
+        return NextResponse.json(
+          { photoId: persistedPhoto._id, mediaAssetId: persistedPhoto.mediaAssetId },
+          { status: 201 },
+        );
+      }
       await removeUploadedAsset(provider, uploadedAsset);
       return NextResponse.json(
         { photoId: result.photo._id, mediaAssetId: result.photo.mediaAssetId },
