@@ -413,10 +413,10 @@ test('the author can review, publish, and view verified artwork while unverified
     await expect(page.getByRole('link', { name: 'Arts' })).toBeVisible();
 
     await editDetails.getByText('Edit details', { exact: true }).click();
-    const updatedTitle = 'Author-corrected Arts Review Work';
-    await verifiedCard.getByRole('textbox', { name: 'Artwork title' }).fill(updatedTitle);
+    const firstUpdatedTitle = 'Author-corrected Arts Review Work';
+    await verifiedCard.getByRole('textbox', { name: 'Artwork title' }).fill(firstUpdatedTitle);
     await verifiedCard.getByRole('button', { name: 'Save artwork' }).click();
-    await expect(verifiedCard.getByRole('textbox', { name: 'Artwork title' })).toHaveValue(updatedTitle);
+    await expect(verifiedCard.getByRole('textbox', { name: 'Artwork title' })).toHaveValue(firstUpdatedTitle);
 
     const draftAfterArtworkSave = ReviewResponseSchema.parse(await (await page.request.get(
       '/api/admin/arts/artworks?status=draft',
@@ -429,13 +429,29 @@ test('the author can review, publish, and view verified artwork while unverified
       url: 'https://museum.example/arts-review-exhibition',
     });
 
+    const unsavedTitle = 'Unsaved Arts Review title';
+    await verifiedCard.getByRole('textbox', { name: 'Artwork title' }).fill(unsavedTitle);
+    const savedArtistName = 'Author-saved Arts Artist';
+    await verifiedCard.getByRole('textbox', { name: 'Artist name' }).fill(savedArtistName);
+    await verifiedCard.getByRole('button', { name: 'Save artist' }).click();
+    await expect(verifiedCard.getByRole('textbox', { name: 'Artwork title' })).toHaveValue(unsavedTitle);
+    await expect(verifiedCard.getByRole('textbox', { name: 'Artist name' })).toHaveValue(savedArtistName);
+
+    const unsavedArtistName = 'Unsaved Arts Artist name';
+    const updatedTitle = 'Final Author-corrected Arts Review Work';
+    await verifiedCard.getByRole('textbox', { name: 'Artist name' }).fill(unsavedArtistName);
+    await verifiedCard.getByRole('textbox', { name: 'Artwork title' }).fill(updatedTitle);
+    await verifiedCard.getByRole('button', { name: 'Save artwork' }).click();
+    await expect(verifiedCard.getByRole('textbox', { name: 'Artist name' })).toHaveValue(unsavedArtistName);
+    await expect(verifiedCard.getByRole('textbox', { name: 'Artwork title' })).toHaveValue(updatedTitle);
+
     const updatedReview = ReviewResponseSchema.parse(await (await page.request.get(
       '/api/admin/arts/artworks?status=draft',
     )).json());
     const savedArtwork = updatedReview.artworks.find((artwork) => artwork._id === verified._id);
     expect(savedArtwork?.title).toBe(updatedTitle);
     expect(savedArtwork?.evidence).toEqual(verified.evidence);
-    expect(savedArtwork?.artist).toMatchObject({ name: 'Author-edited Arts Artist' });
+    expect(savedArtwork?.artist).toMatchObject({ name: savedArtistName });
 
     await verifiedCard.getByRole('button', { name: 'Publish' }).click();
     await expect(page.getByRole('article', { name: updatedTitle })).toHaveCount(0);
@@ -448,7 +464,7 @@ test('the author can review, publish, and view verified artwork while unverified
 
     await page.goto('/arts');
     await expect(page.getByRole('heading', { name: 'Arts', level: 1 })).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByRole('heading', { name: 'Author-edited Arts Artist', level: 2 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: savedArtistName, level: 2 })).toBeVisible();
     await expect(page.getByRole('link', { name: updatedTitle })).toBeVisible();
     await expect(page.getByText('Unverified Arts Review Work')).toHaveCount(0);
     await expect(page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Arts' })).toBeVisible();
@@ -486,7 +502,7 @@ test('the author can review, publish, and view verified artwork while unverified
       body: JSON.stringify({
         publishedSlug: artworkSlug,
         publishedTitle: updatedTitle,
-        artist: 'Author-edited Arts Artist',
+        artist: savedArtistName,
         evidenceTier: savedArtwork?.evidence.tier,
         unverifiedPublishStatus: blockedPublish.status(),
         unverifiedPublishReason: 'Add a label photo or verified source before publishing',

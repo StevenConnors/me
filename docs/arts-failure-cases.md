@@ -27,6 +27,7 @@
 - Editing artwork fields persists without replacing its evidence record.
 - Saving artwork details must preserve exhibition fields that the form does not edit, including start and end dates.
 - Publishing must reject an artwork whose primary media asset is missing, not ready, or not an image, without changing its status.
+- Saving either the artwork or artist form must preserve unsaved values in the other form.
 - Editing an artist marks it author-owned so later Devin imports cannot overwrite it.
 - Publishing an unverified artwork is rejected by the API as well as disabled in the review queue.
 - Missing or non-ready photo assets must not prevent an artwork from appearing in the review queue.

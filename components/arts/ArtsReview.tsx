@@ -167,10 +167,29 @@ function ReviewCard({
     setWallTextExcerpt(artwork.wallTextExcerpt ?? '');
     setSummary(artwork.summary ?? '');
     setPersonalNote(artwork.personalNote ?? '');
+  }, [
+    artwork._id,
+    artwork.title,
+    artwork.year,
+    artwork.medium,
+    artwork.dimensions,
+    artwork.venue?.name,
+    artwork.venue?.city,
+    artwork.venue?.country,
+    artwork.exhibition?.title,
+    artwork.exhibition?.url,
+    artwork.viewedOn,
+    artwork.labelText,
+    artwork.wallTextExcerpt,
+    artwork.summary,
+    artwork.personalNote,
+  ]);
+
+  useEffect(() => {
     setArtistName(artwork.artist?.name ?? '');
     setArtistSortName(artwork.artist?.sortName ?? '');
     setArtistBio(artwork.artist?.bio ?? '');
-  }, [artwork]);
+  }, [artwork.artist?._id, artwork.artist?.name, artwork.artist?.sortName, artwork.artist?.bio]);
 
   async function saveArtwork(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
