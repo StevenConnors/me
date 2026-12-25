@@ -12,7 +12,8 @@ const uploadInput = {
 
 describe('server-side art image upload providers', () => {
   it('uploads through the E2E provider without Cloudinary credentials', async () => {
-    const asset = await new E2EMediaProvider().uploadBuffer(uploadInput);
+    const provider = new E2EMediaProvider();
+    const asset = await provider.uploadBuffer(uploadInput);
 
     expect(asset).toMatchObject({
       resourceType: 'image',
@@ -20,6 +21,34 @@ describe('server-side art image upload providers', () => {
       format: 'jpg',
       bytes: uploadInput.bytes.byteLength,
       tags: ['arts-inbox'],
+    });
+    await provider.deleteAsset({
+      providerPublicId: asset.providerPublicId,
+      resourceType: 'image',
+      deliveryType: 'upload',
+    });
+  });
+
+  it('keeps local image bytes and dimensions available for E2E previews', async () => {
+    const jpeg = Buffer.from([
+      0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x03, 0x20, 0x04, 0xb0, 0x03,
+      0x01, 0x11, 0x00, 0x02, 0x11, 0x00, 0x03, 0x11, 0x00, 0xff, 0xd9,
+    ]);
+    const provider = new E2EMediaProvider();
+    const asset = await provider.uploadBuffer({ ...uploadInput, bytes: jpeg });
+
+    expect(asset).toMatchObject({ width: 1200, height: 800 });
+    expect(provider.buildImageUrl({
+      providerPublicId: asset.providerPublicId,
+      version: asset.version,
+      width: asset.width,
+      sourceWidth: asset.width,
+      sourceHeight: asset.height,
+    })).toBe(`data:image/jpeg;base64,${jpeg.toString('base64')}`);
+    await provider.deleteAsset({
+      providerPublicId: asset.providerPublicId,
+      resourceType: 'image',
+      deliveryType: 'upload',
     });
   });
 

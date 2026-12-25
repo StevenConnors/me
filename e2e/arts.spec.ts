@@ -80,11 +80,15 @@ test('art import deduplicates uploads and drafts, then removes processed and ign
     });
     expect(oversized.status()).toBe(413);
 
-    const takenAt = '2025-05-10T12:30:00.000Z';
+    const takenAt = '2026-12-24T12:42:37+09:00';
     const primary = await uploadPhoto(request, `${suffix}-primary.png`, sampleImage, takenAt);
     expect(primary.response.status()).toBe(201);
     uploadedPhotoIds.push(primary.body.photoId);
     uploadedMediaIds.push(primary.body.mediaAssetId);
+    const primaryMedia = await db.collection<ArtsTestRecord>('media_assets').findOne({
+      _id: primary.body.mediaAssetId,
+    });
+    expect(primaryMedia?.captureDate).toBe('2026-12-24');
 
     const duplicate = await uploadPhoto(request, `${suffix}-copy.png`, sampleImage, takenAt);
     expect(duplicate.response.status()).toBe(200);
@@ -106,7 +110,7 @@ test('art import deduplicates uploads and drafts, then removes processed and ign
     expect(inboxPhotos).toEqual(expect.arrayContaining([
       expect.objectContaining({
         photoId: primary.body.photoId,
-        imageUrl: expect.stringContaining('data:image/gif'),
+        imageUrl: expect.stringContaining('data:image/png;base64,'),
         takenAt,
         location: { latitude: 48.8606, longitude: 2.3376 },
       }),
@@ -118,7 +122,7 @@ test('art import deduplicates uploads and drafts, then removes processed and ign
 
     const storedMedia = await db.collection<ArtsTestRecord>('media_assets').findOne({ _id: primary.body.mediaAssetId });
     expect(storedMedia).toMatchObject({
-      captureDate: '2025-05-10',
+      captureDate: '2026-12-24',
       tags: ['arts-inbox'],
       showInPhotos: false,
       privateMetadata: { originalLocation: { latitude: 48.8606, longitude: 2.3376 } },
