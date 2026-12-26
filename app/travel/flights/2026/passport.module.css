@@ -1,0 +1,44 @@
+.passport {
+  width: min(calc(100% - 32px), 520px, max(360px, calc(80svh - 200px)));
+  margin: 0 auto;
+  padding: 8px 0 48px;
+}
+
+.card {
+  width: 100%;
+  height: auto;
+  border-radius: 5%;
+  box-shadow: 0 1px 2px #40372526, 0 18px 36px -14px #40372545;
+}
+
+.actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.actions a, .actions button {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 46px;
+  background: transparent;
+  border: 1px solid #bcb9b0;
+  border-radius: 6px;
+  color: inherit;
+  text-decoration: none;
+  font: 14px Arial, sans-serif;
+  cursor: pointer;
+}
+
+.actions a {
+  background: #26251f;
+  color: white;
+  border-color: #26251f;
+}
+
+.actions a:hover, .actions button:hover {
+  background: #7c2e20;
+  border-color: #7c2e20;
+  color: white;
+}

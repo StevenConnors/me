@@ -375,6 +375,9 @@ export function FlightHistory({ flights }: { flights: Flight[] }) {
             ) : null}
           </div>
           <div className={styles.listActions}>
+            {flights.some(flight => flight.date.startsWith('2026-')) && (
+              <a className={styles.clearFilter} href="/travel/flights/2026">2026 flight passport</a>
+            )}
             {hasSelection ? (
               <button
                 type="button"

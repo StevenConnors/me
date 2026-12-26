@@ -9,6 +9,7 @@ const withMDX = require('@next/mdx')({
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  serverExternalPackages: ['@resvg/resvg-js'],
   staticPageGenerationTimeout: 300,
   images: {
     loader: 'custom',

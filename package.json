@@ -23,10 +23,14 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@expo-google-fonts/barlow-condensed": "0.4.1",
+    "@expo-google-fonts/ibm-plex-mono": "0.4.1",
+    "@iconify-json/circle-flags": "1.2.10",
     "@mdx-js/loader": "^3.1.1",
     "@mdx-js/react": "^3.1.1",
     "@next/mdx": "^15.5.4",
     "@rapideditor/country-coder": "^5.4.0",
+    "@resvg/resvg-js": "2.6.2",
     "@tailwindcss/postcss": "^4.1.14",
     "@tiptap/extension-file-handler": "^3.31.3",
     "@tiptap/pm": "^3.31.3",
@@ -45,6 +49,7 @@
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "server-only": "^0.0.1",
+    "sharp": "0.35.5",
     "tailwindcss": "^4.1.14",
     "three": "^0.187.0",
     "zod": "4.6.6"
