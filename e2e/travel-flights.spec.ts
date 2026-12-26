@@ -299,6 +299,9 @@ test('share the 2026 flight passport from Travel on a phone', async ({ page, con
     await expect(page).toHaveURL(/\/travel\/flights\/2026$/, { timeout: 30_000 });
     const card = page.getByRole('img', { name: /2026 flight passport/i });
     await expect(card).toHaveAccessibleName(/2 flights.*10,248 mi.*9h 17m.*1 of 2 flights.*2 airports.*1 airline/);
+    await expect(card).toHaveAccessibleName(/Japan, United States/);
+    const routes = page.getByRole('list', { name: 'Mapped routes' });
+    await expect(routes.getByRole('listitem')).toHaveText(['Tokyo (NRT) and San Francisco (SFO)']);
     await expect(page.locator('main')).not.toContainText(/Smooth Pacific crossing|12A/);
     await expect(card).toHaveAttribute('width', '1080');
     await expect(card).toHaveAttribute('height', '1350');
