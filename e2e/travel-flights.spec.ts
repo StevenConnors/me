@@ -1,11 +1,18 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import type { Flight } from '../lib/flights/schema';
 
 const FLIGHTS_FILE = join(process.cwd(), 'content', 'flights.json');
+
+async function openTravelWithFlights(page: Page, flights: Flight[]) {
+  await writeFile(FLIGHTS_FILE, JSON.stringify(flights));
+  // Next dev rewrites its route manifest on fixture changes. Wait for it to serve Travel again.
+  await expect.poll(async () => (await page.request.get('/travel')).status(), { timeout: 30_000 }).toBe(200);
+  await page.goto('/travel');
+}
 
 const FIXTURE_FLIGHTS: Flight[] = [
   {
@@ -141,9 +148,7 @@ test('travel page Flights tab switches with keyboard/click, renders stats, arcs,
   const original = await readFile(FLIGHTS_FILE, 'utf8');
 
   try {
-    await writeFile(FLIGHTS_FILE, `${JSON.stringify(FIXTURE_FLIGHTS, null, 2)}\n`, 'utf8');
-
-    await page.goto('/travel');
+    await openTravelWithFlights(page, FIXTURE_FLIGHTS);
     const heading = page.getByRole('heading', { name: 'Travel' });
     await expect(heading).toBeVisible({ timeout: 30_000 });
 
@@ -175,6 +180,7 @@ test('travel page Flights tab switches with keyboard/click, renders stats, arcs,
     await expect(page.locator('[data-flight-stat="duration"]')).toHaveText('16h 2m');
     await expect(page.locator('[data-flight-stat="airports"]')).toHaveText('5');
     await expect(page.locator('[data-flight-stat="airlines"]')).toHaveText('3');
+    await expect(page.getByRole('link', { name: '2026 flight passport' })).toHaveCount(0);
 
     // Great-circle arc map renders 5 airport markers, 4 path segments, and keeps dots zoom-scaled on zoom/reset.
     await expect(page.locator('[data-flight-map]')).toBeVisible();
@@ -256,13 +262,68 @@ test('travel page Flights tab switches with keyboard/click, renders stats, arcs,
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 
     // Empty state renders gracefully when flights.json is empty.
-    await writeFile(FLIGHTS_FILE, '[]\n', 'utf8');
-    await page.goto('/travel');
+    await openTravelWithFlights(page, []);
     await page.getByRole('tab', { name: 'Flights' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'No flights recorded yet.' })).toBeVisible();
 
     expect(runtimeErrors).toEqual([]);
   } finally {
     await writeFile(FLIGHTS_FILE, original, 'utf8');
+  }
+});
+
+test('share the 2026 flight passport from Travel on a phone', async ({ page, context }) => {
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  const original = await readFile(FLIGHTS_FILE, 'utf8');
+  const [domestic, pacific, older] = FIXTURE_FLIGHTS;
+  const flights = [
+    older,
+    { ...pacific, id: '2026-01-01-NRT-SFO-NH8', date: '2026-01-01' },
+    { ...pacific, id: '2026-12-31-NRT-SFO-NH8', date: '2026-12-31', durationMinutes: null },
+    { ...domestic, id: '2027-01-01-HND-ITM-JL113', date: '2027-01-01' },
+  ];
+  try {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openTravelWithFlights(page, flights);
+    await page.getByRole('tab', { name: 'Flights' }).click();
+    const passport = page.getByRole('link', { name: '2026 flight passport' });
+    await expect(passport).toBeVisible();
+    expect(await page.evaluate(() => performance.getEntriesByType('resource').some(r => r.name.includes('passport.png')))).toBe(false);
+    await passport.press('Enter');
+    await expect(page).toHaveURL(/\/travel\/flights\/2026$/, { timeout: 30_000 });
+    const card = page.getByRole('img', { name: /2026 flight passport/i });
+    await expect(card).toHaveAccessibleName(/2 flights.*10,248 mi.*9h 17m.*1 of 2 flights.*2 airports.*1 airline/);
+    await expect(card).toHaveAccessibleName(/Japan, United States/);
+    const routes = page.getByRole('list', { name: 'Mapped routes' });
+    await expect(routes.getByRole('listitem')).toHaveText(['Tokyo (NRT) and San Francisco (SFO)']);
+    await expect(page.locator('main')).not.toContainText(/Smooth Pacific crossing|12A/);
+    await expect(card).toHaveAttribute('width', '1080');
+    await expect(card).toHaveAttribute('height', '1350');
+    await card.evaluate(async image => {
+      if (image instanceof HTMLImageElement) await image.decode();
+    });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    const source = await card.evaluate(image => image instanceof HTMLImageElement ? image.src : '');
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', /\/travel\/flights\/2026\/passport.png$/);
+    await page.getByRole('button', { name: 'Copy link' }).click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(page.url());
+    const download = page.waitForEvent('download');
+    await page.getByRole('link', { name: 'Download PNG' }).click();
+    const png = await readFile(await (await download).path());
+    expect(png.subarray(1, 4).toString()).toBe('PNG');
+    expect(png.equals(await (await page.request.get(source)).body())).toBe(true);
+    await test.info().attach('e2e-fixture-passport.png', { body: await page.screenshot(), contentType: 'image/png' });
+    await test.info().attach('e2e-fixture-passport.json', {
+      body: JSON.stringify({ alt: await card.getAttribute('alt'), bytes: png.length }), contentType: 'application/json',
+    });
+    expect(errors).toEqual([]);
+  } finally {
+    await writeFile(FLIGHTS_FILE, original);
   }
 });
