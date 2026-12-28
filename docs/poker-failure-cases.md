@@ -1,5 +1,9 @@
 # Poker
 
+- A spoken fold, call or raise fails to place the same bet as a tap. “Raise fifty” adds fifty to the current price or gets rounded to a different legal amount.
+- Conversation, interim transcripts, repeated results, a free check facing a bet or a result from a previous turn sends a move.
+- The microphone listens without opt-in, during another seat’s turn or after disabling commands. Denied permissions prevent manual betting, or the controls overflow on a phone.
+
 - Show requests expose a card during play, after an exact tie, or when the same seat votes twice. Late joiners, bots or self-votes change the result.
 - Concurrent votes overwrite each other, target the wrong seat, or carry over to a later hand. A partial reveal leaks the second card early.
 - The request buttons cover the next deal or clip at phone widths. The final vote fails to show the full hand to everyone.

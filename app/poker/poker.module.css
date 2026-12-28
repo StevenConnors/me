@@ -270,7 +270,7 @@
 .game .chat form button[type=submit] { min-height: 44px; color: #0c1c38; background: var(--yellow); }
 .game .chat form button[type=button] { width: 44px; height: 44px; font: 22px/1 Arial,sans-serif; }
 .chat form button:disabled { opacity: .65; }
-.menu { position: absolute; top: 52px; right: 10px; width: min(92vw,270px); padding: 18px; display: grid; gap: 12px; z-index: 6; }
+.menu { position: absolute; top: 52px; right: 10px; width: min(92vw,270px); max-height: calc(100dvh - 64px); overflow: auto; padding: 18px; display: grid; gap: 12px; z-index: 6; }
 .info { padding: 5px; text-shadow: 0 1px 5px #000; font-variant-numeric: tabular-nums; }
 .info b[data-urgent=true] { color: #ffac76; }
 .rules { display: flex; justify-content: center; gap: 15px; font-size: 12px; text-shadow: 0 2px 3px #000; background: #0309219c; border-radius: 12px; padding: 3px; }
@@ -478,6 +478,10 @@
 }
 .shell[aria-busy=true] .controls { cursor: progress; }
 .controls > .gold { width: 100%; }
+.voiceBets { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.voiceBets button { padding: 6px 10px; min-height: 34px; font-size: 13px; white-space: nowrap; }
+.voiceBets button[aria-pressed=true] { background: #56ffda; color: #062823; }
+.voiceBets small { max-width: 195px; text-align: left; }
 .requests {
   display: flex;
   align-items: center;

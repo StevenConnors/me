@@ -4,6 +4,7 @@ import { Actions, games } from './Actions';
 import { Avatar, Card, Logo } from './Cards';
 import { Chat, type PostMessage } from './Chat';
 import { Felt } from './Felt';
+import { getRecognizer, VoiceBets } from './VoiceBets';
 import type { Send } from './Poker';
 import s from './poker.module.css';
 
@@ -127,7 +128,9 @@ function Objection({event}: {event: NonNullable<TableView['threeBet']>}) {
   </div>;
 }
 
-export function Game({room, send, clockOffset, postMessage}: Props & {clockOffset: number; postMessage: PostMessage}) {
+export function Game({room, send, clockOffset, postMessage, paused}: Props & {
+  clockOffset: number; postMessage: PostMessage; paused: boolean;
+}) {
   const [initialVersion] = useState(room.version);
   const [localTime, setLocalTime] = useState(Date.now);
   const now = localTime + clockOffset;
@@ -135,6 +138,7 @@ export function Game({room, send, clockOffset, postMessage}: Props & {clockOffse
   const [menu, setMenu] = useState(false);
   const [chat, setChat] = useState(false);
   const [sound, setSound] = useState(false);
+  const [voiceBets, setVoiceBets] = useState(false);
   const audio = useRef<AudioContext | null>(null);
   const remaining = Math.max(0, Math.ceil((room.deadline - now) / 1000));
   const wait = Math.max(0, Math.ceil((room.revealUntil - now) / 1000));
@@ -205,6 +209,13 @@ export function Game({room, send, clockOffset, postMessage}: Props & {clockOffse
           audio.current.resume();
           setSound(!sound);
         }}>Sound · {sound ? 'On' : 'Off'}</button>
+        {!observer && (getRecognizer() ? <>
+          <button aria-pressed={voiceBets} onClick={() => {
+            setVoiceBets(!voiceBets);
+            setMenu(false);
+          }}>Voice bets · {voiceBets ? 'On' : 'Off'}</button>
+          <small>On your turns, say “fold”, “call”, “check” or “raise 50” to act immediately. Use headphones during calls.</small>
+        </> : <small>Voice bets need browser speech recognition.</small>)}
         {(['7-2', '6-9'] as const).map(pair =>
           <button key={pair} disabled={active || room.button !== room.me} onClick={() =>
             send({kind:'bounty', pair, enabled: !room.bounties[pair]})}>
@@ -249,6 +260,9 @@ export function Game({room, send, clockOffset, postMessage}: Props & {clockOffse
           <div style={{transform: 'scaleX(' + turnFraction + ')'}} />
         </div>}
         {room.street === 'done' && <ShowRequests room={room} send={send} />}
+        {turn && room.limits && remaining > 0 && <VoiceBets room={room} send={send}
+          enabled={voiceBets} toggle={setVoiceBets} paused={paused || menu || chat}
+          expires={room.deadline - clockOffset} />}
         <Actions room={room} send={send} wait={wait} />
       </div>
     </div>
