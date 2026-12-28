@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { deal, limits, play, runStreet, type Hand, type Move, type Variant } from './engine';
 import { equity } from './showdown';
+import { describeMove, forcedBets, type ArchivedHand, type HistoryAction } from './history';
 import type { Action, Queued } from './schemas';
 
 export class TableError extends Error {
@@ -38,6 +39,9 @@ export type Table = {
   deadline: number;
   revealUntil: number;
   hand: Hand | null;
+  actions?: HistoryAction[];
+  history?: Record<string, ArchivedHand>;
+  historyRange?: {first:number; last:number};
   aggressor: number | null;
   streetBets?: number;
   threeBet?: { version: number; name: string; to: number; at: number } | null;
@@ -198,11 +202,14 @@ function start(table: Table, variant: Variant, now: number) {
   }
   const bigBlind = 2 ** (tournament?.level ?? 1);
   table.number++;
-  sync(table, deal(stacks, dealer, variant, {bigBlind, pauseAllIn:true}), now);
+  const hand = deal(stacks, dealer, variant, {bigBlind, pauseAllIn:true});
+  table.actions = forcedBets(hand);
+  sync(table, hand, now);
 }
 
 function applyMove(table: Table, hand: Hand, move: Move, now: number) {
   const next = play(hand, hand.actor, move);
+  table.actions?.push(describeMove(hand,move));
   if (move.kind === 'raise') {
     table.aggressor = table.positions[hand.actor];
     // The big blind opens preflop. On later streets the first bet opens.
@@ -354,6 +361,7 @@ export function act(table: Table, me: number, action: Action, now: number) {
       throw new TableError('No pending vote for this hand.');
     }
     votes.push(me);
+    table.actions?.push({street:'Runout',seat:table.positions.indexOf(me),label:action.twice ? 'Run twice' : 'Run once'});
     if (!action.twice || votes.length === hand.players.filter(p => !p.folded).length) {
       runStreet(hand, action.twice);
       sync(table, hand, now);
@@ -445,6 +453,7 @@ export function view(table: Table, me: number) {
   return {
     id: table._id, version: table.version, buyIn: table.buyIn, number: table.number,
     threeBet: table.threeBet ?? null,
+    historyRange: seats[me] ? table.historyRange ?? null : null,
     preLimits: waitingLimits(table, me),
     queued: table.seats[me]?.queued ?? null,
     queueRevision: table.seats[me]?.queueRevision ?? 0,

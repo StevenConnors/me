@@ -4,6 +4,7 @@ import { Actions, games } from './Actions';
 import { Avatar, Card, Logo } from './Cards';
 import { Chat, type PostMessage } from './Chat';
 import { Felt } from './Felt';
+import { History } from './History';
 import { getRecognizer, VoiceBets } from './VoiceBets';
 import type { Send } from './Poker';
 import s from './poker.module.css';
@@ -136,6 +137,7 @@ export function Game({room, send, clockOffset, postMessage, paused}: Props & {
   const now = localTime + clockOffset;
   const [copied, setCopied] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [history, setHistory] = useState(false);
   const [chat, setChat] = useState(false);
   const [sound, setSound] = useState(false);
   const [voiceBets, setVoiceBets] = useState(false);
@@ -195,15 +197,21 @@ export function Game({room, send, clockOffset, postMessage, paused}: Props & {
           <button onClick={() => send({kind:'bot'})}>+ Bot</button>}
         <Chat room={room} open={chat} postMessage={postMessage} toggle={() => {
           setChat(!chat);
+          setHistory(false);
           setMenu(false);
         }} />
         <button aria-label="Table menu" aria-expanded={menu} onClick={() => {
           setMenu(!menu);
+          setHistory(false);
           setChat(false);
         }}>•••</button>
       </header>
       {menu && <div className={s.menu}>
         <strong>Table settings</strong>
+        <button disabled={!room.historyRange} onClick={() => {
+          setMenu(false);
+          setHistory(true);
+        }}>Hand history</button>
         <button onClick={() => {
           audio.current ??= new AudioContext();
           audio.current.resume();
@@ -252,6 +260,7 @@ export function Game({room, send, clockOffset, postMessage, paused}: Props & {
         <Opponents room={room} />
         <Center room={room} invite={invite} />
         <Hero room={room} send={send} />
+        {history && <History room={room} close={() => setHistory(false)} />}
         {room.threeBet && room.threeBet.version > initialVersion && now - room.threeBet.at < 6000 &&
           <Objection key={room.threeBet.version} event={room.threeBet} />}
       </div>
@@ -261,7 +270,7 @@ export function Game({room, send, clockOffset, postMessage, paused}: Props & {
         </div>}
         {room.street === 'done' && <ShowRequests room={room} send={send} />}
         {turn && room.limits && remaining > 0 && <VoiceBets room={room} send={send}
-          enabled={voiceBets} toggle={setVoiceBets} paused={paused || menu || chat}
+          enabled={voiceBets} toggle={setVoiceBets} paused={paused || menu || chat || history}
           expires={room.deadline - clockOffset} />}
         <Actions room={room} send={send} wait={wait} />
       </div>
