@@ -1,5 +1,10 @@
 # Poker
 
+- An all-in exposes cards before betting closes, skips win percentages, or leaks folded cards through the odds.
+- Running twice duplicates a future card, loses a shared flop, or splits the same chips twice. A timeout blocks settlement.
+- Blinds change mid-hand, antes or bounties use the wrong level, or a late arrival or rebuy adds chips after tournament play starts.
+- A busted player loses the live view, sees private cards, takes the button or gets dealt back into a tournament.
+
 - Showing one card exposes the second, or the next dealer can rush through the reveal window.
 - A 7-2 or 6-9 winner misses a 5 BB or 3 BB payment, receives it twice for two boards, or makes a short stack negative.
 

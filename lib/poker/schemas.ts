@@ -7,11 +7,15 @@ const variant = z.enum(['holdem', 'omaha', 'bomb', 'double', 'pineapple']);
 const profile = { name, avatar: z.int().min(0).max(5).optional() };
 
 export const requestSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('create'), ...profile, buyIn: z.int().min(20).max(500).default(100) }),
+  z.object({
+    kind: z.literal('create'), ...profile, buyIn: z.int().min(20).max(500).optional(),
+    levelMinutes: z.int().min(1).max(60).optional(),
+  }),
   z.object({ kind: z.literal('join'), id, ...profile }),
   z.object({ kind: z.literal('read'), id }),
   z.object({ kind: z.enum(['bot', 'remove', 'leave', 'return', 'rebuy', 'call', 'fold']), id, version }),
   z.object({ kind: z.literal('deal'), variant, id, version }),
+  z.object({ kind: z.literal('run'), twice: z.boolean(), handNumber: z.int().positive(), id, version }),
   z.object({ kind: z.literal('show'), id, version, index: z.int().min(0).max(3).optional() }),
   z.object({ kind: z.literal('bounty'), id, version, pair: z.enum(['7-2', '6-9']), enabled: z.boolean() }),
   z.object({ kind: z.literal('raise'), to: z.int().positive(), id, version }),

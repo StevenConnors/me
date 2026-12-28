@@ -8,6 +8,65 @@ function seated() {
   return table;
 }
 
+it('keeps busted players watching while the tournament blinds rise', () => {
+  const table = freshTable('table', undefined, 5);
+  for (const name of ['June','Rei','Kai']) join(table, name, name);
+  expect(table.seats.map(s => s.stack)).toEqual([400,400,400]);
+  expect(table.deadline).toBe(0);
+  const cmd = {id:'table', version:0};
+  act(table, 0, {...cmd, kind:'deal', variant:'holdem'}, 1000);
+  expect(() => join(table, 'late', 'Late')).toThrow();
+  act(table, 0, {...cmd, kind:'raise', to:400}, 2000);
+  act(table, 1, {...cmd, kind:'fold'}, 3000);
+  expect(view(table, 1).seats[0].cards).toEqual([]);
+  if (!table.hand) throw new Error('No hand');
+  table.hand.players[0].cards = ['Ac','Ad'];
+  table.hand.players[2].cards = ['Kc','Kd'];
+  table.hand.deck = ['2c','4s','6h','8h','Tc'];
+  act(table, 2, {...cmd, kind:'call'}, 4000);
+  const state = view(table, 0);
+  expect(state.seats[1].cards).toEqual([]);
+  expect(state.seats[1].equity).toBeNull();
+  expect(state.seats[2].cards).toHaveLength(2);
+  const vote = {...cmd, kind:'run', handNumber:1, twice:true} as const;
+  expect(() => act(table, 1, vote, 5000)).toThrow();
+  act(table, 0, vote, 5000);
+  expect(() => act(table, 0, vote, 5000)).toThrow();
+  for (let i=0; i<3; i++) expect(tick(table, table.deadline)).toBe(true);
+  expect(table.hand.boards).toHaveLength(1);
+  expect(view(table, 2).seats[2].observing).toBe(true);
+  expect(() => act(table, 2, {...cmd, kind:'rebuy'}, 301000)).toThrow();
+  expect(view(table, 2).bigBlind).toBe(2);
+  act(table, 1, {...cmd, kind:'deal', variant:'holdem'}, 301000);
+  const watching = view(table, 2);
+  expect(watching.bigBlind).toBe(4);
+  expect(watching.seats.map(s => s.cards)).toEqual([[],[],[]]);
+  expect(watching.seats[2]).toMatchObject({observing:true, playing:false});
+  expect(watching.seats.map(s => s.bet)).toEqual([4,2,0]);
+  expect(watching.button).toBe(1);
+  expect(() => act(table, 2, {...cmd, kind:'call'}, 302000)).toThrow();
+});
+
+it('ends the tournament on a bot bust without injecting a rebuy', () => {
+  const table = freshTable('table', 20, 1);
+  join(table, 'A', 'A');
+  join(table, null, 'Bot');
+  const cmd = {id:'table', version:0};
+  act(table, 0, {...cmd,kind:'deal', variant:'holdem'}, 1000);
+  if (!table.hand) throw new Error('No hand');
+  table.hand.players[0].cards = ['Ac','Ad'];
+  table.hand.players[1].cards = ['Kc','Kd'];
+  table.hand.deck = ['2c','4s','6h','8h','Tc','3d','7s','5c','Jc','9c'];
+  act(table, 0, {...cmd, kind:'raise',to:40}, 2000);
+  act(table, 1, {...cmd, kind:'call'}, 3000);
+  act(table, 0, {...cmd, kind:'run', twice:true, handNumber:1}, 4000);
+  expect(table.hand.boards).toHaveLength(2);
+  for (let i=0; i<2; i++) tick(table, table.deadline);
+  expect(table.seats.map(s => s.stack)).toEqual([80,0]);
+  expect(view(table, 0).champion).toBe(0);
+  expect(table.deadline).toBe(0);
+});
+
 it.each([
   { cards: ['2c','7s'], chips: 10 },
   { cards: ['9c','6c'], chips: 6 },
