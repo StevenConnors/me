@@ -40,8 +40,8 @@ test('Pineapple lets the dealer keep three cards through preflop betting', async
     await test.info().attach('e2e-fixture-flop-discard.png', {body:await page.screenshot(),contentType:'image/png'});
     await last.nth(1).click();
     await expect(hand).toHaveCount(2);
-    await other.getByRole('button',{name:'Check'}).click();
-    await expect(page.getByRole('button',{name:'Check'})).toBeEnabled();
+    await other.getByRole('button',{name:'Check',exact:true}).click();
+    await expect(page.getByRole('button',{name:'Check',exact:true})).toBeEnabled();
     const after = await read();
     expect(after.street).toBe('flop');
     expect(after.boards).toEqual(flop.boards);
