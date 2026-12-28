@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { deal, limits, play, runStreet, type Hand, type Move, type Variant } from './engine';
 import { equity } from './showdown';
-import type { Action } from './schemas';
+import type { Action, Queued } from './schemas';
 
 export class TableError extends Error {
   constructor(message: string, readonly status = 409) {
@@ -17,11 +17,14 @@ type Seat = {
   away: boolean;
   shown: number[];
   showRequests?: number[];
+  queued?: Queued | null;
+  queueRevision?: number;
 };
 
 export type Table = {
   _id: string;
   version: number;
+  queueRevision?: number;
   chat?: {
     count: number;
     messages: { id: string; name: string; avatar: number; text: string; sentAt: number }[];
@@ -198,7 +201,7 @@ function start(table: Table, variant: Variant, now: number) {
   sync(table, deal(stacks, dealer, variant, {bigBlind, pauseAllIn:true}), now);
 }
 
-function movePlayer(table: Table, hand: Hand, move: Move, now: number) {
+function applyMove(table: Table, hand: Hand, move: Move, now: number) {
   const next = play(hand, hand.actor, move);
   if (move.kind === 'raise') {
     table.aggressor = table.positions[hand.actor];
@@ -217,7 +220,43 @@ function movePlayer(table: Table, hand: Hand, move: Move, now: number) {
     table.aggressor = null;
     table.streetBets = 0;
   }
+  for (const seat of table.seats) {
+    if (!seat.queued) continue;
+    if (next.actor < 0 || next.street !== hand.street || (move.kind === 'raise' && seat.queued.kind !== 'checkFold')) {
+      seat.queued = null;
+    }
+  }
   sync(table, next, now);
+}
+
+function waitingLimits(table: Table, me: number) {
+  const hand = table.hand;
+  const position = table.positions.indexOf(me);
+  if (!hand || position < 0 || hand.actor < 0 || hand.actor === position || hand.street === 'discard') return null;
+  const player = hand.players[position];
+  if (player.folded || !player.stack || table.seats[me].away) return null;
+  const bounds = limits({...hand, actor:position});
+  if (hand.acted[position] && !bounds.call) return null;
+  return bounds;
+}
+
+function resolveMove(move: Queued, {call,min,max}: ReturnType<typeof limits>): Move | null {
+  if (move.kind === 'checkFold') return {kind:call ? 'fold' : 'call'};
+  if (move.kind === 'call') return move.amount === call ? {kind:'call'} : null;
+  return min && move.to >= min && move.to <= max ? move : null;
+}
+
+function movePlayer(table: Table, hand: Hand, move: Move, now: number) {
+  applyMove(table, hand, move, now);
+  // Consume each intent once inside the same atomic update as the triggering move.
+  while (table.hand && table.hand.actor >= 0) {
+    const seat = table.seats[actor(table)];
+    if (!seat.queued) return;
+    const next = resolveMove(seat.queued, limits(table.hand));
+    seat.queued = null;
+    if (!next) return;
+    applyMove(table, table.hand, next, now);
+  }
 }
 
 function automaticMove(hand: Hand, bot: boolean): Move {
@@ -278,6 +317,20 @@ function showVote(table: Table, me: number, target: number) {
 }
 
 export function act(table: Table, me: number, action: Action, now: number) {
+  if (action.kind === 'queue') {
+    const seat = table.seats[me];
+    const bounds = waitingLimits(table, me);
+    if (!seat || !bounds || (seat.queueRevision ?? 0) !== action.revision) {
+      throw new TableError('That pre-action is unavailable.');
+    }
+    if (action.move && (action.version !== table.version || !resolveMove(action.move, bounds))) {
+      throw new TableError('The bet changed. Choose again.');
+    }
+    seat.queued = action.move;
+    seat.queueRevision = action.revision + 1;
+    table.queueRevision = (table.queueRevision ?? 0) + 1;
+    return;
+  }
   if (action.kind === 'requestShow') {
     const vote = showVote(table, me, action.target);
     if (!vote || vote.requested || action.handNumber !== table.number) {
@@ -392,6 +445,9 @@ export function view(table: Table, me: number) {
   return {
     id: table._id, version: table.version, buyIn: table.buyIn, number: table.number,
     threeBet: table.threeBet ?? null,
+    preLimits: waitingLimits(table, me),
+    queued: table.seats[me]?.queued ?? null,
+    queueRevision: table.seats[me]?.queueRevision ?? 0,
     chat: seats[me] && table.chat ? table.chat : { count: 0, messages: [] },
     bigBlind: hand?.bigBlind ?? 2, tournament: table.tournament,
     champion: table.tournament && hand?.street === 'done' && ready(table).length === 1 ? table.button : null,

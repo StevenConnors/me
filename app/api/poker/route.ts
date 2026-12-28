@@ -43,6 +43,7 @@ async function execute(command: Command, id: string, owner: string) {
       if (updated) return view(updated, me);
       continue;
     }
+    const queueRevision = table.queueRevision ?? { $exists:false };
     const expired = tick(table, now);
     if (!expired) {
       if (command.kind === 'read') return view(table, me);
@@ -53,12 +54,14 @@ async function execute(command: Command, id: string, owner: string) {
         act(table, me, command, now);
       }
     }
-    const previous = table.version++;
+    // Setting a private pre-action must not invalidate the active player's bet.
+    const previous = table.version;
+    if (expired || command.kind !== 'queue') table.version++;
     table.expires = expires;
     // Betting and chat have independent revisions. Preserve messages sent during a move.
     const { _id, chat: _chat, ...game } = table;
     const updated = await rooms.findOneAndUpdate(
-      { _id, version: previous }, { $set: game }, { returnDocument: 'after' },
+      { _id, version: previous, queueRevision }, { $set: game }, { returnDocument: 'after' },
     );
     if (!updated) continue;
     if (expired && command.kind !== 'read') continue;
