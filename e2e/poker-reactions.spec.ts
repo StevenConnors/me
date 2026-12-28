@@ -1,5 +1,23 @@
 import { test, expect } from '@playwright/test';
 
+test('a departing player cannot leave two votes after rejoining',async ({request,page}) => {
+  const {id} = await (await request.post('/api/poker',{data:{kind:'create',name:'Aya'}})).json();
+  const messageId = crypto.randomUUID();
+  await request.post('/api/poker',{data:{kind:'chat',id,messageId,text:'Hello'}});
+  const send = async (data:object) => {
+    const response = await page.request.post('/api/poker',{data:{id,...data}});
+    expect(response.ok()).toBe(true);
+    return response.json();
+  };
+  const join = {kind:'join',name:'Ken'};
+  const react = {kind:'react',reaction:'heart',messageId};
+  const {version} = await send(join);
+  await send(react);
+  await send({kind:'leave',version});
+  await send(join);
+  expect((await send(react)).chat.messages[0].reactions).toEqual({heart:1});
+});
+
 test('reactions stay in the room and can be changed or removed', async ({page,browser,request}) => {
   const ken = await browser.newPage({viewport:{width:360,height:640}});
   const errors: string[] = [];

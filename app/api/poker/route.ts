@@ -80,6 +80,7 @@ async function execute(command: Command, id: string, owner: string) {
       continue;
     }
     const queueRevision = table.queueRevision ?? { $exists:false };
+    const previousSeats = table.seats.slice();
     const expired = tick(table, now);
     if (!expired) {
       if (command.kind === 'read') return view(table, me);
@@ -107,12 +108,15 @@ async function execute(command: Command, id: string, owner: string) {
     if (archive) {
       game.historyRange = {first:Math.max(table.historyRange?.first ?? table.number, table.number - 99),last:table.number};
     }
+    const departed = previousSeats.find(seat => seat.owner && !table.seats.includes(seat))?.owner;
+    const cleanup = departed && table.chat ? { $unset:{['chat.messages.$[].votes.' + departed]:true as const} } : {};
+    const noChat = departed && !table.chat ? {chat:{$exists:false}} : {};
     const updated = await rooms.findOneAndUpdate(
-      { _id, version: previous, queueRevision },
+      { _id, version: previous, queueRevision, ...noChat },
       archive ? {
         $set:{...game,['history.' + table.number]:archive},
         $unset:{['history.' + (table.number - 100)]:''},
-      } : { $set: game },
+      } : { $set: game, ...cleanup },
       { returnDocument: 'after', projection },
     );
     if (!updated) continue;
