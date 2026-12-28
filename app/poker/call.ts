@@ -111,6 +111,8 @@ export function startCall(id: string, stream: MediaStream, update: (status: Call
       const remote = peer.description;
       const generation = Math.max((previous?.generation ?? 0) + Number(failed), remote?.generation ?? 0);
       if (previous && generation > previous.generation) drop(peer.id);
+      // Reserve space for the next retry so one peer cannot invalidate the whole sync.
+      if (generation >= Number.MAX_SAFE_INTEGER) continue;
       const link = links.get(peer.id) ?? connect(peer, offer, generation);
       const {pc} = link;
       if (!remote || remote.generation !== generation || pc.remoteDescription) continue;
