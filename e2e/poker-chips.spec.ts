@@ -1,0 +1,36 @@
+import { test, expect } from '@playwright/test';
+
+test('build an exact raise with chips and undo before putting it in the pot', async ({page,request}) => {
+  const errors: string[] = [];
+  page.on('pageerror',e => errors.push(e.message));
+  page.on('console',m => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.setViewportSize({width:390,height:844});
+  const {id} = await (await page.request.post('/api/poker',{data:{kind:'create',name:'Aya'}})).json();
+  await request.post('/api/poker',{data:{kind:'join',id,name:'Ken'}});
+  await page.goto('/poker?room=' + id);
+  const button = (name:string) => page.getByRole('button',{name,exact:true});
+  await page.getByRole('button',{name:/Deal hand/}).click();
+  await button('Add 1 chip').click({timeout:5000});
+  await expect(button('Raise to 1')).toBeDisabled();
+  await button('Undo chip').click();
+  await button('Add 50 chips').click();
+  await button('Add 5 chips').click();
+  await expect(button('Raise to 55')).toBeEnabled();
+  await button('Undo chip').click();
+  await expect(page.getByText('150 left')).toBeVisible();
+  const read = async () => (await page.request.post('/api/poker',{data:{kind:'read',id}})).json();
+  expect((await read()).seats[0].stack).toBe(199);
+  await test.info().attach('e2e-fixture-chips.png',{body:await page.screenshot(),contentType:'image/png'});
+  await page.setViewportSize({width:360,height:640});
+  await button('All-in').click();
+  await expect(button('Add 1 chip')).toBeDisabled();
+  await button('Undo chip').click();
+  await expect(button('Raise to 50')).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await button('Raise to 50').click();
+  await expect.poll(async () => (await read()).seats[0].bet).toBe(50);
+  const {stack,bet} = (await read()).seats[0];
+  expect(stack).toBe(150);
+  await test.info().attach('e2e-fixture-chips.json',{body:JSON.stringify({stack,bet}),contentType:'application/json'});
+  expect(errors).toEqual([]);
+});

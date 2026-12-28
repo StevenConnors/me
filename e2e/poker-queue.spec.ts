@@ -27,8 +27,9 @@ test('private pre-actions fire once, respect a raise and can be cancelled', asyn
     expect((await read()).street).toBe('flop');
     await aya('Queue check/fold').click();
     await aya('Cancel').click();
-    await page.getByLabel('Pre-bet size').focus();
-    await page.keyboard.press('ArrowRight');
+    await aya('Add 1 chip').click();
+    await aya('Add 1 chip').click();
+    await aya('Add 1 chip').click();
     await aya('Queue bet 3').click();
     await expect(aya('Cancel')).toBeInViewport();
     await test.info().attach('e2e-fixture-queued.png',{body:await page.screenshot(),contentType:'image/png'});
