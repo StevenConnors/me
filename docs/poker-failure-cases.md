@@ -1,5 +1,8 @@
 # Poker
 
+- A heart or laugh disappears on reload, duplicates on a retry, or overwrites another player's reaction. Switching or removing a reaction increments unread counts or resets a bet.
+- An unseated visitor can react or read reactions, or a response exposes seat credentials. Reaction controls overflow on a phone.
+
 - An empty invite still works after the last human leaves, with or without bots. Leaving closes the room on a remaining player, or a stale leave deletes a newer table.
 - Bot actions or unseated polls renew an abandoned room. A connected player cannot renew their seat, or a disconnected player can revive a room past the reconnect window.
 - A seated player loses the room during a background voice call or less than five minutes after their final poll.

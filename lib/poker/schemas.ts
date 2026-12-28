@@ -3,6 +3,8 @@ import { z } from 'zod';
 const name = z.string().trim().min(1).max(14).regex(new RegExp('^[^\\p{Cc}\\p{Cf}]+$', 'u'));
 export const id = z.string().regex(/^[a-f0-9]{24}$/);
 const version = z.int().nonnegative();
+const reaction = z.enum(['heart','laugh','wow','clap','fire']);
+export type Reaction = z.infer<typeof reaction>;
 const variant = z.enum(['holdem', 'omaha', 'bomb', 'double', 'pineapple', 'pineappleFlop']);
 const profile = { name, avatar: z.int().min(0).max(5).optional() };
 const queued = z.discriminatedUnion('kind', [
@@ -20,6 +22,7 @@ export const requestSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('join'), id, ...profile }),
   z.object({ kind: z.literal('read'), id }),
   z.object({ kind: z.literal('history'), id, number:z.int().positive() }),
+  z.object({ kind: z.literal('react'), id, messageId:z.uuid(), reaction:reaction.nullable() }),
   z.object({
     kind: z.literal('chat'), id, messageId: z.uuid(),
     text: z.string().trim().min(1).max(240).regex(new RegExp('^[^\\p{Cc}]+$', 'u')),
@@ -36,4 +39,4 @@ export const requestSchema = z.discriminatedUnion('kind', [
 ]);
 
 export type Command = z.infer<typeof requestSchema>;
-export type Action = Exclude<Command, { kind: 'join' | 'create' | 'read' | 'chat' | 'history' }>;
+export type Action = Exclude<Command, { kind: 'join' | 'create' | 'read' | 'chat' | 'history' | 'react' }>;

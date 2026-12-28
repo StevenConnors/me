@@ -48,6 +48,22 @@ async function execute(command: Command, id: string, owner: string) {
     const me = table.seats.findIndex(s => s.owner === owner);
     if (command.kind === 'read' && me < 0) return view(table, me);
     if (me >= 0) await renewRoom(rooms,id,owner,table.expires);
+    if (command.kind === 'react') {
+      if (me < 0) throw new TableError('Join the table first.',403);
+      if (!table.chat?.messages.some(message => message.id === command.messageId)) {
+        throw new TableError('Message no longer available.',404);
+      }
+      // A retry sets the same choice. Concurrent votes touch distinct owner keys.
+      const path = 'chat.messages.$.votes.' + owner;
+      const change = command.reaction ? {$set:{[path]:command.reaction}} : {$unset:{[path]:true as const}};
+      const updated = await rooms.findOneAndUpdate(
+        {_id:id, version:table.version, 'chat.messages.id':command.messageId},
+        {...change, $inc:{'chat.revision':1}},
+        {returnDocument:'after', projection},
+      );
+      if (updated) return view(updated,me);
+      continue;
+    }
     if (command.kind === 'chat') {
       const sender = table.seats[me];
       if (!sender) throw new TableError('Join the table first.', 403);
