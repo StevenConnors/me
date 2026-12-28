@@ -16,14 +16,21 @@ type Props = { room: TableView; send: Send };
 
 function Dealer({room, send, wait}: Props & { wait: number }) {
   const [choice, setChoice] = useState(games[0]);
+  const [afterFlop, setAfterFlop] = useState(false);
+  const pineapple = choice.id === 'pineapple';
+  const variant = pineapple && afterFlop ? 'pineappleFlop' : choice.id;
   return (
     <>
       <div className={s.games}>
         {games.map(game => <button key={game.id} aria-pressed={game === choice}
           onClick={() => setChoice(game)}>{game.name}</button>)}
       </div>
-      <small>{choice.hint}</small>
-      <button className={s.gold} disabled={wait > 0} onClick={() => send({kind:'deal', variant: choice.id})}>
+      {pineapple ? <div className={s.games} role="group" aria-label="Discard timing">
+        <span className={s.discardLabel}>Discard 1</span>
+        <button aria-pressed={!afterFlop} onClick={() => setAfterFlop(false)}>Before betting</button>
+        <button aria-pressed={afterFlop} onClick={() => setAfterFlop(true)}>After flop</button>
+      </div> : <small>{choice.hint}</small>}
+      <button className={s.gold} disabled={wait > 0} onClick={() => send({kind:'deal', variant})}>
         Deal hand #{room.number + 1}{wait > 0 && ' · ' + wait + 's'}
       </button>
     </>
