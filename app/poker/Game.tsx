@@ -99,8 +99,9 @@ function Center({room, invite}: {room:TableView; invite:()=>void}) {
   </div>;
 }
 
-export function Game({room, send}: Props) {
-  const [now, setNow] = useState(Date.now);
+export function Game({room, send, clockOffset}: Props & {clockOffset: number}) {
+  const [localTime, setLocalTime] = useState(Date.now);
+  const now = localTime + clockOffset;
   const [copied, setCopied] = useState(false);
   const [menu, setMenu] = useState(false);
   const [sound, setSound] = useState(false);
@@ -114,12 +115,13 @@ export function Game({room, send}: Props) {
   const nextLevel = tournament?.started ? tournament.started + tournament.level * tournament.minutes * 60_000 : 0;
   const seconds = Math.ceil((nextLevel - now) / 1000);
   const turn = room.actor === room.me;
+  const turnFraction = Math.max(0, Math.min(1, (room.deadline - now) / 35_000));
   const won = room.awards.some(a => a.seat === room.me && a.label !== 'Uncalled');
   const game = games.find(g => g.id === room.variant);
   const removable = room.seats.find(seat => seat.bot || seat.away);
 
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 250);
+    const timer = window.setInterval(() => setLocalTime(Date.now()), 250);
     return () => { window.clearInterval(timer); audio.current?.close(); };
   }, []);
   useEffect(() => {
@@ -183,10 +185,10 @@ export function Game({room, send}: Props) {
       </div>}
       <div className={s.info}>
         <span>{room.number ? '#' + room.number + ' · ' + game?.name : 'Private table'} · {room.bigBlind / 2} / {room.bigBlind}</span>
-        <b aria-live="polite">{room.champion !== null ? 'Final results' : room.runout ? 'All-in' :
+        <b aria-live="polite" data-urgent={turn && remaining <= 8}>{room.champion !== null ? 'Final results' : room.runout ? 'All-in' :
           wait ? 'Reveal · ' + wait + 's' : turn ? 'Your turn' :
           active ? room.seats[room.actor].name + ' to act' : room.me === room.button ? 'Your deal' : 'Dealer’s choice'}
-          {!wait && remaining > 0 && ' · ' + remaining + 's'}</b>
+          {!wait && remaining > 0 && <span aria-hidden="true"> · {remaining}s</span>}</b>
       </div>
       <div className={s.rules}>
         {tournament && <span>Tournament · L{tournament.level}
@@ -203,7 +205,10 @@ export function Game({room, send}: Props) {
         <Center room={room} invite={invite} />
         <Hero room={room} send={send} />
       </div>
-      <div className={s.controls}>
+      <div className={s.controls} data-turn={turn} data-urgent={turn && remaining <= 8}>
+        {turn && <div aria-hidden="true" className={s.clock}>
+          <div style={{transform: 'scaleX(' + turnFraction + ')'}} />
+        </div>}
         <Actions room={room} send={send} wait={wait} />
       </div>
     </div>

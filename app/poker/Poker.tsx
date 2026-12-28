@@ -12,14 +12,19 @@ type Payload<T> = T extends Action ? Omit<T, 'version' | 'id'> : T;
 export type Send = (action: Payload<Action>) => void;
 type Entry = Extract<Command, { kind: 'create' | 'join' }>;
 
-async function request(command: Command): Promise<TableView> {
+type Snapshot = TableView & { clockOffset: number };
+
+async function request(command: Command): Promise<Snapshot> {
   const result = await fetch('/api/poker', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(command), signal: AbortSignal.timeout(10000),
   });
   const data = await result.json();
   if (!result.ok) throw new Error(data.error || 'The table is unavailable.');
-  return data;
+  // HTTP Date is rounded down to seconds. Correct skew without adding jitter
+  // to the countdown on devices that are already in sync.
+  const skew = Date.parse(result.headers.get('date') ?? '') - Date.now();
+  return { ...data, clockOffset: Math.abs(skew) > 1500 ? skew : 0 };
 }
 
 function Lobby({ room, enter }: { room: TableView | null; enter: (entry: Entry) => void }) {
@@ -84,12 +89,12 @@ function Lobby({ room, enter }: { room: TableView | null; enter: (entry: Entry) 
 
 export default function Poker() {
   const id = useSearchParams().get('room');
-  const [room, setRoom] = useState<TableView | null>(null);
+  const [room, setRoom] = useState<Snapshot | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [offline, setOffline] = useState(false);
   const lock = useRef(false);
-  const accept = useCallback((next: TableView) => {
+  const accept = useCallback((next: Snapshot) => {
     setOffline(false);
     setRoom(old => old?.id === next.id && old.version >= next.version ? old : next);
   }, []);
@@ -98,11 +103,15 @@ export default function Poker() {
     if (!id) return;
     let cancelled = false;
     let timer: number;
+    function disconnected() {
+      setOffline(true);
+    }
+    window.addEventListener('offline', disconnected);
     async function poll(roomId: string) {
       if (!lock.current && !document.hidden) {
         try {
           const next = await request({ kind: 'read', id: roomId });
-          if (!cancelled) accept(next);
+          if (!cancelled && navigator.onLine) accept(next);
         } catch (e) {
           if (!cancelled) {
             setOffline(true);
@@ -116,11 +125,15 @@ export default function Poker() {
       if (!cancelled) timer = window.setTimeout(() => poll(roomId), 900);
     }
     poll(id);
-    return () => { cancelled = true; window.clearTimeout(timer); };
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      window.removeEventListener('offline', disconnected);
+    };
   }, [id, accept]);
 
   async function submit(command: Command) {
-    if (lock.current) return;
+    if (lock.current || offline) return;
     lock.current = true;
     setBusy(true);
     setError('');
@@ -133,7 +146,11 @@ export default function Poker() {
       if (command.kind === 'create') window.history.replaceState(null, '', '/poker?room=' + next.id);
       accept(next);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not reach the table.');
+      if (id && (e instanceof TypeError || e instanceof DOMException)) {
+        setOffline(true);
+      } else {
+        setError(e instanceof Error ? e.message : 'Could not reach the table.');
+      }
     } finally {
       setBusy(false);
       lock.current = false;
@@ -143,13 +160,14 @@ export default function Poker() {
   const seated = room && room.me >= 0;
   return (
     <>
-      <fieldset disabled={busy} className={s.shell}>
+      <fieldset disabled={busy || offline} aria-busy={busy} className={s.shell}>
         {id && !room ? <div className={s.loading}>Opening table… <a href="/poker">Back to lobby</a></div> :
-          seated ? <Game room={room} send={action => submit({ ...action, id: room.id, version: room.version })} /> :
+          seated ? <Game room={room} clockOffset={room.clockOffset}
+            send={action => submit({ ...action, id: room.id, version: room.version })} /> :
           <Lobby room={room} enter={submit} />}
       </fieldset>
       {error ? <button role="alert" className={s.toast} onClick={() => setError('')}>{error} ×</button> :
-        offline && <span className={s.toast}>Reconnecting…</span>}
+        offline && <span className={s.toast} role="status">Reconnecting… {seated && 'The table clock is still running.'}</span>}
     </>
   );
 }

@@ -1,5 +1,9 @@
 # Poker
 
+- A short blind caps preflop Omaha raises below a full pot or inflates the pot after the flop.
+- Losing the connection leaves stale betting buttons active. Rejoining loses the seat or repeats a bet.
+- A phone clock several minutes ahead hides the turn countdown, cuts the reveal window short or shows the wrong blind level.
+- A full table clips a card, wraps a chip count across the action tray or hides the call button.
 - A losing caller's cards appear before they choose to show, or a winning caller or the first player to show stays hidden.
 - The Nakano entrance sign gets cropped away on a narrow phone.
 

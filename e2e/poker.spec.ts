@@ -1,5 +1,29 @@
 import { test, expect } from '@playwright/test';
 
+test('a phone with a fast clock recovers the same turn after a network drop', async ({page, context}) => {
+  await page.setViewportSize({width: 360, height: 640});
+  await page.clock.setSystemTime(Date.now() + 5 * 60_000);
+  await page.goto('/poker');
+  await page.getByLabel('Your name').fill('Aya');
+  await page.getByRole('button', {name: 'Create table'}).click();
+  await page.getByRole('button', {name: '+ Add bot'}).click();
+  await page.getByRole('button', {name: /Deal hand/}).click();
+  const call = page.getByRole('button', {name: 'Call 1', exact: true});
+  await expect(call).toBeEnabled();
+  const cards = page.getByLabel('Your cards');
+  const hand = await cards.innerText();
+  await expect(page.getByText('Your turn')).toHaveText(/Your turn · 3\ds/);
+  await context.setOffline(true);
+  await expect(page.getByText(/Reconnecting/)).toBeVisible();
+  await expect(call).toBeDisabled();
+  await context.setOffline(false);
+  await expect(call).toBeEnabled();
+  await expect(page.getByText(/Reconnecting/)).toHaveCount(0);
+  expect(await cards.innerText()).toBe(hand);
+  await call.click();
+  await expect(call).toHaveCount(0);
+});
+
 test('tournament players see all-in odds and agree to run twice', async ({page, browser}) => {
   test.setTimeout(75_000);
   const friend = await browser.newPage({viewport:{width:390, height:844}});

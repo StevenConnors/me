@@ -185,8 +185,9 @@
 .game header .brand { margin-right: auto; }
 .game header button { padding: 10px 13px; border-radius: 18px; font-size: 14px; }
 .menu { position: absolute; top: 52px; right: 10px; width: min(92vw,270px); padding: 18px; display: grid; gap: 12px; z-index: 6; }
-.info { padding: 5px; text-shadow: 0 1px 5px #000; }
-.rules { display: flex; justify-content: center; gap: 15px; font-size: 12px; text-shadow: 0 2px 3px #000; }
+.info { padding: 5px; text-shadow: 0 1px 5px #000; font-variant-numeric: tabular-nums; }
+.info b[data-urgent=true] { color: #ffac76; }
+.rules { display: flex; justify-content: center; gap: 15px; font-size: 12px; text-shadow: 0 2px 3px #000; background: #0309219c; border-radius: 12px; padding: 3px; }
 .rules b { color: var(--yellow); }
 .rules span:last-child { color: #d1e3ff; font-weight: 500; }
 .stage {
@@ -274,7 +275,7 @@
 .opponent[data-position="1"], .opponent[data-position="5"] { top: 70%; }
 .opponent[data-position="1"], .opponent[data-position="2"] { left: 14%; }
 .opponent[data-position="4"], .opponent[data-position="5"] { left: 86%; }
-.player { position: relative; display: grid; justify-items: center; width: clamp(76px,22cqw,122px); }
+.player { position: relative; display: grid; grid-template-columns: 100%; justify-items: center; width: clamp(76px,25cqw,122px); }
 .player .avatar { width: var(--face); }
 .player[data-active=true] .avatar { box-shadow: 0 0 0 4px #56ffda,0 0 25px #22ffd9; }
 .stage [data-fold=true] { opacity: .58; }
@@ -292,7 +293,7 @@
   font-size: clamp(11px,2.6cqh,15px);
 }
 .name span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.name strong { color: var(--yellow); }
+.name strong { color: var(--yellow); white-space: nowrap; font-variant-numeric: tabular-nums; font-size: min(1em,3.2cqw); }
 .name .odds { font-size: 17px; color: #72ffdc; font-variant-numeric: tabular-nums; }
 .name small { font-size: .83em; }
 .button, .bot, .status {
@@ -309,9 +310,10 @@
 .status { top: 100%; color: #fff; background: #0c224a; white-space: nowrap; }
 .opponent:is([data-position="1"],[data-position="5"]) .status { top: auto; bottom: 100%; }
 .pocket { position: absolute; left: 77%; top: 24%; --card: min(4.2cqw,4.2cqh,26px); gap: 0; z-index: -1; }
+.opponent:is([data-position="4"],[data-position="5"]) .pocket[data-open=false] { left: auto; right: 77%; }
 .pocket .back + .back { margin-left: calc(-.55 * var(--card)); transform: rotate(9deg); }
 .pocket[data-open=true] { z-index: 1; left: 50%; transform: translateX(-50%); top: 2%; --card: min(6cqw,6.5cqh,36px); }
-.hero { top: 88%; left: 50%; display: flex; justify-content: center; align-items: center; gap: 2.2cqw; }
+.hero { top: 87%; left: 50%; display: flex; justify-content: center; align-items: center; gap: 2.2cqw; }
 .hand { --card: min(16cqw,14cqh,82px); }
 .hand:has(button:nth-child(4)) { --card: min(10cqw,12cqh,68px); }
 .hand:empty { display:none; }
@@ -333,6 +335,7 @@
   z-index: 2;
 }
 .controls {
+  position: relative;
   justify-self: center;
   width: min(100%,640px);
   min-height: 158px;
@@ -343,17 +346,33 @@
   padding: 12px 14px 15px;
   border-radius: 18px;
 }
+.controls[data-turn=true] {
+  --cue: #5bffdb;
+  border-color: var(--cue);
+  box-shadow: 0 0 22px #19eaca38, inset 0 0 22px #13ffd914;
+}
+.controls[data-urgent=true] { --cue: #ff985c; box-shadow: 0 0 22px #fe5c403d; }
+.clock { position: absolute; inset: -3px 6% auto; height: 5px; background: #102544; border-radius: 6px; }
+.clock div {
+  height: 100%;
+  background: var(--cue);
+  box-shadow: 0 0 10px var(--cue);
+  border-radius: inherit;
+  transform-origin: left;
+  transition: transform .25s linear;
+}
+.shell[aria-busy=true] .controls { cursor: progress; }
 .controls > .gold { width: 100%; }
 .games, .bets { display: flex; gap: 5px; }
 .games button, .bets button { flex: 1; padding: 5px 2px; line-height: 1; }
-.games button { min-height: 41px; font-size: clamp(11px,3vw,14px); }
+.games button { min-height: 44px; font-size: clamp(11px,3vw,14px); }
 .games button[aria-pressed=true] { background: #1765b1; box-shadow: inset 0 0 0 2px var(--ice); }
 .bets button { min-height: 56px; font: 22px/1 var(--arcade), sans-serif; text-transform: uppercase; }
 .bets button:first-child { background: linear-gradient(#943857,#64203a); }
 .bets button:nth-child(2) { background: linear-gradient(#138484,#095568); }
 .range { gap: 6px; }
-.range button { padding: 10px; font-size: 13px; }
-.range input { width: 0; min-width: 0; flex: 1; accent-color: var(--yellow); padding: 0; }
+.range button { padding: 10px; min-width: 44px; min-height: 44px; font-size: 13px; }
+.range input { width: 0; height: 44px; min-width: 0; flex: 1; accent-color: var(--yellow); padding: 0; }
 @media (max-width: 600px) {
   .scene::before {
     --arcade-art: url('/poker/nakano-mobile.webp');
@@ -364,6 +383,8 @@
   .game header button { font-size: 12px; padding: 10px; }
   .game header .brand { font-size: clamp(17px,5.6vw,24px); }
   .info { font-size: 14px; }
+  .rules { gap: 9px; font-size: clamp(10px,3vw,12px); }
+  .bets button, .bets .gold { font-size: clamp(18px,5.2vw,22px); }
   .stage { width: calc(100% + 16px); left: -8px; }
 }
 @media (max-height: 720px) {
