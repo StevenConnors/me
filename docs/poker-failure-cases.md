@@ -1,0 +1,9 @@
+# Poker
+
+- Showing one card exposes the second, or the next dealer can rush through the reveal window.
+
+- A shared URL grants the sender's seat, exposes private cards, a discard or the deck, or a reload loses the seat.
+- A guest deals out of turn, two simultaneous actions both take effect, or a stale action affects a later hand.
+- Players lose chips to a short all-in, a tie, or the second board. Omaha plays the board, Pineapple skips the discard, or bomb pots post blinds.
+- Players see the wrong stack or dealer after payout. A stalled player or bot blocks the next hand.
+- At 390 px a player cannot create or join with the keyboard, reach a betting control, or see both boards. The page overflows, shifts on load, or reports browser errors.
