@@ -1,5 +1,9 @@
 # Poker
 
+- The dealer cannot choose Pineapple discard timing, the default skips its pre-bet discard or the after-flop game allows a discard before betting closes.
+- A folded seat blocks the discard round, a blind all-in skips it, the board changes on discard or a discarded card appears in showdown. A second run loses the shared flop.
+- On a phone the dealer's timing options push the deal button off screen, or flop action starts before every remaining player has two cards.
+
 - A spoken fold, call or raise fails to place the same bet as a tap. “Raise fifty” adds fifty to the current price or gets rounded to a different legal amount.
 - Conversation, interim transcripts, repeated results, a free check facing a bet or a result from a previous turn sends a move.
 - The microphone listens without opt-in, during another seat’s turn or after disabling commands. Denied permissions prevent manual betting, or the controls overflow on a phone.

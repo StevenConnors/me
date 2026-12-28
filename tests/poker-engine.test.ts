@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { deal, limits, play, type Hand, type Variant } from '@/lib/poker/engine';
+import { deal, limits, play, runStreet, type Hand, type Variant } from '@/lib/poker/engine';
 
 function call(hand: Hand) {
   return play(hand, hand.actor, { kind: 'call' });
@@ -78,6 +78,26 @@ describe('dealing and turns', () => {
     expect(done).toMatchObject({ actor: -1, street: 'done', boards: [[]] });
     expect(done.players.map(p => p.stack)).toEqual([18, 23, 20, 19]);
     expect(done.awards).toMatchObject([{ seat: 1, amount: 11, board: 0 }]);
+  });
+
+  it('skips a folded button and shares the flop after all-in Pineapple discards', () => {
+    let hand = deal([20,1,2], 0, 'pineappleFlop', {pauseAllIn:true});
+    hand = play(hand, 0, {kind:'fold'});
+    expect(hand.street).toBe('discard');
+    const flop = hand.boards[0].slice();
+    expect(flop).toHaveLength(3);
+    for (const seat of [1,2]) {
+      expect(hand.actor).toBe(seat);
+      expect(() => call(hand)).toThrow();
+      hand = play(hand, seat, {kind:'discard', index:1});
+    }
+    expect(hand.actor).toBe(-1);
+    expect(hand.players.map(player => player.cards.length)).toEqual([3,2,2]);
+    runStreet(hand,true);
+    runStreet(hand);
+    expect(hand.boards.map(board => board.slice(0,3))).toEqual([flop,flop]);
+    expect(hand.street).toBe('done');
+    expect(hand.players.reduce((sum,player) => sum + player.stack, 0)).toBe(23);
   });
 
   it('requires one pre-bet Pineapple discard even from blind all-ins', () => {

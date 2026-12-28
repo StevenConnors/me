@@ -151,7 +151,7 @@ export function Game({room, send, clockOffset, postMessage, paused}: Props & {
   const turn = room.actor === room.me;
   const turnFraction = Math.max(0, Math.min(1, (room.deadline - now) / 35_000));
   const won = room.awards.some(a => a.seat === room.me && a.label !== 'Uncalled');
-  const game = games.find(g => g.id === room.variant);
+  const game = room.variant === 'pineappleFlop' ? 'Pineapple (flop)' : games.find(g => g.id === room.variant)?.name;
   const removable = room.seats.find(seat => seat.bot || seat.away);
 
   useEffect(() => {
@@ -232,7 +232,7 @@ export function Game({room, send, clockOffset, postMessage, paused}: Props & {
         <button onClick={() => setMenu(false)}>Close</button>
       </div>}
       <div className={s.info}>
-        <span>{room.number ? '#' + room.number + ' · ' + game?.name : 'Private table'} · {room.bigBlind / 2} / {room.bigBlind}</span>
+        <span>{room.number ? '#' + room.number + ' · ' + game : 'Private table'} · {room.bigBlind / 2} / {room.bigBlind}</span>
         <b aria-live="polite" data-urgent={turn && remaining <= 8}>{room.champion !== null ? 'Final results' : room.runout ? 'All-in' :
           wait ? 'Reveal · ' + wait + 's' : turn ? 'Your turn' :
           active ? room.seats[room.actor].name + ' to act' : room.me === room.button ? 'Your deal' : 'Dealer’s choice'}

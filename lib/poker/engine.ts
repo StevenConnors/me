@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { deckCards, settle } from './showdown';
 
-const variants = ['holdem', 'omaha', 'bomb', 'double', 'pineapple'] as const;
+const variants = ['holdem', 'omaha', 'bomb', 'double', 'pineapple', 'pineappleFlop'] as const;
 export type Variant = typeof variants[number];
 export type Move =
   | { kind: 'call' | 'fold' }
@@ -69,7 +69,8 @@ export function deal(stacks: number[], dealer: number, variant: Variant,
   if (!Number.isSafeInteger(total)) throw new Error('Too many chips');
 
   const deck = shuffledDeck();
-  const holeCount = variant === 'omaha' ? 4 : variant === 'pineapple' ? 3 : 2;
+  const pineapple = variant === 'pineapple' || variant === 'pineappleFlop';
+  const holeCount = variant === 'omaha' ? 4 : pineapple ? 3 : 2;
   const players = stacks.map(stack => ({
     stack, bet: 0, paid: 0, folded: false, cards: deck.splice(0, holeCount), action: '',
   }));
@@ -134,6 +135,14 @@ function advance(hand: Hand, after: number) {
       }
     }
     if (hand.street === 'river') return settle(hand);
+    // Even all-in players choose their two cards on the same flop before
+    // equity, split runouts or a showdown can use their hands.
+    if (hand.street === 'preflop' && hand.variant === 'pineappleFlop') {
+      dealStreet(hand);
+      hand.street = 'discard';
+      nextDiscard(hand);
+      return;
+    }
     if (!contested && hand.pauseAllIn) {
       hand.actor = -1;
       return;
@@ -175,17 +184,26 @@ export function limits(hand: Hand): { call: number; min: number; max: number } {
   return { call, min: Math.min(price + hand.lastRaise, max), max };
 }
 
+function nextDiscard(hand: Hand) {
+  for (let i = 1; i <= hand.players.length; i++) {
+    const seat = (hand.dealer + i) % hand.players.length;
+    const player = hand.players[seat];
+    if (!player.folded && player.cards.length === 3) {
+      hand.actor = seat;
+      return;
+    }
+  }
+  const flop = hand.variant === 'pineappleFlop';
+  hand.street = flop ? 'flop' : 'preflop';
+  advance(hand, flop ? hand.dealer : blindSeats(hand).big);
+}
+
 function discard(hand: Hand, move: Move) {
   if (move.kind !== 'discard' || !Number.isInteger(move.index) || move.index < 0 || move.index >= 3) {
     throw new Error('Choose a card to discard');
   }
   hand.players[hand.actor].cards.splice(move.index, 1);
-  if (hand.actor === hand.dealer) {
-    hand.street = 'preflop';
-    advance(hand, blindSeats(hand).big);
-  } else {
-    hand.actor = (hand.actor + 1) % hand.players.length;
-  }
+  nextDiscard(hand);
 }
 
 export function play(hand: Hand, seat: number, move: Move): Hand {
