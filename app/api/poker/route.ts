@@ -2,13 +2,12 @@ import { createHash, randomBytes } from 'node:crypto';
 import { type NextRequest, NextResponse } from 'next/server';
 
 import { getDatabase } from '@/lib/db/collections';
+import { reconnectWindow, renewRoom } from '@/lib/poker/heartbeat';
 import { completedHand, visibleHand } from '@/lib/poker/history';
 import { requestSchema, type Command } from '@/lib/poker/schemas';
 import { act, freshTable, join, TableError, tick, view, type Table } from '@/lib/poker/table';
 
 const day = 86_400_000;
-const reconnectWindow = 5 * 60_000;
-const heartbeatInterval = 10_000;
 let ttl: Promise<string> | undefined;
 
 async function execute(command: Command, id: string, owner: string) {
@@ -48,15 +47,7 @@ async function execute(command: Command, id: string, owner: string) {
     }
     const me = table.seats.findIndex(s => s.owner === owner);
     if (command.kind === 'read' && me < 0) return view(table, me);
-    // Only seated humans renew a room. Coalesce the table's frequent polls,
-    // and move legacy day-long expiries onto the reconnect window.
-    const extension = expires.getTime() - table.expires.getTime();
-    if (me >= 0 && (extension >= heartbeatInterval || extension < -heartbeatInterval)) {
-      await rooms.updateOne(
-        {_id:id, expires:table.expires, 'seats.owner':owner},
-        {$set:{expires}},
-      );
-    }
+    if (me >= 0) await renewRoom(rooms,id,owner,table.expires);
     if (command.kind === 'chat') {
       const sender = table.seats[me];
       if (!sender) throw new TableError('Join the table first.', 403);
