@@ -1,12 +1,16 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import type { Action, Command } from '@/lib/poker/schemas';
 import type { TableView } from '@/lib/poker/table';
 import { Avatar, Card } from './Cards';
-import { Game } from './Game';
 import s from './poker.module.css';
+
+const Game = dynamic(() => import('./Game').then(module => module.Game), {
+  loading: () => <div className={s.loading}>Opening table…</div>,
+});
 
 type Payload<T> = T extends Action ? Omit<T, 'version' | 'id'> : T;
 export type Send = (action: Payload<Action>) => void;
@@ -99,7 +103,11 @@ export default function Poker() {
     // A delayed action response cannot confirm the table after a phone wakes.
     if (needsRefresh.current) return;
     setOffline(false);
-    setRoom(old => old?.id === next.id && old.version >= next.version ? old : next);
+    setRoom(old => {
+      if (!old || old.id !== next.id || old.version < next.version) return next;
+      if (old.version === next.version && old.chat.count < next.chat.count) return next;
+      return old;
+    });
   }, []);
 
   useEffect(() => {
@@ -183,6 +191,9 @@ export default function Poker() {
       <fieldset disabled={busy || offline} aria-busy={busy} className={s.shell}>
         {id && !room ? <div className={s.loading}>Opening table… <a href="/poker">Back to lobby</a></div> :
           seated ? <Game room={room} clockOffset={room.clockOffset}
+            postMessage={async (messageId, text) => {
+              accept(await request({kind: 'chat', id: room.id, messageId, text}));
+            }}
             send={action => submit({ ...action, id: room.id, version: room.version })} /> :
           <Lobby room={room} enter={submit} />}
       </fieldset>

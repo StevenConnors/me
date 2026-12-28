@@ -1,5 +1,9 @@
 # Poker
 
+- A chat message interrupts a pending bet, restarts the turn clock, disappears on a simultaneous call, or posts twice after a retry.
+- A spectator loses chat access after busting. An unseated visitor can read or send messages, or a player can impersonate another seat.
+- Opening chat hides opponent stacks, the pot, community cards, or betting controls, erases a draft, or overflows on a phone.
+- A player shows cards after a three-way hand and the compact chat layout or a spectator label hides their ranks.
 - A short blind caps preflop Omaha raises below a full pot or inflates the pot after the flop.
 - Losing the connection leaves betting active or hides the countdown behind the reconnect notice. Rejoining loses the seat or repeats a bet.
 - Returning from another app exposes the previous turn before a fresh table read. A delayed response from before the switch enables stale actions.

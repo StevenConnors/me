@@ -13,6 +13,10 @@ export const requestSchema = z.discriminatedUnion('kind', [
   }),
   z.object({ kind: z.literal('join'), id, ...profile }),
   z.object({ kind: z.literal('read'), id }),
+  z.object({
+    kind: z.literal('chat'), id, messageId: z.uuid(),
+    text: z.string().trim().min(1).max(240).regex(new RegExp('^[^\\p{Cc}]+$', 'u')),
+  }),
   z.object({ kind: z.enum(['bot', 'remove', 'leave', 'return', 'rebuy', 'call', 'fold']), id, version }),
   z.object({ kind: z.literal('deal'), variant, id, version }),
   z.object({ kind: z.literal('run'), twice: z.boolean(), handNumber: z.int().positive(), id, version }),
@@ -23,4 +27,4 @@ export const requestSchema = z.discriminatedUnion('kind', [
 ]);
 
 export type Command = z.infer<typeof requestSchema>;
-export type Action = Exclude<Command, { kind: 'join' | 'create' | 'read' }>;
+export type Action = Exclude<Command, { kind: 'join' | 'create' | 'read' | 'chat' }>;
