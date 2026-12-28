@@ -51,6 +51,28 @@ test('table chat preserves a pending raise and stays private to seated players',
   }
 });
 
+test('opening chat keeps the upper seats’ revealed cards visible', async ({page, request}) => {
+  const post = async (data: object) => {
+    const response = await request.post('/api/poker', {data});
+    expect(response.ok()).toBe(true);
+    return response.json();
+  };
+  const {id} = await post({kind: 'create', name: 'Aya'});
+  const joined = await page.request.post('/api/poker', {data: {kind: 'join', id, name: 'Rei'}});
+  const lobby = await post({kind: 'bot', id, version: (await joined.json()).version});
+  const dealt = await post({kind: 'deal', id, version: lobby.version, variant: 'holdem'});
+  const folded = await post({kind: 'fold', id, version: dealt.version});
+  const last = await page.request.post('/api/poker', {data: {kind: 'fold', id, version: folded.version}});
+  await post({kind: 'show', id, version: (await last.json()).version});
+  await page.setViewportSize({width: 360, height: 640});
+  await page.goto('/poker?room=' + id);
+  await page.getByRole('button', {name: 'Table chat'}).click();
+  for (const card of dealt.seats[0].cards) {
+    await expect(page.getByLabel(card, {exact: true})).toBeInViewport({timeout: 3000});
+  }
+  await test.info().attach('e2e-fixture-chat-reveal.png', {body: await page.screenshot(), contentType: 'image/png'});
+});
+
 test('a message retry racing the deal posts once under the authenticated name', async ({request}) => {
   const post = (data: object) => request.post('/api/poker', {data});
   const {id, version} = await (await post({kind: 'create', name: 'Aya'})).json();

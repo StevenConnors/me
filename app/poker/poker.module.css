@@ -348,7 +348,16 @@
 }
 /* Stack the upper seats beside the chat. The two lower seats stay on the rail. */
 .game:has(.chat) .stage:has([data-position="2"]) .opponent:is([data-position="2"],[data-position="3"],[data-position="4"]) {
-  & .avatar, & .pocket, & .bot, & .button { display: none; }
+  & .avatar, & .pocket[data-open=false], & .bot, & .button { display: none; }
+  & .pocket[data-open=true] {
+    position: static;
+    transform: none;
+    justify-content: center;
+    --card: min(4.5cqh,5cqw,26px);
+  }
+  &:has(.pocket[data-open=true]) .name { display: flex; justify-content: space-evenly; gap: 3px; }
+  &:has(.pocket[data-open=true]) .name small { display: none; }
+  & .player[data-win=true] .name::before { display: none; }
   & .name { margin: 0; font-size: 11px; padding-block: 1px; }
   & .status { padding-block: 1px; }
   & .player[data-active=true] .name { border-color: #56ffda; }
