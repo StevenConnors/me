@@ -14,7 +14,11 @@ test('a phone with a fast clock recovers the same turn after a network drop', as
   const hand = await cards.innerText();
   await expect(page.getByText('Your turn')).toHaveText(/Your turn · 3\ds/);
   await context.setOffline(true);
-  await expect(page.getByText(/Reconnecting/)).toBeVisible();
+  const notice = page.getByText(/Reconnecting/);
+  await expect(notice).toBeVisible();
+  const clock = page.getByText('Your turn');
+  expect(await notice.evaluate(el => el.getBoundingClientRect().bottom))
+    .toBeLessThanOrEqual(await clock.evaluate(el => el.getBoundingClientRect().top));
   await expect(call).toBeDisabled();
   await context.setOffline(false);
   await expect(call).toBeEnabled();
