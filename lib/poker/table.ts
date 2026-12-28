@@ -35,6 +35,8 @@ export type Table = {
   revealUntil: number;
   hand: Hand | null;
   aggressor: number | null;
+  streetBets?: number;
+  threeBet?: { version: number; name: string; to: number; at: number } | null;
   // Hand positions map to table seats. New arrivals wait for the next deal.
   positions: number[];
   runout: { shares: number[]; votes: number[] | null } | null;
@@ -177,6 +179,8 @@ function start(table: Table, variant: Variant, now: number) {
   const dealer = table.positions.indexOf(table.button);
   table.revealUntil = 0;
   table.aggressor = null;
+  table.streetBets = 0;
+  table.threeBet = null;
   table.seats.forEach(seat => { seat.shown = []; });
   const tournament = table.tournament;
   if (tournament) {
@@ -192,8 +196,19 @@ function start(table: Table, variant: Variant, now: number) {
 
 function movePlayer(table: Table, hand: Hand, move: Move, now: number) {
   const next = play(hand, hand.actor, move);
-  if (move.kind === 'raise') table.aggressor = table.positions[hand.actor];
-  if (next.actor >= 0 && next.street !== hand.street) table.aggressor = null;
+  if (move.kind === 'raise') {
+    table.aggressor = table.positions[hand.actor];
+    // The big blind opens preflop. On later streets the first bet opens.
+    table.streetBets = (table.streetBets ?? 0) + 1;
+    if (table.streetBets === (hand.street === 'preflop' ? 2 : 3)) {
+      const name = table.seats[table.aggressor].name;
+      table.threeBet = {version: table.version + 1, name, to: move.to, at: now};
+    }
+  }
+  if (next.actor >= 0 && next.street !== hand.street) {
+    table.aggressor = null;
+    table.streetBets = 0;
+  }
   sync(table, next, now);
 }
 
@@ -341,6 +356,7 @@ export function view(table: Table, me: number) {
   });
   return {
     id: table._id, version: table.version, buyIn: table.buyIn, number: table.number,
+    threeBet: table.threeBet ?? null,
     chat: seats[me] && table.chat ? table.chat : { count: 0, messages: [] },
     bigBlind: hand?.bigBlind ?? 2, tournament: table.tournament,
     champion: table.tournament && hand?.street === 'done' && ready(table).length === 1 ? table.button : null,
