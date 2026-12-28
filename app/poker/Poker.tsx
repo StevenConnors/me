@@ -94,46 +94,66 @@ export default function Poker() {
   const [error, setError] = useState('');
   const [offline, setOffline] = useState(false);
   const lock = useRef(false);
+  const needsRefresh = useRef(false);
   const accept = useCallback((next: Snapshot) => {
+    // A delayed action response cannot confirm the table after a phone wakes.
+    if (needsRefresh.current) return;
     setOffline(false);
     setRoom(old => old?.id === next.id && old.version >= next.version ? old : next);
   }, []);
 
   useEffect(() => {
     if (!id) return;
-    let cancelled = false;
+    let generation = 0;
     let timer: number;
-    function disconnected() {
-      setOffline(true);
-    }
-    window.addEventListener('offline', disconnected);
-    async function poll(roomId: string) {
-      if (!lock.current && !document.hidden) {
+    const roomId = id;
+    async function poll(current: number) {
+      if (!lock.current && !document.hidden && navigator.onLine) {
         try {
           const next = await request({ kind: 'read', id: roomId });
-          if (!cancelled && navigator.onLine) accept(next);
+          if (current !== generation || document.hidden || !navigator.onLine) return;
+          needsRefresh.current = false;
+          accept(next);
         } catch (e) {
-          if (!cancelled) {
-            setOffline(true);
-            if (e instanceof Error && /expired|Invalid/.test(e.message)) {
-              setError(e.message);
-              return;
-            }
+          if (current !== generation) return;
+          needsRefresh.current = true;
+          setOffline(true);
+          if (e instanceof Error && /expired|Invalid/.test(e.message)) {
+            setError(e.message);
+            return;
           }
         }
       }
-      if (!cancelled) timer = window.setTimeout(() => poll(roomId), 900);
+      timer = window.setTimeout(() => poll(current), 900);
     }
-    poll(id);
-    return () => {
-      cancelled = true;
+    function refresh() {
       window.clearTimeout(timer);
-      window.removeEventListener('offline', disconnected);
+      generation++;
+      needsRefresh.current = true;
+      setOffline(true);
+      if (!document.hidden && navigator.onLine) void poll(generation);
+    }
+    function restore(event: PageTransitionEvent) {
+      if (event.persisted) refresh();
+    }
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('pageshow', restore);
+    window.addEventListener('offline', refresh);
+    window.addEventListener('online', refresh);
+    if (document.hidden || !navigator.onLine) refresh();
+    else void poll(generation);
+    return () => {
+      generation++;
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('pageshow', restore);
+      window.removeEventListener('offline', refresh);
+      window.removeEventListener('online', refresh);
     };
   }, [id, accept]);
 
   async function submit(command: Command) {
-    if (lock.current || offline) return;
+    if (lock.current || offline || needsRefresh.current) return;
     lock.current = true;
     setBusy(true);
     setError('');

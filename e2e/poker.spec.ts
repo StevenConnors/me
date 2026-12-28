@@ -1,5 +1,52 @@
 import { test, expect } from '@playwright/test';
 
+test('returning from another app waits for a fresh table before betting', async ({page}) => {
+  await page.setViewportSize({width: 360, height: 640});
+  await page.goto('/poker');
+  await page.getByLabel('Your name').fill('Aya');
+  await page.getByRole('button', {name: 'Create table'}).click();
+  await page.getByRole('button', {name: '+ Add bot'}).click();
+  await page.getByRole('button', {name: /Deal hand/}).click();
+  const call = page.getByRole('button', {name: 'Call 1', exact: true});
+  await expect(call).toBeEnabled();
+  const cards = await page.getByLabel('Your cards').innerText();
+  // Headless Chromium keeps every tab visible, so dispatch the phone lifecycle explicitly.
+  const switchApp = (hidden: boolean) => page.evaluate(value => {
+    Object.defineProperty(document, 'hidden', {configurable: true, value});
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+  const holdRead = () => page.waitForRequest(request =>
+    request.url().endsWith('/api/poker') && request.postDataJSON().kind === 'read');
+  let releaseOld = () => {};
+  let releaseFresh = () => {};
+  const old = new Promise<void>(resolve => { releaseOld = resolve; });
+  const fresh = new Promise<void>(resolve => { releaseFresh = resolve; });
+  let reads = 0;
+  await page.route('**/api/poker', async route => {
+    await (++reads === 1 ? old : fresh);
+    await route.continue();
+  });
+  try {
+    await holdRead();
+    await switchApp(true);
+    await switchApp(false);
+    await expect(page.getByText(/Reconnecting/)).toBeVisible({timeout: 2500});
+    await expect(call).toBeDisabled();
+    await expect.poll(() => reads).toBe(2);
+    const response = page.waitForResponse('**/api/poker');
+    releaseOld();
+    await response;
+    await expect(call).toBeDisabled();
+    releaseFresh();
+    await expect(call).toBeEnabled();
+    await expect(page.getByText(/Reconnecting/)).toHaveCount(0);
+    expect(await page.getByLabel('Your cards').innerText()).toBe(cards);
+  } finally {
+    releaseOld();
+    releaseFresh();
+  }
+});
+
 test('a phone with a fast clock recovers the same turn after a network drop', async ({page, context}) => {
   await page.setViewportSize({width: 360, height: 640});
   await page.clock.setSystemTime(Date.now() + 5 * 60_000);
