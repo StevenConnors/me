@@ -38,6 +38,17 @@ it('calculates exact turn odds with ties and treats folded cards as unknown', ()
   expect(equity(hand)).toEqual([100,0,0]);
 });
 
+it('counts full blinds for Omaha preflop pot raises and actual chips after the flop', () => {
+  const hand = deal([200, 200, 3], 0, 'omaha', { bigBlind: 10 });
+  expect(limits(hand).max).toBe(35);
+  const raised = play(hand, 0, { kind: 'raise', to: 35 });
+  expect(limits(raised).max).toBe(115);
+  const flop = play(raised, 1, { kind: 'call' });
+  expect(limits(flop).max).toBe(73);
+  const shortSmall = deal([200, 1, 200], 0, 'omaha', { bigBlind: 10 });
+  expect(limits(shortSmall).max).toBe(35);
+});
+
 it('caps short blinds and scales bomb antes with the level', () => {
   const hand = deal([4,7], 0, 'holdem', {bigBlind: 20, pauseAllIn:true});
   expect(hand.players.map(p => p.paid)).toEqual([4,7]);

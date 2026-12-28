@@ -163,7 +163,13 @@ export function limits(hand: Hand): { call: number; min: number; max: number } {
   }
   let max = player.stack + player.bet;
   if (hand.variant === 'omaha') {
-    const pot = hand.players.reduce((sum, p) => sum + p.paid, 0);
+    let pot = hand.players.reduce((sum, p) => sum + p.paid, 0);
+    // TDA 56-B counts full blinds for preflop pot bets, even after a short post.
+    if (hand.street === 'preflop') {
+      const { small, big } = blindSeats(hand);
+      pot += Math.max(0, hand.bigBlind / 2 - hand.players[small].paid);
+      pot += Math.max(0, hand.bigBlind - hand.players[big].paid);
+    }
     max = Math.min(max, price + pot + call);
   }
   return { call, min: Math.min(price + hand.lastRaise, max), max };
