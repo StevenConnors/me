@@ -1,5 +1,9 @@
 # Poker
 
+- An empty invite still works after the last human leaves, with or without bots. Leaving closes the room on a remaining player, or a stale leave deletes a newer table.
+- Bot actions or unseated polls renew an abandoned room. A connected player cannot renew their seat, or a disconnected player can revive a room past the reconnect window.
+- A seated player loses the room during a background voice call or less than five minutes after their final poll.
+
 - History loses older hands on a reload or a seat leaving, or includes actions from an unfinished hand.
 - Raises, calls, checks, folds, forced bets, automatic actions, discards or payouts are missing or under the wrong street. A retry duplicates a move.
 - A visitor or a replacement player can read hidden cards. History reveals a discard, misses a voluntary show, or displays a private pre-action.

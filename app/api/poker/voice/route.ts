@@ -1,6 +1,7 @@
 import { createHash, createHmac } from 'node:crypto';
 import { type NextRequest, NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/db/collections';
+import { renewRoom } from '@/lib/poker/heartbeat';
 import type { Table } from '@/lib/poker/table';
 import { voiceRequest, type Signal } from '@/lib/poker/voice';
 
@@ -34,9 +35,10 @@ export async function POST(request: NextRequest) {
   if (!token) return new Response(null, {status: 403});
   const owner = createHash('sha256').update(token).digest('hex');
   const db = await getDatabase();
-  const table = await db.collection<Table>('poker_rooms').findOne(
+  const rooms = db.collection<Table>('poker_rooms');
+  const table = await rooms.findOne(
     {_id: id, expires: {$gt: new Date()}, 'seats.owner': owner},
-    {projection: {'seats.owner': 1, 'seats.name': 1}},
+    {projection: {'seats.owner': 1, 'seats.name': 1, expires:1}},
   );
   if (!table) return new Response(null, {status: 403});
   const calls = db.collection<Call>('poker_voice');
@@ -60,6 +62,7 @@ export async function POST(request: NextRequest) {
     if (!saved.matchedCount) return new Response(null, {status: 409});
   }
 
+  await renewRoom(rooms,id,owner,table.expires);
   const seats = new Map(table.seats.filter(s => s.owner && s.owner !== owner).map(s => [id + ':' + s.owner, s.name]));
   const others = await calls.find({_id: {$in: Array.from(seats.keys())}, expires: {$gt: new Date()}}).toArray();
   const peers = others.map(call => {
