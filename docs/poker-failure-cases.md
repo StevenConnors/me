@@ -1,5 +1,9 @@
 # Poker
 
+- A queued check calls a bet, a queued call or raise pays a changed price, or Check/Fold fails to check for free and fold facing a bet.
+- A queued move disappears on reload, is visible to another seat, invalidates the current player's turn, fires twice or survives cancellation, a street change or the hand ending.
+- A waiting player cannot choose an exact amount, controls overflow at 390 px, or a folded, all-in, away or discarding seat can preselect bets.
+
 - The dealer cannot choose Pineapple discard timing, the default skips its pre-bet discard or the after-flop game allows a discard before betting closes.
 - A folded seat blocks the discard round, a blind all-in skips it, the board changes on discard or a discarded card appears in showdown. A second run loses the shared flop.
 - On a phone the dealer's timing options push the deal button off screen, or flop action starts before every remaining player has two cards.

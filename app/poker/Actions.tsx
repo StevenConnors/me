@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Variant } from '@/lib/poker/engine';
+import type { Queued } from '@/lib/poker/schemas';
 import type { TableView } from '@/lib/poker/table';
 import type { Send } from './Poker';
 import s from './poker.module.css';
@@ -35,6 +36,38 @@ function Dealer({room, send, wait}: Props & { wait: number }) {
       </button>
     </>
   );
+}
+
+function PreActions({room, send, bounds}: Props & {bounds: NonNullable<TableView['preLimits']>}) {
+  const {min,max,call} = bounds;
+  const [total,setTotal] = useState(min);
+  const verb = call + room.seats[room.me].bet ? 'Raise to' : 'Bet';
+  const match = call ? 'Call ' + call : 'Check';
+  const fallback = call ? 'Fold' : 'Check/Fold';
+  const queue = (move: Queued | null) => send({kind:'queue', move, revision:room.queueRevision});
+  const pending = room.queued;
+  if (pending) {
+    let label = fallback;
+    if (pending.kind === 'call') label = match;
+    if (pending.kind === 'raise') label = verb + ' ' + pending.to;
+    return <>
+      <strong role="status">Queued · {label}</strong>
+      <button onClick={() => queue(null)}>Cancel</button>
+    </>;
+  }
+  return <>
+    <div className={s.range}>
+      <small>Pre-action</small>
+      {min > 0 && <input type="range" aria-label="Pre-bet size" min={min} max={max} value={total}
+        onChange={event => setTotal(Number(event.target.value))} />}
+    </div>
+    <div className={s.games}>
+      <button aria-label={'Queue ' + fallback.toLowerCase()} onClick={() => queue({kind:'checkFold'})}>{fallback}</button>
+      <button aria-label={'Queue ' + match.toLowerCase()} onClick={() => queue({kind:'call',amount:call})}>{match}</button>
+      {min > 0 && <button aria-label={'Queue ' + verb.toLowerCase() + ' ' + total}
+        onClick={() => queue({kind:'raise',to:total})}>{verb} {total}</button>}
+    </div>
+  </>;
 }
 
 function Bets({room, send}: Props) {
@@ -95,6 +128,8 @@ export function Actions({room, send, wait}: Props & {wait:number}) {
       return <Bets key={room.number + ':' + room.street + ':' + hero.bet} room={room} send={send} />;
     }
     if (!hero.playing) return <p>You’re in next hand</p>;
+    if (room.preLimits) return <PreActions key={[room.number,room.street,room.preLimits.min,room.preLimits.call].join(':')}
+      room={room} send={send} bounds={room.preLimits} />;
     return <p>{hero.folded ? 'You folded · ' : ''}{room.seats[room.actor].name} to act</p>;
   }
   if (ready < 2) return <>

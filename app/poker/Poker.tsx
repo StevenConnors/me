@@ -106,7 +106,10 @@ export default function Poker() {
     setOffline(false);
     setRoom(old => {
       if (!old || old.id !== next.id || old.version < next.version) return next;
-      if (old.version === next.version && old.chat.count < next.chat.count) return next;
+      if (old.version === next.version) {
+        if (old.queueRevision < next.queueRevision) return next;
+        if (old.queueRevision === next.queueRevision && old.chat.count < next.chat.count) return next;
+      }
       return old;
     });
   }, []);

@@ -8,6 +8,50 @@ function seated() {
   return table;
 }
 
+it('queues a call and raise privately without changing the active turn', () => {
+  const table = seated();
+  const cmd = {id:'table', version:0};
+  act(table, 0, {...cmd,kind:'deal',variant:'holdem'}, 1000);
+  const queue = {...cmd,kind:'queue',revision:0} as const;
+  expect(() => act(table, 0, {...queue,move:{kind:'checkFold'}}, 1100)).toThrow();
+  expect(() => act(table, 1, {...queue,move:{kind:'call',amount:0}}, 1100)).toThrow();
+  expect(() => act(table, 2, {...queue,move:{kind:'raise',to:300}}, 1100)).toThrow();
+  act(table, 1, {...queue,move:{kind:'call',amount:1}}, 1200);
+  act(table, 2, {...queue,move:{kind:'raise',to:10}}, 1300);
+  expect(() => act(table, 2, {...queue,move:null}, 1400)).toThrow();
+  expect(view(table, 0)).toMatchObject({queued:null, queueRevision:0, deadline:36000});
+  act(table, 0, {...cmd,kind:'call'}, 2000);
+  const result = view(table, 0);
+  expect(result.actor).toBe(0);
+  expect(result.seats.map(seat => seat.bet)).toEqual([2,2,10]);
+  expect(view(table, 1).queued).toBeNull();
+  expect(view(table, 2).queued).toBeNull();
+});
+
+it('cancels a capped call and a check on a raise, even if the call amount stays capped', () => {
+  const table = seated();
+  table.seats[1].stack = 2;
+  const cmd = {id:'table',version:0};
+  act(table, 0, {...cmd,kind:'deal',variant:'holdem'}, 1000);
+  const queue = {...cmd,kind:'queue',revision:0} as const;
+  act(table, 1, {...queue,move:{kind:'call',amount:1}}, 1100);
+  act(table, 2, {...queue,move:{kind:'call',amount:0}}, 1200);
+  act(table, 0, {...cmd,kind:'raise',to:6}, 1300);
+  expect(view(table, 1)).toMatchObject({actor:1, queued:null});
+  expect(view(table, 2).queued).toBeNull();
+});
+
+it('checks for free after a timeout and clears pre-actions before the next street', () => {
+  const table = seated();
+  const cmd = {id:'table',version:0};
+  act(table, 0, {...cmd,kind:'deal',variant:'holdem'}, 1000);
+  act(table, 0, {...cmd,kind:'call'}, 1100);
+  act(table, 2, {...cmd,kind:'queue',revision:0,move:{kind:'checkFold'}}, 1200);
+  tick(table,table.deadline);
+  expect(view(table, 2)).toMatchObject({actor:2,street:'flop',queued:null});
+  expect(view(table, 1).preLimits).toBeNull();
+});
+
 it('counts a short opening flop bet before two full raises', () => {
   const table = seated();
   table.seats[1].stack = 3;

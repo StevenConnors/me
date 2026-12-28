@@ -5,6 +5,12 @@ export const id = z.string().regex(/^[a-f0-9]{24}$/);
 const version = z.int().nonnegative();
 const variant = z.enum(['holdem', 'omaha', 'bomb', 'double', 'pineapple', 'pineappleFlop']);
 const profile = { name, avatar: z.int().min(0).max(5).optional() };
+const queued = z.discriminatedUnion('kind', [
+  z.object({kind:z.literal('checkFold')}),
+  z.object({kind:z.literal('call'), amount:z.int().nonnegative()}),
+  z.object({kind:z.literal('raise'), to:z.int().positive()}),
+]);
+export type Queued = z.infer<typeof queued>;
 
 export const requestSchema = z.discriminatedUnion('kind', [
   z.object({
@@ -19,6 +25,7 @@ export const requestSchema = z.discriminatedUnion('kind', [
   }),
   z.object({ kind: z.enum(['bot', 'remove', 'leave', 'return', 'rebuy', 'call', 'fold']), id, version }),
   z.object({ kind: z.literal('deal'), variant, id, version }),
+  z.object({ kind: z.literal('queue'), move: queued.nullable(), revision: version, id, version }),
   z.object({ kind: z.literal('run'), twice: z.boolean(), handNumber: z.int().positive(), id, version }),
   z.object({ kind: z.literal('show'), id, version, index: z.int().min(0).max(3).optional() }),
   z.object({ kind: z.literal('requestShow'), id, version, handNumber: z.int().positive(), target: z.int().min(0).max(5) }),
