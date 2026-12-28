@@ -7,6 +7,8 @@ import { requestSchema, type Command } from '@/lib/poker/schemas';
 import { act, freshTable, join, TableError, tick, view, type Table } from '@/lib/poker/table';
 
 const day = 86_400_000;
+const reconnectWindow = 5 * 60_000;
+const heartbeatInterval = 10_000;
 let ttl: Promise<string> | undefined;
 
 async function execute(command: Command, id: string, owner: string) {
@@ -17,7 +19,7 @@ async function execute(command: Command, id: string, owner: string) {
   });
   await ttl;
   const now = Date.now();
-  const expires = new Date(now + day);
+  const expires = new Date(now + reconnectWindow);
   if (command.kind === 'create') {
     const table = freshTable(id, command.buyIn, command.levelMinutes);
     join(table, owner, command.name, command.avatar);
@@ -39,7 +41,22 @@ async function execute(command: Command, id: string, owner: string) {
   for (let attempt = 0; attempt < 4; attempt++) {
     const table = await rooms.findOne(filter, {projection});
     if (!table) throw new TableError('This invitation has expired.', 404);
+    // Reject old empty rooms created before final departures deleted the room.
+    if (!table.seats.some(seat => seat.owner)) {
+      await rooms.deleteOne({_id:id,version:table.version});
+      throw new TableError('This invitation has expired.', 404);
+    }
     const me = table.seats.findIndex(s => s.owner === owner);
+    if (command.kind === 'read' && me < 0) return view(table, me);
+    // Only seated humans renew a room. Coalesce the table's frequent polls,
+    // and move legacy day-long expiries onto the reconnect window.
+    const extension = expires.getTime() - table.expires.getTime();
+    if (me >= 0 && (extension >= heartbeatInterval || extension < -heartbeatInterval)) {
+      await rooms.updateOne(
+        {_id:id, expires:table.expires, 'seats.owner':owner},
+        {$set:{expires}},
+      );
+    }
     if (command.kind === 'chat') {
       const sender = table.seats[me];
       if (!sender) throw new TableError('Join the table first.', 403);
@@ -69,9 +86,14 @@ async function execute(command: Command, id: string, owner: string) {
     // Setting a private pre-action must not invalidate the active player's bet.
     const previous = table.version;
     if (expired || command.kind !== 'queue') table.version++;
-    table.expires = expires;
+    if (!table.seats.some(seat => seat.owner)) {
+      const deleted = await rooms.deleteOne({_id:id,version:previous,queueRevision});
+      if (!deleted.deletedCount) continue;
+      return view(table,-1);
+    }
     // Betting and chat have independent revisions. Preserve messages sent during a move.
-    const { _id, chat: _chat, ...game } = table;
+    const { _id, chat: _chat, expires: _expires, ...game } = table;
+    if (command.kind === 'join' && !expired) Object.assign(game,{expires});
     // Archive in the same write as settlement, including later voluntary or voted reveals.
     const archive = table.hand?.street === 'done' && table.actions
       ? completedHand(table, table.hand, table.actions) : null;
