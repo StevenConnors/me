@@ -10,12 +10,12 @@ test('players can revisit completed hands without exposing hidden cards', async 
     await page.setViewportSize({width:390,height:844});
     const {id} = await (await page.request.post('/api/poker',{data:{kind:'create',name:'Aya'}})).json();
     let state = await (await ken.request.post('/api/poker',{data:{kind:'join',id,name:'Ken'}})).json();
-    async function move(seat: 'Aya' | 'Ken', kind: string, params: object = {}) {
+    const move = async (seat: 'Aya' | 'Ken', kind: string, params: object = {}) => {
       const api = seat === 'Ken' ? ken.request : page.request;
       const res = await api.post('/api/poker',{data:{kind,id,version:state.version,...params}});
       expect(res.ok()).toBe(true);
       state = await res.json();
-    }
+    };
     await move('Aya','deal',{variant:'holdem'});
     await move('Aya','raise',{to:6});
     await move('Ken','call');
