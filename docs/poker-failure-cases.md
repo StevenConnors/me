@@ -1,5 +1,9 @@
 # Poker
 
+- Someone other than the first live player in showdown order can peel a river. A stale tap settles twice, interrupts the run vote or reveals a later hand.
+- A turn shove skips the peel. A missing player or bot stalls the hand. The river, payouts or private cards reach a seat before the peel or timeout.
+- On a phone the face-down card cannot be tapped or dragged, one board is skipped, or waiting seats lose the equity display.
+
 - The player who raised to 50 goes offline before the call. Their seat loses the amount everyone still has to match.
 
 - A player leaves and the other seats silently move. Rapid exits lose names, a reload repeats an old exit, or a visitor sees departure history.

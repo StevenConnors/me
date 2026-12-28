@@ -136,7 +136,12 @@ export function Actions({room, send, wait}: Props & {wait:number}) {
       <button className={s.gold} onClick={() => send({kind:'rebuy'})}>Rebuy · {room.buyIn} BB</button>}
   </>;
   if (room.runout) {
-    const {agreed, total, canVote} = room.runout;
+    const {agreed, total, canVote, peeler} = room.runout;
+    if (peeler != null) return <>
+      <strong>{peeler === room.me ? 'Lift the card or tap to peel' : room.seats[peeler].name + ' can peel'}</strong>
+      <small>{room.boards.length > 1 ? 'Both rivers reveal' : 'River reveals'} automatically when time runs out</small>
+      {peeler === room.me && <button className={s.gold} onClick={() => send({kind:'peel'})}>Peel river</button>}
+    </>;
     return <>
       <strong>{agreed === null ? (room.boards.length > 1 ? 'Two boards' : 'All-in')
         : agreed + ' of ' + total + ' agreed to run twice'}</strong>

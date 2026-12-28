@@ -107,11 +107,25 @@ function useRunout(latest: TableView) {
   const boards = latest.boards.map((board,index) =>
     board.map((card,i) => i < before || index * count + i - before < turned ? card : ''));
   const room = {...shown, boards, chat:latest.chat, deadline:0,
-    runout:{...shown.runout,canVote:false,agreed:null}};
+    runout:{...shown.runout,canVote:false,agreed:null,peeler:null}};
   return {room,street};
 }
 
-function Center({room, invite, dealing}: {room:TableView; invite:()=>void; dealing:string | null}) {
+function RiverBack({board, send}: {board:number; send:Send}) {
+  return <button type="button" className={s.peel} aria-label={'Peel board ' + board}
+    onPointerDown={event => event.currentTarget.setPointerCapture(event.pointerId)}
+    onPointerMove={event => {
+      const card = event.currentTarget;
+      if (!card.hasPointerCapture(event.pointerId)) return;
+      const bounds = card.getBoundingClientRect();
+      const lifted = Math.min(.85, Math.max(.2, (bounds.bottom - event.clientY) / bounds.height));
+      card.style.setProperty('--fold', lifted * 100 + '%');
+    }}
+    onLostPointerCapture={event => event.currentTarget.style.removeProperty('--fold')}
+    onClick={() => send({kind:'peel'})} />;
+}
+
+function Center({room, send, invite, dealing}: Props & {invite:()=>void; dealing:string | null}) {
   if (room.street === 'waiting') {
     return <div className={s.center}>
       <Logo />
@@ -128,8 +142,15 @@ function Center({room, invite, dealing}: {room:TableView; invite:()=>void; deali
     </div>
     {room.boards.map((board, index) =>
       <div key={index} className={s.board} data-dealing={Boolean(dealing)} aria-label={'Board ' + (index + 1)}>
-        {Array.from({length:5}, (_, i) => i < board.length
-          ? <Card key={board[i] || 'back' + i} card={board[i]} flip={Boolean(dealing)} /> : <span key={i} className={s.slot} />)}
+        {Array.from({length:5}, (_, i) => {
+          if (i < board.length) return <Card key={board[i] || 'back' + i} card={board[i]} flip={Boolean(dealing)} />;
+          if (i === 4 && room.runout?.peeler != null) {
+            return room.runout.peeler === room.me
+              ? <RiverBack key={i} board={index + 1} send={send} />
+              : <Card key={i} card="" />;
+          }
+          return <span key={i} className={s.slot} />;
+        })}
       </div>)}
     {done && <div className={s.awards} role="status">
       {room.awards.map((award, i) => <div key={i}>
@@ -301,7 +322,7 @@ export function Game({room:latest, send, clockOffset, postMessage, paused}: Prop
       <div className={s.stage}>
         <Felt won={won} />
         <Opponents room={room} />
-        <Center room={room} invite={invite} dealing={dealing} />
+        <Center room={room} send={send} invite={invite} dealing={dealing} />
         <Hero room={room} send={send} />
         {history && <History room={room} close={() => setHistory(false)} />}
         {room.threeBet && room.threeBet.version > initialVersion && now - room.threeBet.at < 6000 &&

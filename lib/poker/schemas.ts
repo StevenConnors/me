@@ -27,7 +27,7 @@ export const requestSchema = z.discriminatedUnion('kind', [
     kind: z.literal('chat'), id, messageId: z.uuid(),
     text: z.string().trim().min(1).max(240).regex(new RegExp('^[^\\p{Cc}]+$', 'u')),
   }),
-  z.object({ kind: z.enum(['bot', 'remove', 'leave', 'return', 'rebuy', 'call', 'fold']), id, version }),
+  z.object({ kind: z.enum(['bot', 'remove', 'leave', 'return', 'rebuy', 'call', 'fold', 'peel']), id, version }),
   z.object({ kind: z.literal('deal'), variant, id, version }),
   z.object({ kind: z.literal('queue'), move: queued.nullable(), revision: version, id, version }),
   z.object({ kind: z.literal('run'), twice: z.boolean(), handNumber: z.int().positive(), id, version }),

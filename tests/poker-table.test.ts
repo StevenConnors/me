@@ -8,6 +8,27 @@ function seated() {
   return table;
 }
 
+it('keeps a turn shove private through the vote and automatically deals if the first player skips the peel', () => {
+  const table = seated();
+  const cmd = {id:'table',version:0};
+  act(table, 0, {...cmd,kind:'deal',variant:'holdem'}, 0);
+  for (const seat of [0,1,2,1,2,0]) act(table,seat,{...cmd,kind:'call'},1000);
+  act(table,1,{...cmd,kind:'raise',to:198},2000);
+  act(table,2,{...cmd,kind:'fold'},3000);
+  act(table,0,{...cmd,kind:'call'},4000);
+  const peel = {...cmd,kind:'peel'} as const;
+  expect(() => act(table,1,peel,5000)).toThrow();
+  tick(table,table.deadline);
+  expect(view(table,0).runout?.peeler).toBe(1);
+  expect(view(table,-1).runout?.peeler).toBeNull();
+  expect(view(table,0).boards[0]).toHaveLength(4);
+  expect(tick(table,table.deadline - 1)).toBe(false);
+  expect(tick(table,table.deadline)).toBe(true);
+  expect(view(table,0).boards[0]).toHaveLength(5);
+  expect(view(table,0).showdown).toBe(true);
+  expect(() => act(table,1,peel,table.deadline)).toThrow();
+});
+
 it('queues a call and raise privately without changing the active turn', () => {
   const table = seated();
   const cmd = {id:'table', version:0};
