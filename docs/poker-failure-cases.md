@@ -1,5 +1,9 @@
 # Poker
 
+- Show requests expose a card during play, after an exact tie, or when the same seat votes twice. Late joiners, bots or self-votes change the result.
+- Concurrent votes overwrite each other, target the wrong seat, or carry over to a later hand. A partial reveal leaks the second card early.
+- The request buttons cover the next deal or clip at phone widths. The final vote fails to show the full hand to everyone.
+
 - A raise over the blind, a call or a fourth bet triggers the burst. A real third bet fails to show “3bet” at every seat, repeats on polling, obscures controls, or animates despite reduced motion.
 
 - Voice captures a microphone before opt-in, keeps it open on exit or makes betting depend on microphone permission.

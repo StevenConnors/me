@@ -100,6 +100,20 @@ function Center({room, invite}: {room:TableView; invite:()=>void}) {
   </div>;
 }
 
+function ShowRequests({room, send}: Props) {
+  if (!room.seats.some(seat => seat.showVote)) return null;
+  return <div className={s.requests} role="group" aria-label="Request a show">
+    <span>Show?</span>
+    {room.seats.map(({name, showVote}, target) => showVote &&
+      <button key={name} disabled={showVote.requested}
+        aria-label={'Request ' + name + ' to show, ' + showVote.count + ' of ' + showVote.needed}
+        onClick={() => send({kind:'requestShow', handNumber:room.number, target})}>
+        <span>{name}</span>
+        <b>{showVote.count}/{showVote.needed}</b>
+      </button>)}
+  </div>;
+}
+
 function Objection({event}: {event: NonNullable<TableView['threeBet']>}) {
   const [visible, setVisible] = useState(true);
   useEffect(() => {
@@ -234,6 +248,7 @@ export function Game({room, send, clockOffset, postMessage}: Props & {clockOffse
         {turn && <div aria-hidden="true" className={s.clock}>
           <div style={{transform: 'scaleX(' + turnFraction + ')'}} />
         </div>}
+        {room.street === 'done' && <ShowRequests room={room} send={send} />}
         <Actions room={room} send={send} wait={wait} />
       </div>
     </div>

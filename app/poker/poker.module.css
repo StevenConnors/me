@@ -478,6 +478,25 @@
 }
 .shell[aria-busy=true] .controls { cursor: progress; }
 .controls > .gold { width: 100%; }
+.requests {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--ice);
+}
+.requests button {
+  flex: 1;
+  min-width: 0;
+  max-width: 150px;
+  padding: 5px 2px;
+  min-height: 42px;
+  color: white;
+}
+.requests button span { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.requests button b { color: var(--yellow); }
+.requests button:disabled { border-color: var(--ice); background: #125466; }
 .games, .bets { display: flex; gap: 5px; }
 .games button, .bets button { flex: 1; padding: 5px 2px; line-height: 1; }
 .games button { min-height: 44px; font-size: clamp(11px,3vw,14px); }
