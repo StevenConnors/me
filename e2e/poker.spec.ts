@@ -1,0 +1,120 @@
+import { test, expect } from '@playwright/test';
+
+test('tournament players see all-in odds and agree to run twice', async ({page, browser}) => {
+  test.setTimeout(75_000);
+  const friend = await browser.newPage({viewport:{width:390, height:844}});
+  const errors: string[] = [];
+  try {
+    for (const player of [page, friend]) {
+      player.on('pageerror', error => errors.push(error.message));
+      player.on('console', message => {
+        if (message.type() === 'error') errors.push(message.text());
+      });
+    }
+    await page.setViewportSize({width:390, height:844});
+    await page.goto('/poker');
+    await page.getByLabel('Your name').fill('June');
+    await page.getByRole('button', {name:'Tournament'}).click({timeout:5000});
+    await expect(page.getByLabel('Buy-in')).toHaveValue('200');
+    await page.getByLabel('Blinds double').selectOption('5');
+    await page.getByRole('button', {name:'Create table'}).click();
+    await expect(page).toHaveURL(/poker\?room=/, {timeout:20000});
+    await friend.goto(page.url());
+    await friend.getByLabel('Your name').fill('Rei');
+    await friend.getByRole('button', {name:'Join table'}).click();
+    await page.getByRole('button', {name:/Deal hand/}).click();
+    await page.getByRole('button', {name:'All-in', exact:true}).click();
+    await page.getByRole('button', {name:'All-in 400'}).click();
+    await friend.getByRole('button', {name:'Call 398'}).click();
+    await expect(page.getByText(/\d+\.\d%/)).toHaveCount(2);
+    await test.info().attach('e2e-fixture-all-in.png', {body:await page.screenshot(), contentType:'image/png'});
+    await page.getByRole('button', {name:'Run it twice'}).click();
+    await expect(friend.getByText(/1 of 2/)).toBeVisible();
+    await friend.getByRole('button', {name:'Run it twice'}).click();
+    await expect(page.getByLabel('Board 2')).toBeVisible();
+    await expect(friend.getByText('Showdown', {exact:true})).toBeVisible({timeout:20000});
+    await expect(page.getByRole('button', {name:/Rebuy/})).toHaveCount(0);
+    const width = await page.evaluate(() => document.documentElement.scrollWidth);
+    await test.info().attach('e2e-fixture-tournament.json', {body:JSON.stringify({width, errors}), contentType:'application/json'});
+    expect(width).toBeLessThanOrEqual(390);
+    expect(errors).toEqual([]);
+  } finally {
+    await friend.close();
+  }
+});
+
+test('friends play a hand and pass the button on mobile', async ({ page, browser }) => {
+  test.setTimeout(90_000);
+  const friend = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const errors: string[] = [];
+  for (const player of [page, friend]) {
+    player.on('pageerror', error => errors.push(error.message));
+    player.on('console', message => {
+      if (message.type() === 'error') errors.push(message.text());
+    });
+  }
+  try {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/poker');
+    const name = page.getByLabel('Your name');
+    await expect(name).toBeVisible({ timeout: 30000 });
+    await expect(page.getByRole('heading', {name:/Nakano Poker/i})).toBeInViewport();
+    await page.evaluate(() => document.fonts.ready);
+    await test.info().attach('e2e-fixture-lobby.png', {body: await page.screenshot(), contentType:'image/png'});
+    await name.fill('June');
+    await name.press('Enter');
+    await expect(page).toHaveURL(/poker\?room=/, {timeout: 20000});
+    await friend.goto(page.url());
+    await friend.getByLabel('Your name').fill('Rei');
+    await friend.getByRole('button', {name: 'Join table'}).click();
+    await expect(page.getByText('Rei', {exact: true})).toBeVisible();
+    await page.getByRole('button', {name: /Deal hand/}).click();
+    await page.reload();
+    await page.getByRole('button', { name: /^Call/ }).click();
+    await friend.getByRole('button', { name: 'Check', exact: true }).click();
+    for (let street = 0; street < 3; street++) {
+      for (const player of [friend, page]) {
+        await player.getByRole('button', { name: 'Check', exact: true }).click();
+      }
+    }
+    await expect(page.getByText('Showdown', {exact:true})).toBeVisible();
+    await test.info().attach('e2e-fixture-showdown.png', {body: await page.screenshot({animations:'disabled'}), contentType:'image/png'});
+    await friend.getByRole('button', {name: /Double board/i}).click();
+    await friend.getByRole('button', {name: /Deal hand/}).click();
+    await expect(page.getByLabel('Board 2')).toBeVisible();
+    const width = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(width).toBeLessThanOrEqual(390);
+    await expect(page.getByRole('button', {name: 'Check', exact:true})).toBeInViewport();
+    await test.info().attach('e2e-fixture-double-board.png', {body: await page.screenshot({animations:'disabled'}), contentType:'image/png'});
+    await page.getByRole('button', {name:'Fold', exact:true}).click();
+    const one = page.getByRole('button', {name: /^Show [2-9TJQKA][cdhs]$/}).first();
+    const label = await one.getAttribute('aria-label');
+    await one.click();
+    await expect(friend.getByLabel(label?.slice(5) ?? '', {exact:true})).toBeVisible();
+    await expect(page.getByText('Shown', {exact:true})).toHaveCount(1);
+    await page.getByRole('button', {name:'Show all'}).click();
+    await expect(page.getByText('Shown', {exact:true})).toHaveCount(2);
+    await test.info().attach('e2e-fixture-poker.json', {body: JSON.stringify({width, errors}), contentType:'application/json'});
+    expect(errors).toEqual([]);
+  } finally {
+    await friend.close();
+  }
+});
+
+test('six seats can play Pineapple and discard on a compact phone', async ({page}) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({width: 375, height: 667});
+  await page.goto('/poker');
+  await page.getByLabel('Your name').fill('Satoshi');
+  await page.getByRole('button', {name: 'Create table'}).click();
+  await page.getByRole('button', {name: '+ Add bot'}).click();
+  for (let i = 0; i < 4; i++) await page.getByRole('button', {name: '+ Bot'}).click();
+  await expect(page.getByText('6 / 6 seated', {exact:false})).toBeVisible();
+  await page.getByRole('button', {name: 'Pineapple'}).click();
+  await page.getByRole('button', {name: /Deal hand/}).click();
+  const choices = page.getByRole('button', {name: /^Discard /});
+  await expect(choices).toHaveCount(3, {timeout:25000});
+  await test.info().attach('e2e-fixture-pineapple.png', {body: await page.screenshot({animations:'disabled'}), contentType:'image/png'});
+  await choices.first().click();
+  await expect(page.getByLabel('Your cards').getByRole('button')).toHaveCount(2);
+});
