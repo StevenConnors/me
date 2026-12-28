@@ -1,5 +1,7 @@
 # Poker
 
+- The player who raised to 50 goes offline before the call. Their seat loses the amount everyone still has to match.
+
 - A player leaves and the other seats silently move. Rapid exits lose names, a reload repeats an old exit, or a visitor sees departure history.
 - A temporary disconnect looks like a departure, stays invisible, or fails to clear when polling resumes. The notice covers actions or overflows at 360 or 390 px.
 

@@ -27,7 +27,7 @@ function Player({room, index}: {room: TableView; index:number}) {
         {seat.equity !== null ? <strong className={s.odds}>{seat.equity.toFixed(1)}%</strong> :
           <strong>{seat.stack} <small>· {Number((seat.stack / room.bigBlind).toFixed(1))} BB</small></strong>}
       </div>
-      {text && <span className={s.status}>{text}{!absent && live && seat.bet > 0 ? ' ' + seat.bet : ''}</span>}
+      {text && <span className={s.status}>{text}{live && seat.bet > 0 && (absent ? ' · ' : ' ') + seat.bet}</span>}
       {seat.bot && <span className={s.bot}>BOT</span>}
     </div>
   );

@@ -1,5 +1,23 @@
 import { expect, test } from '@playwright/test';
 
+test('an offline raiser keeps their live bet visible', async ({page,request}) => {
+  const errors:string[] = [];
+  page.on('pageerror',error => errors.push(error.message));
+  page.on('console',msg => { if (msg.type() === 'error') errors.push(msg.text()); });
+  await page.setViewportSize({width:360,height:640});
+  const {id} = await (await request.post('/api/poker',{data:{kind:'create',name:'Ren'}})).json();
+  const join = await page.request.post('/api/poker',{data:{kind:'join',name:'Aya',id}});
+  const deal = await request.post('/api/poker',{data:{kind:'deal',variant:'holdem',version:(await join.json()).version,id}});
+  const raise = await request.post('/api/poker',{data:{kind:'raise',to:50,version:(await deal.json()).version,id}});
+  expect(raise.ok()).toBe(true);
+  await page.goto('/poker?room=' + id);
+  await expect(page.getByRole('button',{name:'Call 48'})).toBeEnabled();
+  await expect(page.getByText(/^Offline/)).toBeVisible({timeout:22000});
+  await expect(page.getByText(/^Offline/)).toContainText('50');
+  await test.info().attach('e2e-fixture-offline-bet.png',{body:await page.screenshot(),contentType:'image/png'});
+  expect(errors).toEqual([]);
+});
+
 test('a seat goes offline, returns, then leaves by name', async ({page,request,browser}) => {
   test.setTimeout(55_000);
   const errors:string[] = [];
