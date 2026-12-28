@@ -55,10 +55,6 @@ export function Chat({room, open, toggle, postMessage}: Props) {
     {open && <section className={s.chat} aria-label="Table chat" onKeyDown={event => {
       if (event.key === 'Escape') toggle();
     }}>
-      <div className={s.chatTitle}>
-        <strong>Table chat</strong>
-        <button onClick={toggle} aria-label="Close chat">×</button>
-      </div>
       <div className={s.messages} role="log" ref={log} aria-label="Messages">
         {!messages.length && <p>Say hello to the table</p>}
         {messages.map(message => <div className={s.message} key={message.id}>
@@ -81,6 +77,7 @@ export function Chat({room, open, toggle, postMessage}: Props) {
             retryId.current = null;
           }} />
         <button type="submit" disabled={sending || !draft.trim()}>{sending ? 'Sending…' : 'Send'}</button>
+        <button type="button" onClick={toggle} aria-label="Close chat">×</button>
       </form>
     </section>}
   </>;

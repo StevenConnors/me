@@ -31,6 +31,10 @@ test('table chat preserves a pending raise and stays private to seated players',
     await page.getByLabel('Message the table').fill('Thanks!');
     await page.getByLabel('Message the table').press('Enter');
     await expect(friend.getByRole('log')).toContainText('Thanks!');
+    const panel = friend.getByRole('region', {name: 'Table chat'});
+    const pot = friend.getByText('preflop', {exact: true}).locator('..');
+    expect(await panel.evaluate(el => el.getBoundingClientRect().bottom))
+      .toBeLessThanOrEqual(await pot.evaluate(el => el.getBoundingClientRect().top));
     await test.info().attach('e2e-fixture-chat.png', {body: await friend.screenshot(), contentType: 'image/png'});
     await expect(raise).toBeInViewport();
     expect(await raise.innerText()).toBe(amount);

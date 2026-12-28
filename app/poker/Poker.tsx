@@ -1,12 +1,16 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import type { Action, Command } from '@/lib/poker/schemas';
 import type { TableView } from '@/lib/poker/table';
 import { Avatar, Card } from './Cards';
-import { Game } from './Game';
 import s from './poker.module.css';
+
+const Game = dynamic(() => import('./Game').then(module => module.Game), {
+  loading: () => <div className={s.loading}>Opening table…</div>,
+});
 
 type Payload<T> = T extends Action ? Omit<T, 'version' | 'id'> : T;
 export type Send = (action: Payload<Action>) => void;
