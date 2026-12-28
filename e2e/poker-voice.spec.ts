@@ -75,6 +75,44 @@ test('two seats exchange audio, mute and leave independently of the hand', async
   }
 });
 
+test('reconnecting one peer keeps the other audio stream live', async ({baseURL}) => {
+  test.setTimeout(60000);
+  const browser = await chromium.launch({args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream']});
+  try {
+    const pages = await Promise.all(['A','B','C'].map(() => browser.newPage({baseURL, permissions:['microphone']})));
+    const [host, second, third] = pages;
+    await host.addInitScript(() => {
+      const connections: RTCPeerConnection[] = [];
+      window.RTCPeerConnection = class extends RTCPeerConnection {
+        constructor(config?: RTCConfiguration) {
+          super(config);
+          connections.push(this);
+        }
+      };
+      window.addEventListener('drop-third', () => connections[1].close());
+    });
+    const {id} = await (await host.request.post('/api/poker', {data:{kind:'create', name:'Aya'}})).json();
+    for (const [seat, name] of [[second, 'Ren'], [third, 'Kai']] as const) {
+      await seat.request.post('/api/poker', {data:{kind:'join', name, id}});
+    }
+    await Promise.all(pages.map(p => p.goto('/poker?room=' + id)));
+    const join = (p: Page) => p.getByRole('button', {name:'Join voice'}).click();
+    const mic = host.getByRole('button', {name:'Mute microphone', exact:true});
+    await Promise.all([join(host),join(second)]);
+    await expect(mic).toHaveText(/2/, {timeout:18000});
+    const original = await host.getByLabel('Ren', {exact:true}).elementHandle();
+    await join(third);
+    await expect(mic).toHaveText(/3/, {timeout:18000});
+    await host.evaluate(() => window.dispatchEvent(new Event('drop-third')));
+    await expect(mic).toHaveText(/…/);
+    await expect(mic).toHaveText(/3/, {timeout:18000});
+    expect(await original?.evaluate(el => el.isConnected)).toBe(true);
+    await expect.poll(() => audible(host)).toBe(true);
+  } finally {
+    await browser.close();
+  }
+});
+
 test('a new voice tab replaces only its own seat and offers reach only their addressee', async ({page, browser}) => {
   const endpoint = '/api/poker/voice';
   const {id} = await (await page.request.post('/api/poker', {data: {kind:'create', name:'May'}})).json();
@@ -90,7 +128,7 @@ test('a new voice tab replaces only its own seat and offers reach only their add
     const {me} = await (await second.request.post(endpoint, {data:{...receiver, kind:'join'}})).json();
     await third.request.post(endpoint, {data:{...other, kind:'join'}});
     await page.request.post(endpoint, {data:{id, session, kind:'join'}});
-    const signals = [{to:me, description:{type:'offer', sdp:'private-offer'}}];
+    const signals = [{to:me, description:{type:'offer', sdp:'private-offer', generation:0}}];
     await page.request.post(endpoint, {data:{kind:'sync', id, session, received:[], signals}});
     const sent = await second.request.post(endpoint, {data:{...receiver, kind:'sync', received:[]}});
     expect(await sent.text()).toContain('private-offer');

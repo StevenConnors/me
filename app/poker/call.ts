@@ -2,6 +2,7 @@ import { voiceResponse, type Signal, type VoiceState } from '@/lib/poker/voice';
 
 type Link = {
   pc: RTCPeerConnection;
+  generation: number;
   local?: Signal;
 };
 
@@ -27,7 +28,7 @@ async function describePeer(link: Link, changed: () => void) {
   }
   const description = pc.localDescription;
   if (description && (description.type === 'offer' || description.type === 'answer')) {
-    link.local = {type: description.type, sdp: description.sdp};
+    link.local = {type: description.type, sdp: description.sdp, generation:link.generation};
     changed();
   }
 }
@@ -39,7 +40,7 @@ export function startCall(id: string, stream: MediaStream, update: (status: Call
   const links = new Map<string, Link>();
   const listeners = new Map<string, Listener>();
   const iceServers: RTCIceServer[] = [{urls: 'stun:stun.l.google.com:19302'}];
-  let session = crypto.randomUUID();
+  const session = crypto.randomUUID();
   let stopped = false;
   let joining = true;
   let dirty = false;
@@ -73,9 +74,9 @@ export function startCall(id: string, stream: MediaStream, update: (status: Call
   }
   function leave() { stop(); }
 
-  function connect(other: VoiceState['peers'][number], offer: boolean) {
+  function connect(other: VoiceState['peers'][number], offer: boolean, generation: number) {
     const pc = new RTCPeerConnection({iceServers});
-    const link: Link = {pc};
+    const link: Link = {pc, generation};
     links.set(other.id, link);
     pc.addTrack(stream.getAudioTracks()[0], stream);
     pc.ontrack = event => {
@@ -85,6 +86,10 @@ export function startCall(id: string, stream: MediaStream, update: (status: Call
     };
     pc.onconnectionstatechange = report;
     if (offer) void describePeer(link, changed).catch(() => pc.close());
+    else if (generation > 0) {
+      link.local = {type:'restart', sdp:'', generation};
+      changed();
+    }
     return link;
   }
   function changed() { dirty = true; }
@@ -97,19 +102,18 @@ export function startCall(id: string, stream: MediaStream, update: (status: Call
     for (const peer of state.peers) {
       if (stopped) return;
       const offer = state.me < peer.id;
-      const link = links.get(peer.id) ?? connect(peer, offer);
+      // Both ends advance the same pair's generation, even on simultaneous retries.
+      const previous = links.get(peer.id);
+      const failed = previous?.pc.connectionState === 'failed' || previous?.pc.connectionState === 'closed';
+      const remote = peer.description;
+      const generation = Math.max((previous?.generation ?? 0) + Number(failed), remote?.generation ?? 0);
+      if (previous && generation > previous.generation) drop(peer.id);
+      const link = links.get(peer.id) ?? connect(peer, offer, generation);
       const {pc} = link;
-      if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
-        // A new session invalidates both ends' cached descriptions after a network change.
-        links.forEach((_, key) => drop(key));
-        session = crypto.randomUUID();
-        joining = true;
-        return;
-      }
-      if (!peer.description || pc.remoteDescription) continue;
-      if (peer.description.type !== (offer ? 'answer' : 'offer')) continue;
+      if (!remote || remote.generation !== generation || pc.remoteDescription) continue;
+      if (remote.type !== (offer ? 'answer' : 'offer')) continue;
       try {
-        await pc.setRemoteDescription(peer.description);
+        await pc.setRemoteDescription({type:remote.type, sdp:remote.sdp});
         if (!offer) void describePeer(link, changed).catch(() => pc.close());
       } catch {
         pc.close();
@@ -119,7 +123,8 @@ export function startCall(id: string, stream: MediaStream, update: (status: Call
 
   async function poll() {
     const signals = Array.from(links).flatMap(([to, link]) => link.local ? [{to, description:link.local}] : []);
-    const received = Array.from(links).filter(([, link]) => link.pc.remoteDescription).map(([key]) => key);
+    const received = Array.from(links).flatMap(([from, link]) =>
+      link.pc.remoteDescription ? [{from, generation:link.generation}] : []);
     const command = joining ? {kind:'join'} : {kind:'sync', received, signals: dirty ? signals : undefined};
     dirty = false;
     try {

@@ -62,11 +62,13 @@ export async function POST(request: NextRequest) {
 
   const seats = new Map(table.seats.filter(s => s.owner && s.owner !== owner).map(s => [id + ':' + s.owner, s.name]));
   const others = await calls.find({_id: {$in: Array.from(seats.keys())}, expires: {$gt: new Date()}}).toArray();
-  const peers = others.map(call => ({
-    id: call.peer, name: seats.get(call._id),
-    description: command.kind === 'sync' && command.received.includes(call.peer)
-      ? undefined : call.signals.find(signal => signal.to === peer)?.description,
-  }));
+  const peers = others.map(call => {
+    const description = call.signals.find(signal => signal.to === peer)?.description;
+    const received = command.kind === 'sync' && command.received.some(
+      ack => ack.from === call.peer && ack.generation === description?.generation,
+    );
+    return {id: call.peer, name: seats.get(call._id), description: received ? undefined : description};
+  });
   return NextResponse.json({me: peer, peers, relay: command.kind === 'join' ? relay(peer) : undefined},
     {headers: {'Cache-Control': 'private, no-store'}});
 }
