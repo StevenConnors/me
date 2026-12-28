@@ -20,7 +20,10 @@ async function describePeer(link: Link, changed: () => void) {
         pc.onicegatheringstatechange = null;
         resolve();
       };
-      const timer = setTimeout(done, 3000);
+      // A TURN candidate may be the only viable path. Wait for the browser to
+      // finish gathering when a relay is configured, even on slow networks.
+      const relay = pc.getConfiguration().iceServers?.some(server => server.credential);
+      const timer = relay ? undefined : setTimeout(done, 3000);
       pc.onicegatheringstatechange = () => {
         if (pc.iceGatheringState === 'complete') done();
       };
