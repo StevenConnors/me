@@ -10,6 +10,8 @@ it.each(['raise fifty', 'Raise to $50.', 'raise 50 dollars', 'raise $50.00', 'be
 );
 
 it('uses the whole amount and respects check and pot-limit restrictions', () => {
+  expect(spokenBet('raise a hundred', facingBet)).toEqual({kind:'raise', to:100});
+  expect(spokenBet('raise a hundred and fifty', facingBet)).toEqual({kind:'raise', to:150});
   expect(spokenBet('raise one hundred and twenty-five', facingBet)).toEqual({kind:'raise', to:125});
   expect(spokenBet('check', {...facingBet, call:0})).toEqual({kind:'call'});
   expect(spokenBet('raise ten', {...facingBet, max:6})).toBeTypeOf('string');

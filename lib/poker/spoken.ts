@@ -12,7 +12,7 @@ function spokenAmount(text: string): number {
   let total = 0;
   for (const scale of ['thousand','hundred']) {
     if (words[1] !== scale) continue;
-    const digit = units.indexOf(words[0]) + 1;
+    const digit = words[0] === 'a' ? 1 : units.indexOf(words[0]) + 1;
     if (!digit) return 0;
     total += digit * (scale === 'thousand' ? 1000 : 100);
     words.splice(0, 2);
