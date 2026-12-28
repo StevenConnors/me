@@ -520,6 +520,47 @@
 @media (max-width: 355px) {
   .game header .brand::before { display: none; }
 }
+.objection {
+  position: absolute;
+  inset: 27% 0 auto;
+  z-index: 5;
+  pointer-events: none;
+  transform: rotate(-7deg);
+  animation: slam 1.6s both;
+  filter: drop-shadow(0 6px #050e38) drop-shadow(0 0 12px #20dfffaa);
+}
+.objection::before {
+  content: "";
+  position: absolute;
+  inset: -32% 0 -26%;
+  z-index: -1;
+  background: radial-gradient(ellipse, #fff8d0 33%, #ffc23c 58%, #ff6440 72%);
+  clip-path: polygon(0 22%,25% 32%,16% 3%,39% 26%,44% 4%,54% 20%,73% 0,70% 23%,100% 5%,86% 38%,100% 46%,85% 54%,98% 76%,72% 68%,78% 98%,58% 77%,44% 99%,38% 74%,11% 92%,21% 64%,0 74%,12% 52%);
+}
+.objection strong {
+  display: block;
+  font: 1000 min(14vw,76px)/1.2 "Hiragino Kaku Gothic ProN", sans-serif;
+  letter-spacing: -.08em;
+  color: #e01939;
+  -webkit-text-stroke: .085em #fff;
+  paint-order: stroke fill;
+  text-shadow: 3px 5px #270d3c;
+  transform: skewX(-10deg);
+}
+.objection span {
+  display: inline-block;
+  padding: 4px 12px;
+  background: #090e36;
+  color: var(--ice);
+  font-size: clamp(11px, 3.2vw, 16px);
+  border-bottom: 3px solid #ff3059;
+}
+@keyframes slam {
+  0% { transform: translateX(-60%) rotate(-14deg) scale(.45); opacity: 0; }
+  10% { transform: rotate(-5deg) scale(1.08); opacity: 1; }
+  16%, 80% { transform: rotate(-7deg); opacity: 1; }
+  100% { transform: translateY(-14%) rotate(-7deg); opacity: 0; }
+}
 @media (prefers-reduced-motion: reduce) {
   .scene * { animation: none; transition: none; }
 }

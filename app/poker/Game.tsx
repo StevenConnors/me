@@ -100,7 +100,21 @@ function Center({room, invite}: {room:TableView; invite:()=>void}) {
   </div>;
 }
 
+function Objection({event}: {event: NonNullable<TableView['threeBet']>}) {
+  const [visible, setVisible] = useState(true);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setVisible(false), 1600);
+    return () => window.clearTimeout(timer);
+  }, []);
+  if (!visible) return null;
+  return <div className={s.objection} role="status" aria-label="3-bet">
+    <strong lang="ja">異議あり！</strong>
+    <span>{event.name} · 3-BET TO {event.to}</span>
+  </div>;
+}
+
 export function Game({room, send, clockOffset, postMessage}: Props & {clockOffset: number; postMessage: PostMessage}) {
+  const [initialVersion] = useState(room.version);
   const [localTime, setLocalTime] = useState(Date.now);
   const now = localTime + clockOffset;
   const [copied, setCopied] = useState(false);
@@ -213,6 +227,8 @@ export function Game({room, send, clockOffset, postMessage}: Props & {clockOffse
         <Opponents room={room} />
         <Center room={room} invite={invite} />
         <Hero room={room} send={send} />
+        {room.threeBet && room.threeBet.version > initialVersion && now - room.threeBet.at < 6000 &&
+          <Objection key={room.threeBet.version} event={room.threeBet} />}
       </div>
       <div className={s.controls} data-turn={turn} data-urgent={turn && remaining <= 8}>
         {turn && <div aria-hidden="true" className={s.clock}>
