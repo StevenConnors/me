@@ -47,7 +47,7 @@ async function execute(command: Command, id: string, owner: string) {
     }
     const me = table.seats.findIndex(s => s.owner === owner);
     if (command.kind === 'read' && me < 0) return view(table, me);
-    if (me >= 0) await renewRoom(rooms,id,owner,table.expires);
+    if (me >= 0) await renewRoom(rooms,id,owner,table);
     if (command.kind === 'react') {
       if (me < 0) throw new TableError('Join the table first.',403);
       if (!table.chat?.messages.some(message => message.id === command.messageId)) {
@@ -100,8 +100,8 @@ async function execute(command: Command, id: string, owner: string) {
       return view(table,-1);
     }
     // Betting and chat have independent revisions. Preserve messages sent during a move.
-    const { _id, chat: _chat, expires: _expires, ...game } = table;
-    if (command.kind === 'join' && !expired) Object.assign(game,{expires});
+    const { _id, chat: _chat, expires: _expires, lastSeen: _lastSeen, ...game } = table;
+    if (command.kind === 'join' && !expired) Object.assign(game,{expires,['lastSeen.' + owner]:now});
     // Archive in the same write as settlement, including later voluntary or voted reveals.
     const archive = table.hand?.street === 'done' && table.actions
       ? completedHand(table, table.hand, table.actions) : null;
@@ -109,7 +109,10 @@ async function execute(command: Command, id: string, owner: string) {
       game.historyRange = {first:Math.max(table.historyRange?.first ?? table.number, table.number - 99),last:table.number};
     }
     const departed = previousSeats.find(seat => seat.owner && !table.seats.includes(seat))?.owner;
-    const cleanup = departed && table.chat ? { $unset:{['chat.messages.$[].votes.' + departed]:true as const} } : {};
+    const cleanup = departed ? { $unset:{
+      ['lastSeen.' + departed]:true as const,
+      ...(table.chat ? {['chat.messages.$[].votes.' + departed]:true as const} : {}),
+    } } : {};
     const noChat = departed && !table.chat ? {chat:{$exists:false}} : {};
     const updated = await rooms.findOneAndUpdate(
       { _id, version: previous, queueRevision, ...noChat },

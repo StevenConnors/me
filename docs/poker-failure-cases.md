@@ -1,5 +1,8 @@
 # Poker
 
+- A player leaves and the other seats silently move. Rapid exits lose names, a reload repeats an old exit, or a visitor sees departure history.
+- A temporary disconnect looks like a departure, stays invisible, or fails to clear when polling resumes. The notice covers actions or overflows at 360 or 390 px.
+
 - After an all-in, the turn or river lands without a face-down pause. Both runouts flip at once, a winner or payout appears early, or polling replays the reveal.
 - Ordinary betting, an already dealt flop and reduced-motion settings get the same animation as a new all-in card.
 

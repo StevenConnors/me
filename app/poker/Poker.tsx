@@ -110,6 +110,9 @@ export default function Poker() {
         if (old.queueRevision < next.queueRevision) return next;
         if (old.queueRevision === next.queueRevision &&
           (old.chat.count < next.chat.count || old.chat.revision < next.chat.revision)) return next;
+        if (old.queueRevision === next.queueRevision && old.chat.count === next.chat.count &&
+          old.chat.revision === next.chat.revision &&
+          next.seats.some((seat,i) => seat.offline !== old.seats[i].offline)) return next;
       }
       return old;
     });

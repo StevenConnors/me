@@ -15,10 +15,11 @@ function Player({room, index}: {room: TableView; index:number}) {
   const seat = room.seats[index];
   const win = room.awards.some(a => a.seat === index && a.label !== 'Uncalled');
   const live = room.actor >= 0;
-  const text = seat.observing ? 'Watching' : seat.away ? 'Away' : live && !seat.playing ? 'Next hand' : live && seat.action;
+  const absent = seat.offline ? 'Offline' : seat.away ? 'Away' : null;
+  const text = absent ?? (seat.observing ? 'Watching' : live && !seat.playing ? 'Next hand' : live && seat.action);
   return (
     <div className={s.player} data-active={room.actor === index} data-win={win}
-      data-fold={seat.folded && live}>
+      data-absent={Boolean(absent)} data-fold={seat.folded && live && !absent}>
       <Avatar index={seat.avatar} />
       {room.button === index && <span aria-label="Dealer" className={s.button}>D</span>}
       <div className={s.name}>
@@ -26,7 +27,7 @@ function Player({room, index}: {room: TableView; index:number}) {
         {seat.equity !== null ? <strong className={s.odds}>{seat.equity.toFixed(1)}%</strong> :
           <strong>{seat.stack} <small>· {Number((seat.stack / room.bigBlind).toFixed(1))} BB</small></strong>}
       </div>
-      {text && <span className={s.status}>{text}{live && seat.bet > 0 ? ' ' + seat.bet : ''}</span>}
+      {text && <span className={s.status}>{text}{!absent && live && seat.bet > 0 ? ' ' + seat.bet : ''}</span>}
       {seat.bot && <span className={s.bot}>BOT</span>}
     </div>
   );
@@ -173,6 +174,7 @@ export function Game({room:latest, send, clockOffset, postMessage, paused}: Prop
   const [initialVersion] = useState(room.version);
   const [localTime, setLocalTime] = useState(Date.now);
   const now = localTime + clockOffset;
+  const departures = room.departures.filter(event => event.version > initialVersion && now - event.at < 6500);
   const [copied, setCopied] = useState(false);
   const [menu, setMenu] = useState(false);
   const [history, setHistory] = useState(false);
@@ -285,6 +287,9 @@ export function Game({room:latest, send, clockOffset, postMessage, paused}: Prop
           {!wait && remaining > 0 && <span aria-hidden="true"> · {remaining}s</span>}</b>
       </div>
       <div className={s.rules}>
+        {departures.length > 0 && <div role="status" className={s.departure}>
+          {departures.map(event => event.name).join(', ')} left the table
+        </div>}
         {tournament && <span>Tournament · L{tournament.level}
           {room.champion === null && (nextLevel ? seconds > 0
             ? ' · ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2,'0')

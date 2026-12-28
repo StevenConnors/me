@@ -35,6 +35,8 @@ export type Table = {
     }[];
   };
   expires: Date;
+  lastSeen?: Record<string,number>;
+  departures?: {name:string; version:number; at:number}[];
   buyIn: number;
   seats: Seat[];
   button: number;
@@ -113,6 +115,10 @@ export function join(table: Table, owner: string | null, name: string, avatar?: 
   table.seats.push({
     name, owner, avatar: avatar ?? table.seats.length, stack: table.buyIn * 2, away: false, shown: [],
   });
+  if (owner) {
+    table.lastSeen ??= {};
+    table.lastSeen[owner] = Date.now();
+  }
   if (!running(table)) {
     table.button = nextButton(table, table.button);
     schedule(table, Date.now());
@@ -424,7 +430,9 @@ export function act(table: Table, me: number, action: Action, now: number) {
       if (table.revealUntil > now) throw new TableError('Players are showing cards.');
       const index = action.kind === 'leave' ? me : table.seats.findIndex(s => !s.owner || s.away);
       if (index < 0) throw new TableError('No bots or absent players.');
-      table.seats.splice(index, 1);
+      const [departed] = table.seats.splice(index, 1);
+      const departure = {name:departed.name,version:table.version + 1,at:now};
+      table.departures = [...(table.departures ?? []),departure].slice(-6);
       if (index < table.button) table.button--;
       table.hand = null;
       table.positions = [];
@@ -449,13 +457,16 @@ function chatView(table: Table, me: number) {
 }
 
 export function view(table: Table, me: number) {
+  const now = Date.now();
   const hand = table.hand;
   const votes = table.runout?.votes;
   const showdown = hand?.street === 'done' && hand.players.filter(p => !p.folded).length > 1;
   const seats = table.seats.map(({name, avatar, stack, away, owner, shown}, i) => {
     const position = table.positions.indexOf(i);
     const player = hand?.players[position];
+    const seen = owner && table.lastSeen?.[owner];
     return {
+      offline: Boolean(me >= 0 && i !== me && seen && now - seen > 15_000),
       equity: player && !player.folded ? table.runout?.shares[position] ?? null : null,
       observing: !stack && (!player || !running(table)),
       name, avatar, stack, away, bot: !owner, playing: Boolean(player),
@@ -468,6 +479,7 @@ export function view(table: Table, me: number) {
   return {
     id: table._id, version: table.version, buyIn: table.buyIn, number: table.number,
     threeBet: table.threeBet ?? null,
+    departures: me >= 0 ? (table.departures ?? []).filter(event => now - event.at < 8000) : [],
     historyRange: seats[me] ? table.historyRange ?? null : null,
     preLimits: waitingLimits(table, me),
     queued: table.seats[me]?.queued ?? null,
