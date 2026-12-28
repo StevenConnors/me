@@ -1,5 +1,37 @@
 import { test, expect, type APIRequestContext } from '@playwright/test';
 
+test('all-in odds keep cards hidden until the first hand and winners show', async ({request, playwright}) => {
+  const guest = await playwright.request.newContext();
+  const url = new URL('/api/poker', test.info().project.use.baseURL).href;
+  const post = async (client: APIRequestContext, data: object) => {
+    const response = await client.post(url, {data});
+    expect(response.ok()).toBe(true);
+    return response.json();
+  };
+  try {
+    const {id} = await post(request, {kind:'create', name:'A'});
+    const join = await post(guest, {kind:'join', id, name:'B'});
+    const deal = await post(request, {kind:'deal', id, version:join.version, variant:'holdem'});
+    const shove = await post(request, {kind:'raise', id, version:deal.version, to:200});
+    const locked = await post(guest, {kind:'call', id, version:shove.version});
+    expect(locked.seats[0].cards).toEqual([]);
+    expect(locked.seats[0].equity).toEqual(expect.any(Number));
+    await post(guest, {kind:'run', handNumber:1, twice:false, id, version:locked.version});
+    const read = {kind:'read', id};
+    await expect.poll(async () => (await post(request, read)).street, {timeout:20000}).toBe('done');
+    const result = await post(request, read);
+    expect((await post(guest, read)).seats[0].cards).toHaveLength(2);
+    const callerWon = result.awards.some((award: {seat:number}) => award.seat === 1);
+    expect(result.seats[1].cards).toHaveLength(callerWon ? 2 : 0);
+    if (!callerWon) {
+      await post(guest, {kind:'show', index:0, id, version:result.version});
+      expect((await post(request, read)).seats[1].cards).toHaveLength(1);
+    }
+  } finally {
+    await guest.dispose();
+  }
+});
+
 test('an invitation grants a new seat and concurrent bets commit once', async ({ request, playwright }) => {
   const guest = await playwright.request.newContext();
   const url = new URL('/api/poker', test.info().project.use.baseURL).href;

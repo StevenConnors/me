@@ -30,6 +30,7 @@ export type Table = {
   deadline: number;
   revealUntil: number;
   hand: Hand | null;
+  aggressor: number | null;
   // Hand positions map to table seats. New arrivals wait for the next deal.
   positions: number[];
   runout: { shares: number[]; votes: number[] | null } | null;
@@ -42,7 +43,7 @@ export function freshTable(id: string, buyIn?: number, levelMinutes?: number): T
     version: 0, seats: [], number: 0, button: 0, deadline: 0,
     runout: null,
     tournament: levelMinutes ? {minutes: levelMinutes, started: null, level: 1} : null,
-    hand: null, positions: [], expires: new Date(), revealUntil: 0,
+    hand: null, aggressor: null, positions: [], expires: new Date(), revealUntil: 0,
     bounties: { '7-2': true, '6-9': true },
   };
 }
@@ -122,6 +123,22 @@ function payBounties(table: Table, hand: Hand) {
   });
 }
 
+// The final aggressor shows first. After a check-through start left of
+// the button. A later player only needs to show to claim a pot or a tie.
+function showDown(table: Table, hand: Hand, live: number[]) {
+  const raiser = table.aggressor;
+  const first = raiser !== null && live.includes(raiser)
+    ? raiser : live.find(seat => seat > table.button) ?? live[0];
+  const show = new Set([first]);
+  for (const award of hand.awards) {
+    if (award.label !== 'Uncalled') show.add(table.positions[award.seat]);
+  }
+  show.forEach(seat => {
+    const player = hand.players[table.positions.indexOf(seat)];
+    table.seats[seat].shown = player.cards.map((_, index) => index);
+  });
+}
+
 function sync(table: Table, hand: Hand, now: number) {
   table.hand = hand;
   if (hand.street === 'done') payBounties(table, hand);
@@ -137,12 +154,10 @@ function sync(table: Table, hand: Hand, now: number) {
   hand.players.forEach((player, i) => {
     const seat = table.seats[table.positions[i]];
     seat.stack = player.stack;
-    if (!player.folded && hand.actor === -1 && live.length > 1) {
-      seat.shown = player.cards.map((_, index) => index);
-    }
     if (!table.tournament && hand.street === 'done' && !seat.owner && !seat.stack) seat.stack = table.buyIn * 2;
   });
   if (hand.street === 'done') {
+    if (live.length > 1) showDown(table, hand, live);
     table.button = nextButton(table, table.button + 1);
     table.revealUntil = now + 8000;
   }
@@ -155,6 +170,7 @@ function start(table: Table, variant: Variant, now: number) {
   const stacks = table.positions.map(i => table.seats[i].stack);
   const dealer = table.positions.indexOf(table.button);
   table.revealUntil = 0;
+  table.aggressor = null;
   table.seats.forEach(seat => { seat.shown = []; });
   const tournament = table.tournament;
   if (tournament) {
@@ -166,6 +182,13 @@ function start(table: Table, variant: Variant, now: number) {
   const bigBlind = 2 ** (tournament?.level ?? 1);
   table.number++;
   sync(table, deal(stacks, dealer, variant, {bigBlind, pauseAllIn:true}), now);
+}
+
+function movePlayer(table: Table, hand: Hand, move: Move, now: number) {
+  const next = play(hand, hand.actor, move);
+  if (move.kind === 'raise') table.aggressor = table.positions[hand.actor];
+  if (next.actor >= 0 && next.street !== hand.street) table.aggressor = null;
+  sync(table, next, now);
 }
 
 function automaticMove(hand: Hand, bot: boolean): Move {
@@ -192,7 +215,7 @@ export function tick(table: Table, now: number) {
   } else if (hand && hand.street !== 'done') {
     const seat = table.seats[actor(table)];
     if (seat.owner) seat.away = true;
-    sync(table, play(hand, hand.actor, automaticMove(hand, !seat.owner)), now);
+    movePlayer(table, hand, automaticMove(hand, !seat.owner), now);
   } else if (table.seats[table.button].owner && !table.tournament) {
     table.seats[table.button].away = true;
     table.button = nextButton(table, table.button + 1);
@@ -242,7 +265,7 @@ export function act(table: Table, me: number, action: Action, now: number) {
     }
     const move: Move = action.kind === 'discard' || action.kind === 'raise' ? action : { kind: action.kind };
     try {
-      sync(table, play(hand, hand.actor, move), now);
+      movePlayer(table, hand, move, now);
     } catch {
       throw new TableError('That move is unavailable.', 400);
     }

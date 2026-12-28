@@ -27,13 +27,17 @@ it('keeps busted players watching while the tournament blinds rise', () => {
   const state = view(table, 0);
   expect(state.seats[1].cards).toEqual([]);
   expect(state.seats[1].equity).toBeNull();
-  expect(state.seats[2].cards).toHaveLength(2);
+  expect(state.seats[2].cards).toEqual([]);
   const vote = {...cmd, kind:'run', handNumber:1, twice:true} as const;
   expect(() => act(table, 1, vote, 5000)).toThrow();
   act(table, 0, vote, 5000);
   expect(() => act(table, 0, vote, 5000)).toThrow();
   for (let i=0; i<3; i++) expect(tick(table, table.deadline)).toBe(true);
   expect(table.hand.boards).toHaveLength(1);
+  expect(view(table, 0).seats[2].cards).toEqual([]);
+  expect(view(table, 2).seats[0].cards).toEqual(['Ac','Ad']);
+  act(table, 2, {...cmd, kind:'show', index:1}, 30000);
+  expect(view(table, 0).seats[2].cards).toEqual(['Kd']);
   expect(view(table, 2).seats[2].observing).toBe(true);
   expect(() => act(table, 2, {...cmd, kind:'rebuy'}, 301000)).toThrow();
   expect(view(table, 2).bigBlind).toBe(2);
@@ -45,6 +49,34 @@ it('keeps busted players watching while the tournament blinds rise', () => {
   expect(watching.seats.map(s => s.bet)).toEqual([4,2,0]);
   expect(watching.button).toBe(1);
   expect(() => act(table, 2, {...cmd, kind:'call'}, 302000)).toThrow();
+});
+
+it.each([
+  {riverBet:false, firstWins:true, shown:[0,2]},
+  {riverBet:false, firstWins:false, shown:[2,2]},
+  {riverBet:true, firstWins:true, shown:[2,0]},
+  {riverBet:true, firstWins:false, shown:[2,2]},
+])('shows in order for riverBet=$riverBet and firstWins=$firstWins', ({riverBet,firstWins,shown}) => {
+  const table = freshTable('table');
+  join(table,'A','A');
+  join(table,'B','B');
+  const cmd = {id:'table', version:0};
+  act(table, 0, {...cmd, kind:'deal', variant:'holdem'}, 0);
+  if (!table.hand) throw new Error('No hand');
+  const aces = ['Ac','Ad'];
+  const kings = ['Kc','Kd'];
+  const buttonWins = riverBet === firstWins;
+  table.hand.players[0].cards = buttonWins ? aces : kings;
+  table.hand.players[1].cards = buttonWins ? kings : aces;
+  table.hand.deck = ['2c','4s','6h','8h','Tc'];
+  for (const seat of [0,1,1,0,1,0,1]) act(table,seat,{...cmd,kind:'call'},1);
+  if (riverBet) {
+    act(table,0,{...cmd,kind:'raise',to:20},2);
+    act(table,1,{...cmd,kind:'call'},3);
+  } else {
+    act(table,0,{...cmd,kind:'call'},2);
+  }
+  expect(view(table,-1).seats.map(s => s.cards.length)).toEqual(shown);
 });
 
 it('ends the tournament on a bot bust without injecting a rebuy', () => {

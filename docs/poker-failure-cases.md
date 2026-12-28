@@ -1,5 +1,8 @@
 # Poker
 
+- A losing caller's cards appear before they choose to show, or a winning caller or the first player to show stays hidden.
+- The Nakano entrance sign gets cropped away on a narrow phone.
+
 - An all-in exposes cards before betting closes, skips win percentages, or leaks folded cards through the odds.
 - Running twice duplicates a future card, loses a shared flop, or splits the same chips twice. A timeout blocks settlement.
 - Blinds change mid-hand, antes or bounties use the wrong level, or a late arrival or rebuy adds chips after tournament play starts.
