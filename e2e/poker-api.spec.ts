@@ -1,5 +1,24 @@
 import { test, expect, type APIRequestContext } from '@playwright/test';
 
+test('the next human can start the tournament when the host leaves a bot on their left', async ({request, playwright}) => {
+  const guest = await playwright.request.newContext();
+  const url = new URL('/api/poker', test.info().project.use.baseURL).href;
+  try {
+    const created = await request.post(url, {data: {kind: 'create', name: 'Rei', levelMinutes: 1}});
+    const {id, version} = await created.json();
+    await request.post(url, {data: {kind: 'bot', id, version}});
+    const joined = await guest.post(url, {data: {kind: 'join', id, name: 'June'}});
+    const left = await request.post(url, {data: {kind: 'leave', id, version: (await joined.json()).version}});
+    const table = await left.json();
+    expect(table.seats[table.button].name).toBe('June');
+    expect(table.deadline).toBe(0);
+    const deal = await guest.post(url, {data: {kind: 'deal', id, version: table.version, variant: 'omaha'}});
+    expect((await deal.json()).number).toBe(1);
+  } finally {
+    await guest.dispose();
+  }
+});
+
 test('all-in odds keep cards hidden until the first hand and winners show', async ({request, playwright}) => {
   const guest = await playwright.request.newContext();
   const url = new URL('/api/poker', test.info().project.use.baseURL).href;

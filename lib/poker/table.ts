@@ -58,7 +58,9 @@ function ready(table: Table) {
 }
 
 function nextButton(table: Table, start: number) {
-  const active = ready(table);
+  // Registration ends on the first deal, which must be started by a human.
+  const registration = table.tournament && table.number === 0;
+  const active = ready(table).filter(i => !registration || table.seats[i].owner);
   return active.find(i => i >= start) ?? active[0] ?? -1;
 }
 
