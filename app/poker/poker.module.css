@@ -192,6 +192,64 @@
 .game header { gap: 6px; }
 .game header .brand { margin-right: auto; }
 .game header button { padding: 10px 13px; border-radius: 18px; font-size: 14px; }
+.game header .chatButton { position: relative; padding: 10px; }
+.bubble {
+  display: block;
+  position: relative;
+  width: 18px;
+  height: 15px;
+  border: 2px solid var(--ice);
+  border-radius: 6px;
+}
+.bubble::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  bottom: -6px;
+  border: 3px solid transparent;
+  border-top-color: var(--ice);
+  border-left-color: var(--ice);
+}
+.chatButton b {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  border-radius: 15px;
+  background: var(--yellow);
+  padding: 2px 4px;
+  color: #081332;
+  font-size: 12px;
+}
+.chat {
+  position: absolute;
+  top: calc(max(8px,env(safe-area-inset-top)) + 72px);
+  right: 10px;
+  z-index: 6;
+  width: min(380px,100% - 20px);
+  height: min(390px,45dvh);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px 14px;
+  text-align: left;
+  background: linear-gradient(140deg,#142e5c,#06122b 84%);
+  border: 1px solid #63baff88;
+  border-radius: 20px;
+  box-shadow: 0 16px 44px #02081cbb;
+}
+.chatTitle, .message, .chat form { display: flex; align-items: center; gap: 8px; }
+.chatTitle { justify-content: space-between; font: 22px/1 var(--arcade),sans-serif; text-transform: uppercase; }
+.game .chatTitle button { padding: 6px 11px; font: 22px/1 Arial,sans-serif; }
+.messages { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+.messages > p { color: #c4d7f6; text-align: center; padding-top: 56px; }
+.message { align-items: flex-start; padding: 6px 2px; overflow-wrap: anywhere; }
+.message .avatar { flex: 0 0 30px; }
+.message b { font-size: 13px; color: var(--ice); margin-right: 6px; }
+.message p { font-weight: 500; line-height: 1.4; white-space: pre-wrap; }
+.chat input { flex: 1; min-width: 0; font-size: 16px; background: #040c20; }
+.game .chat form button { min-height: 44px; color: #0c1c38; background: var(--yellow); }
+.chat form button:disabled { opacity: .65; }
 .menu { position: absolute; top: 52px; right: 10px; width: min(92vw,270px); padding: 18px; display: grid; gap: 12px; z-index: 6; }
 .info { padding: 5px; text-shadow: 0 1px 5px #000; font-variant-numeric: tabular-nums; }
 .info b[data-urgent=true] { color: #ffac76; }
@@ -404,6 +462,14 @@
   .panel { gap: 10px; padding: 15px; }
   .lobby { gap: 10px; padding-bottom: 12px; }
   .buy select, .panel input { padding-block: 9px; }
+}
+@media (max-width: 410px) {
+  .game header .brand { font-size: clamp(15px,4.6vw,19px); }
+  .game header { gap: 4px; }
+  .game header button { padding-inline: 8px; }
+}
+@media (max-width: 355px) {
+  .game header .brand::before { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .scene * { animation: none; transition: none; }

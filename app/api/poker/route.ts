@@ -28,6 +28,21 @@ async function execute(command: Command, id: string, owner: string) {
     const table = await rooms.findOne({ _id: id, expires: { $gt: new Date(now) } });
     if (!table) throw new TableError('This invitation has expired.', 404);
     const me = table.seats.findIndex(s => s.owner === owner);
+    if (command.kind === 'chat') {
+      const sender = table.seats[me];
+      if (!sender) throw new TableError('Join the table first.', 403);
+      if (table.chat?.messages.some(message => message.id === command.messageId)) return view(table, me);
+      const message = {
+        id: command.messageId, name: sender.name, avatar: sender.avatar, text: command.text, sentAt: now,
+      };
+      const updated = await rooms.findOneAndUpdate(
+        { _id: id, version: table.version, 'chat.messages.id': { $ne: message.id } },
+        { $inc: { 'chat.count': 1 }, $push: { 'chat.messages': { $each: [message], $slice: -40 } } },
+        { returnDocument: 'after' },
+      );
+      if (updated) return view(updated, me);
+      continue;
+    }
     const expired = tick(table, now);
     if (!expired) {
       if (command.kind === 'read') return view(table, me);
@@ -40,10 +55,14 @@ async function execute(command: Command, id: string, owner: string) {
     }
     const previous = table.version++;
     table.expires = expires;
-    const result = await rooms.replaceOne({ _id: id, version: previous }, table);
-    if (!result.matchedCount) continue;
+    // Betting and chat have independent revisions. Preserve messages sent during a move.
+    const { _id, chat: _chat, ...game } = table;
+    const updated = await rooms.findOneAndUpdate(
+      { _id, version: previous }, { $set: game }, { returnDocument: 'after' },
+    );
+    if (!updated) continue;
     if (expired && command.kind !== 'read') continue;
-    return view(table, table.seats.findIndex(s => s.owner === owner));
+    return view(updated, updated.seats.findIndex(s => s.owner === owner));
   }
   throw new TableError('The table changed. Try again.');
 }

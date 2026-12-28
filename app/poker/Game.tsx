@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { TableView } from '@/lib/poker/table';
 import { Actions, games } from './Actions';
 import { Avatar, Card, Logo } from './Cards';
+import { Chat, type PostMessage } from './Chat';
 import { Felt } from './Felt';
 import type { Send } from './Poker';
 import s from './poker.module.css';
@@ -99,11 +100,12 @@ function Center({room, invite}: {room:TableView; invite:()=>void}) {
   </div>;
 }
 
-export function Game({room, send, clockOffset}: Props & {clockOffset: number}) {
+export function Game({room, send, clockOffset, postMessage}: Props & {clockOffset: number; postMessage: PostMessage}) {
   const [localTime, setLocalTime] = useState(Date.now);
   const now = localTime + clockOffset;
   const [copied, setCopied] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [chat, setChat] = useState(false);
   const [sound, setSound] = useState(false);
   const audio = useRef<AudioContext | null>(null);
   const remaining = Math.max(0, Math.ceil((room.deadline - now) / 1000));
@@ -159,7 +161,14 @@ export function Game({room, send, clockOffset}: Props & {clockOffset: number}) {
         {!locked && <button onClick={invite}>{copied ? 'Copied!' : '+ Invite'}</button>}
         {!active && !locked && !observer && room.seats.length > 1 && room.seats.length < 6 &&
           <button onClick={() => send({kind:'bot'})}>+ Bot</button>}
-        <button aria-label="Table menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>•••</button>
+        <Chat room={room} open={chat} postMessage={postMessage} toggle={() => {
+          setChat(!chat);
+          setMenu(false);
+        }} />
+        <button aria-label="Table menu" aria-expanded={menu} onClick={() => {
+          setMenu(!menu);
+          setChat(false);
+        }}>•••</button>
       </header>
       {menu && <div className={s.menu}>
         <strong>Table settings</strong>

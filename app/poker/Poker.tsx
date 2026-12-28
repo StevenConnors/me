@@ -99,7 +99,11 @@ export default function Poker() {
     // A delayed action response cannot confirm the table after a phone wakes.
     if (needsRefresh.current) return;
     setOffline(false);
-    setRoom(old => old?.id === next.id && old.version >= next.version ? old : next);
+    setRoom(old => {
+      if (!old || old.id !== next.id || old.version < next.version) return next;
+      if (old.version === next.version && old.chat.count < next.chat.count) return next;
+      return old;
+    });
   }, []);
 
   useEffect(() => {
@@ -183,6 +187,9 @@ export default function Poker() {
       <fieldset disabled={busy || offline} aria-busy={busy} className={s.shell}>
         {id && !room ? <div className={s.loading}>Opening table… <a href="/poker">Back to lobby</a></div> :
           seated ? <Game room={room} clockOffset={room.clockOffset}
+            postMessage={async (messageId, text) => {
+              accept(await request({kind: 'chat', id: room.id, messageId, text}));
+            }}
             send={action => submit({ ...action, id: room.id, version: room.version })} /> :
           <Lobby room={room} enter={submit} />}
       </fieldset>

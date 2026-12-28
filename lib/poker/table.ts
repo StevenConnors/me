@@ -21,6 +21,10 @@ type Seat = {
 export type Table = {
   _id: string;
   version: number;
+  chat?: {
+    count: number;
+    messages: { id: string; name: string; avatar: number; text: string; sentAt: number }[];
+  };
   expires: Date;
   buyIn: number;
   seats: Seat[];
@@ -337,6 +341,7 @@ export function view(table: Table, me: number) {
   });
   return {
     id: table._id, version: table.version, buyIn: table.buyIn, number: table.number,
+    chat: seats[me] && table.chat ? table.chat : { count: 0, messages: [] },
     bigBlind: hand?.bigBlind ?? 2, tournament: table.tournament,
     champion: table.tournament && hand?.street === 'done' && ready(table).length === 1 ? table.button : null,
     runout: table.runout && hand ? {
