@@ -277,7 +277,21 @@
 .menu { position: absolute; top: 52px; right: 10px; width: min(92vw,270px); max-height: calc(100dvh - 64px); overflow: auto; padding: 18px; display: grid; gap: 12px; z-index: 6; }
 .info { padding: 5px; text-shadow: 0 1px 5px #000; font-variant-numeric: tabular-nums; }
 .info b[data-urgent=true] { color: #ffac76; }
-.rules { display: flex; justify-content: center; gap: 15px; font-size: 12px; text-shadow: 0 2px 3px #000; background: #0309219c; border-radius: 12px; padding: 3px; }
+.rules { position: relative; display: flex; justify-content: center; gap: 15px; font-size: 12px; text-shadow: 0 2px 3px #000; background: #0309219c; border-radius: 12px; padding: 3px; }
+.departure {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 4;
+  border-radius: 12px;
+  background: #ffcd76;
+  color: #241526;
+  font: 800 14px/1.3 Arial,sans-serif;
+  padding: 2px 8px;
+  overflow-wrap: anywhere;
+  text-shadow: none;
+  box-shadow: 0 3px 12px #03102c80;
+  pointer-events: none;
+}
 .rules b { color: var(--yellow); }
 .rules span:last-child { color: #d1e3ff; font-weight: 500; }
 .stage {
@@ -332,7 +346,7 @@
 }
 .awards b { color: var(--yellow); }
 .board, .hand, .pocket { display: flex; gap: calc(.08 * var(--card)); }
-.card, .back, .slot {
+.card, .back, .slot, .board .peel {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -352,12 +366,41 @@
 }
 .card[data-red=true] { color: #e52e47; }
 .card span { align-self: center; font-size: 1.21em; }
-.back {
+.back, .board .peel {
   border: 2px solid #fff;
   background: repeating-linear-gradient(45deg,#224798 0 2px,#4b74c8 2px 4px);
 }
+.board .peel {
+  margin: 0;
+  padding: 0;
+  touch-action: none;
+  border-color: var(--yellow);
+  box-shadow: 0 0 15px #ffd65cb0;
+  overflow: hidden;
+}
+.peel::after {
+  content: "";
+  height: 100%;
+  background: linear-gradient(45deg, #ffbe39, white var(--fold, 20%), #08143599 var(--fold, 20%), transparent calc(var(--fold, 20%) + 10%));
+}
 .board :nth-child(2) { animation-delay: .08s; }
 .board :nth-child(3) { animation-delay: .16s; }
+.pot .dealing:last-child { color: var(--yellow); font-weight: 900; }
+.board[data-dealing=true] .back {
+  border-color: #fff0ad;
+  box-shadow: 0 0 16px #ffd65caa, 0 3px 0 #094891;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .board[data-dealing=true] .back { animation: suspense .7s ease-in-out infinite alternate; }
+  .board .card[data-flip=true] { animation: flip .35s ease-out backwards; }
+}
+@keyframes suspense {
+  to { transform: translateY(-6%) scale(1.04); box-shadow: 0 0 22px #fff19a; }
+}
+@keyframes flip {
+  from { transform: perspective(320px) rotateY(-90deg) scale(1.15); }
+  65% { transform: perspective(320px) rotateY(9deg) scale(1.1); }
+}
 @keyframes deal {
   from { opacity: 0; transform: translateY(-16px) rotateY(70deg); }
 }
@@ -427,6 +470,8 @@
 .button { left: 1%; top: 15%; background: #fff; color: #172444; font-weight: 900; border: 2px solid #d9e5fa; }
 .bot { top: 0; right: -2px; font-size: 9px; color: var(--ice); }
 .status { top: 100%; color: #fff; background: #0c224a; white-space: nowrap; }
+.player[data-absent=true] .avatar { filter: grayscale(1); }
+.player[data-absent=true] .status { background: #ffcd76; color: #241526; font-weight: 800; }
 .opponent:is([data-position="1"],[data-position="5"]) .status { top: auto; bottom: 100%; }
 .pocket { position: absolute; left: 77%; top: 24%; --card: min(4.2cqw,4.2cqh,26px); gap: 0; z-index: -1; }
 .opponent:is([data-position="4"],[data-position="5"]) .pocket[data-open=false] { left: auto; right: 77%; }

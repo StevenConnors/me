@@ -1,5 +1,17 @@
 # Poker
 
+- Someone other than the first live player in showdown order can peel a river. A stale tap settles twice, interrupts the run vote or reveals a later hand.
+- A turn shove skips the peel. A missing player or bot stalls the hand. The river, payouts or private cards reach a seat before the peel or timeout.
+- On a phone the face-down card cannot be tapped or dragged, one board is skipped, or waiting seats lose the equity display.
+
+- The player who raised to 50 goes offline before the call. Their seat loses the amount everyone still has to match.
+
+- A player leaves and the other seats silently move. Rapid exits lose names, a reload repeats an old exit, or a visitor sees departure history.
+- A temporary disconnect looks like a departure, stays invisible, or fails to clear when polling resumes. The notice covers actions or overflows at 360 or 390 px.
+
+- After an all-in, the turn or river lands without a face-down pause. Both runouts flip at once, a winner or payout appears early, or polling replays the reveal.
+- Ordinary betting, an already dealt flop and reduced-motion settings get the same animation as a new all-in card.
+
 - Tapping a chip immediately submits a bet, starts above the chosen denomination, drops a tap, or shows the wrong stack after accounting for posted blinds.
 - Undo, minimum and half-pot sizing fail to restore the desired total. The picker exceeds the stack or pot limit, accepts an under-raise, or loses its value when chat updates.
 - Live or queued chips overflow on a phone, hide cards or shift the controls beyond reach.

@@ -15,10 +15,11 @@ function Player({room, index}: {room: TableView; index:number}) {
   const seat = room.seats[index];
   const win = room.awards.some(a => a.seat === index && a.label !== 'Uncalled');
   const live = room.actor >= 0;
-  const text = seat.observing ? 'Watching' : seat.away ? 'Away' : live && !seat.playing ? 'Next hand' : live && seat.action;
+  const absent = seat.offline ? 'Offline' : seat.away ? 'Away' : null;
+  const text = absent ?? (seat.observing ? 'Watching' : live && !seat.playing ? 'Next hand' : live && seat.action);
   return (
     <div className={s.player} data-active={room.actor === index} data-win={win}
-      data-fold={seat.folded && live}>
+      data-absent={Boolean(absent)} data-fold={seat.folded && live && !absent}>
       <Avatar index={seat.avatar} />
       {room.button === index && <span aria-label="Dealer" className={s.button}>D</span>}
       <div className={s.name}>
@@ -26,7 +27,7 @@ function Player({room, index}: {room: TableView; index:number}) {
         {seat.equity !== null ? <strong className={s.odds}>{seat.equity.toFixed(1)}%</strong> :
           <strong>{seat.stack} <small>· {Number((seat.stack / room.bigBlind).toFixed(1))} BB</small></strong>}
       </div>
-      {text && <span className={s.status}>{text}{live && seat.bet > 0 ? ' ' + seat.bet : ''}</span>}
+      {text && <span className={s.status}>{text}{live && seat.bet > 0 && (absent ? ' · ' : ' ') + seat.bet}</span>}
       {seat.bot && <span className={s.bot}>BOT</span>}
     </div>
   );
@@ -74,7 +75,57 @@ function Hero({room, send}: Props) {
   );
 }
 
-function Center({room, invite}: {room:TableView; invite:()=>void}) {
+// Keep equity, stacks, showdown cards and sounds on the last visible street
+// until every board has turned over. Chat updates must not restart the deal.
+function useRunout(latest: TableView) {
+  const [shown,setShown] = useState(latest);
+  const [turned,setTurned] = useState(0);
+  const before = shown.boards[0]?.length ?? 0;
+  const after = latest.boards[0]?.length ?? 0;
+  const count = after - before;
+  const dealing = shown.runout && shown.number === latest.number && shown.id === latest.id &&
+    (before === 0 ? after === 3 : count === 1);
+  const cards = dealing ? count * latest.boards.length : 0;
+  const step = after === 3 ? 190 : 440;
+  useEffect(() => {
+    if (!cards) return;
+    const pause = after === 5 ? 1450 : 850;
+    const timers = Array.from({length:cards},(_,i) =>
+      window.setTimeout(() => setTurned(i + 1),pause + i * step));
+    timers.push(window.setTimeout(() => setTurned(cards + 1),pause + (cards - 1) * step + 380));
+    return () => timers.forEach(window.clearTimeout);
+  },[cards,after,step]);
+
+  useEffect(() => {
+    if (!cards || turned > cards) {
+      setShown(latest);
+      setTurned(0);
+    }
+  },[cards,turned,latest]);
+  if (!dealing || !shown.runout) return {room:latest,street:null};
+  const street = after === 3 ? 'Flop' : after === 4 ? 'Turn' : 'River';
+  const boards = latest.boards.map((board,index) =>
+    board.map((card,i) => i < before || index * count + i - before < turned ? card : ''));
+  const room = {...shown, boards, chat:latest.chat, deadline:0,
+    runout:{...shown.runout,canVote:false,agreed:null,peeler:null}};
+  return {room,street};
+}
+
+function RiverBack({board, send}: {board:number; send:Send}) {
+  return <button type="button" className={s.peel} aria-label={'Peel board ' + board}
+    onPointerDown={event => event.currentTarget.setPointerCapture(event.pointerId)}
+    onPointerMove={event => {
+      const card = event.currentTarget;
+      if (!card.hasPointerCapture(event.pointerId)) return;
+      const bounds = card.getBoundingClientRect();
+      const lifted = Math.min(.85, Math.max(.2, (bounds.bottom - event.clientY) / bounds.height));
+      card.style.setProperty('--fold', lifted * 100 + '%');
+    }}
+    onLostPointerCapture={event => event.currentTarget.style.removeProperty('--fold')}
+    onClick={() => send({kind:'peel'})} />;
+}
+
+function Center({room, send, invite, dealing}: Props & {invite:()=>void; dealing:string | null}) {
   if (room.street === 'waiting') {
     return <div className={s.center}>
       <Logo />
@@ -86,12 +137,20 @@ function Center({room, invite}: {room:TableView; invite:()=>void}) {
   return <div className={s.center} key={room.number} data-double={room.boards.length > 1}>
     <div className={s.pot}>
       <span className={s.chip} /> Pot <strong>{room.pot}</strong>
-      <span>{done ? room.showdown ? 'Showdown' : 'Hand over' : room.street}</span>
+      {dealing ? <span className={s.dealing} role="status" aria-label={'Dealing ' + dealing}>{dealing}…</span>
+        : <span>{done ? room.showdown ? 'Showdown' : 'Hand over' : room.street}</span>}
     </div>
     {room.boards.map((board, index) =>
-      <div key={index} className={s.board} aria-label={'Board ' + (index + 1)}>
-        {Array.from({length:5}, (_, i) => board[i]
-          ? <Card key={board[i]} card={board[i]} /> : <span key={i} className={s.slot} />)}
+      <div key={index} className={s.board} data-dealing={Boolean(dealing)} aria-label={'Board ' + (index + 1)}>
+        {Array.from({length:5}, (_, i) => {
+          if (i < board.length) return <Card key={board[i] || 'back' + i} card={board[i]} flip={Boolean(dealing)} />;
+          if (i === 4 && room.runout?.peeler != null) {
+            return room.runout.peeler === room.me
+              ? <RiverBack key={i} board={index + 1} send={send} />
+              : <Card key={i} card="" />;
+          }
+          return <span key={i} className={s.slot} />;
+        })}
       </div>)}
     {done && <div className={s.awards} role="status">
       {room.awards.map((award, i) => <div key={i}>
@@ -129,12 +188,14 @@ function Objection({event}: {event: NonNullable<TableView['threeBet']>}) {
   </div>;
 }
 
-export function Game({room, send, clockOffset, postMessage, paused}: Props & {
+export function Game({room:latest, send, clockOffset, postMessage, paused}: Props & {
   clockOffset: number; postMessage: PostMessage; paused: boolean;
 }) {
+  const {room,street:dealing} = useRunout(latest);
   const [initialVersion] = useState(room.version);
   const [localTime, setLocalTime] = useState(Date.now);
   const now = localTime + clockOffset;
+  const departures = room.departures.filter(event => event.version > initialVersion && now - event.at < 6500);
   const [copied, setCopied] = useState(false);
   const [menu, setMenu] = useState(false);
   const [history, setHistory] = useState(false);
@@ -247,6 +308,9 @@ export function Game({room, send, clockOffset, postMessage, paused}: Props & {
           {!wait && remaining > 0 && <span aria-hidden="true"> · {remaining}s</span>}</b>
       </div>
       <div className={s.rules}>
+        {departures.length > 0 && <div role="status" className={s.departure}>
+          {departures.map(event => event.name).join(', ')} left the table
+        </div>}
         {tournament && <span>Tournament · L{tournament.level}
           {room.champion === null && (nextLevel ? seconds > 0
             ? ' · ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2,'0')
@@ -258,7 +322,7 @@ export function Game({room, send, clockOffset, postMessage, paused}: Props & {
       <div className={s.stage}>
         <Felt won={won} />
         <Opponents room={room} />
-        <Center room={room} invite={invite} />
+        <Center room={room} send={send} invite={invite} dealing={dealing} />
         <Hero room={room} send={send} />
         {history && <History room={room} close={() => setHistory(false)} />}
         {room.threeBet && room.threeBet.version > initialVersion && now - room.threeBet.at < 6000 &&

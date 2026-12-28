@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import { deal, limits, play, runStreet, type Hand, type Move, type Variant } from './engine';
+import { deal, limits, play, runStreet, splitRunout, type Hand, type Move, type Variant } from './engine';
 import { equity } from './showdown';
 import { describeMove, forcedBets, type ArchivedHand, type HistoryAction } from './history';
 import type { Action, Queued, Reaction } from './schemas';
@@ -35,6 +35,8 @@ export type Table = {
     }[];
   };
   expires: Date;
+  lastSeen?: Record<string,number>;
+  departures?: {name:string; version:number; at:number}[];
   buyIn: number;
   seats: Seat[];
   button: number;
@@ -88,7 +90,8 @@ function actor(table: Table) {
 
 function schedule(table: Table, now: number) {
   if (table.runout) {
-    table.deadline = now + (table.runout.votes ? 15_000 : 3000);
+    const delay = riverPeeler(table) === null ? 3000 : 6000;
+    table.deadline = now + (table.runout.votes ? 15_000 : delay);
     return;
   }
   if (running(table)) {
@@ -113,6 +116,10 @@ export function join(table: Table, owner: string | null, name: string, avatar?: 
   table.seats.push({
     name, owner, avatar: avatar ?? table.seats.length, stack: table.buyIn * 2, away: false, shown: [],
   });
+  if (owner) {
+    table.lastSeen ??= {};
+    table.lastSeen[owner] = Date.now();
+  }
   if (!running(table)) {
     table.button = nextButton(table, table.button);
     schedule(table, Date.now());
@@ -145,11 +152,26 @@ function payBounties(table: Table, hand: Hand) {
 
 // The final aggressor shows first. After a check-through start left of
 // the button. A later player only needs to show to claim a pot or a tie.
-function showDown(table: Table, hand: Hand, live: number[]) {
+function firstToShow(table: Table, live: number[]) {
   const raiser = table.aggressor;
-  const first = raiser !== null && live.includes(raiser)
+  return raiser !== null && live.includes(raiser)
     ? raiser : live.find(seat => seat > table.button) ?? live[0];
-  const show = new Set([first]);
+}
+
+function liveSeats(table: Table, hand: Hand) {
+  return hand.players.flatMap((p, i) => p.folded ? [] : [table.positions[i]]);
+}
+
+function riverPeeler(table: Table) {
+  const hand = table.hand;
+  if (hand?.street !== 'turn' || table.runout?.votes !== null) return null;
+  const first = firstToShow(table, liveSeats(table, hand));
+  const seat = table.seats[first];
+  return seat.owner && !seat.away ? first : null;
+}
+
+function showDown(table: Table, hand: Hand, live: number[]) {
+  const show = new Set([firstToShow(table, live)]);
   for (const award of hand.awards) {
     if (award.label !== 'Uncalled') show.add(table.positions[award.seat]);
   }
@@ -163,7 +185,7 @@ function sync(table: Table, hand: Hand, now: number) {
   table.hand = hand;
   if (hand.street === 'done') payBounties(table, hand);
   const locked = hand.actor === -1 && hand.street !== 'done';
-  const live = hand.players.flatMap((p, i) => p.folded ? [] : [table.positions[i]]);
+  const live = liveSeats(table, hand);
   if (locked) {
     const bots = live.filter(i => !table.seats[i].owner);
     const vote = !table.runout && hand.boards.length === 1 && bots.length < live.length;
@@ -283,14 +305,25 @@ function automaticMove(hand: Hand, bot: boolean): Move {
   return { kind: 'call' };
 }
 
+// A vote that closes on the turn must leave the river in the deck for the peel.
+function advanceRunout(table: Table, hand: Hand, now: number, twice = false) {
+  if (table.runout?.votes && hand.street === 'turn') {
+    if (twice) splitRunout(hand);
+    table.runout.votes = null;
+    schedule(table, now);
+    return;
+  }
+  runStreet(hand, twice);
+  sync(table, hand, now);
+}
+
 // A poll or action advances at most one expired turn. MongoDB's version guard
 // makes simultaneous polls safe, including across different Vercel instances.
 export function tick(table: Table, now: number) {
   if (!table.deadline || now < table.deadline) return false;
   const hand = table.hand;
   if (hand && table.runout) {
-    runStreet(hand);
-    sync(table, hand, now);
+    advanceRunout(table, hand, now);
   } else if (hand && hand.street !== 'done') {
     const seat = table.seats[actor(table)];
     if (seat.owner) seat.away = true;
@@ -358,6 +391,11 @@ export function act(table: Table, me: number, action: Action, now: number) {
   const seat = table.seats[me];
   if (!seat) throw new TableError('Join the table first.', 403);
   const hand = table.hand;
+  if (action.kind === 'peel') {
+    if (!hand || riverPeeler(table) !== me) throw new TableError('You cannot peel this river.', 403);
+    advanceRunout(table, hand, now);
+    return;
+  }
   if (action.kind === 'run') {
     const votes = table.runout?.votes;
     const player = hand?.players[table.positions.indexOf(me)];
@@ -367,8 +405,7 @@ export function act(table: Table, me: number, action: Action, now: number) {
     votes.push(me);
     table.actions?.push({street:'Runout',seat:table.positions.indexOf(me),label:action.twice ? 'Run twice' : 'Run once'});
     if (!action.twice || votes.length === hand.players.filter(p => !p.folded).length) {
-      runStreet(hand, action.twice);
-      sync(table, hand, now);
+      advanceRunout(table, hand, now, action.twice);
     }
     return;
   }
@@ -424,7 +461,9 @@ export function act(table: Table, me: number, action: Action, now: number) {
       if (table.revealUntil > now) throw new TableError('Players are showing cards.');
       const index = action.kind === 'leave' ? me : table.seats.findIndex(s => !s.owner || s.away);
       if (index < 0) throw new TableError('No bots or absent players.');
-      table.seats.splice(index, 1);
+      const [departed] = table.seats.splice(index, 1);
+      const departure = {name:departed.name,version:table.version + 1,at:now};
+      table.departures = [...(table.departures ?? []),departure].slice(-6);
       if (index < table.button) table.button--;
       table.hand = null;
       table.positions = [];
@@ -449,13 +488,16 @@ function chatView(table: Table, me: number) {
 }
 
 export function view(table: Table, me: number) {
+  const now = Date.now();
   const hand = table.hand;
   const votes = table.runout?.votes;
   const showdown = hand?.street === 'done' && hand.players.filter(p => !p.folded).length > 1;
   const seats = table.seats.map(({name, avatar, stack, away, owner, shown}, i) => {
     const position = table.positions.indexOf(i);
     const player = hand?.players[position];
+    const seen = owner && table.lastSeen?.[owner];
     return {
+      offline: Boolean(me >= 0 && i !== me && seen && now - seen > 15_000),
       equity: player && !player.folded ? table.runout?.shares[position] ?? null : null,
       observing: !stack && (!player || !running(table)),
       name, avatar, stack, away, bot: !owner, playing: Boolean(player),
@@ -468,6 +510,7 @@ export function view(table: Table, me: number) {
   return {
     id: table._id, version: table.version, buyIn: table.buyIn, number: table.number,
     threeBet: table.threeBet ?? null,
+    departures: me >= 0 ? (table.departures ?? []).filter(event => now - event.at < 8000) : [],
     historyRange: seats[me] ? table.historyRange ?? null : null,
     preLimits: waitingLimits(table, me),
     queued: table.seats[me]?.queued ?? null,
@@ -476,6 +519,7 @@ export function view(table: Table, me: number) {
     bigBlind: hand?.bigBlind ?? 2, tournament: table.tournament,
     champion: table.tournament && hand?.street === 'done' && ready(table).length === 1 ? table.button : null,
     runout: table.runout && hand ? {
+      peeler: me >= 0 ? riverPeeler(table) : null,
       agreed: votes?.length ?? null, total: hand.players.filter(p => !p.folded).length,
       canVote: Boolean(votes && !votes.includes(me) && seats[me]?.equity != null),
     } : null,

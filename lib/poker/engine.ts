@@ -152,10 +152,14 @@ function advance(hand: Hand, after: number) {
   }
 }
 
+export function splitRunout(hand: Hand) {
+  if (hand.boards.length === 1) hand.boards.push(hand.boards[0].slice());
+}
+
 // Called only after action has closed with cards still to come.
 export function runStreet(hand: Hand, twice = false) {
   if (hand.actor !== -1 || hand.street === 'done') throw new Error('No pending runout');
-  if (twice && hand.boards.length === 1) hand.boards.push(hand.boards[0].slice());
+  if (twice) splitRunout(hand);
   dealStreet(hand);
   if (hand.street === 'river') settle(hand);
 }
