@@ -25,6 +25,7 @@ export type Table = {
   seats: Seat[];
   button: number;
   number: number;
+  bounties: Record<'7-2' | '6-9', boolean>;
   deadline: number;
   revealUntil: number;
   hand: Hand | null;
@@ -36,6 +37,7 @@ export function freshTable(id: string, buyIn: number): Table {
   return {
     _id: id, buyIn, version: 0, seats: [], number: 0, button: 0, deadline: 0,
     hand: null, positions: [], expires: new Date(), revealUntil: 0,
+    bounties: { '7-2': true, '6-9': true },
   };
 }
 
@@ -81,8 +83,33 @@ export function join(table: Table, owner: string | null, name: string, avatar?: 
   }
 }
 
+function payBounties(table: Table, hand: Hand) {
+  // Count each winner once, even if they scoop both boards or win side pots.
+  const winners = new Set(hand.awards.filter(a => a.label !== 'Uncalled').map(a => a.seat));
+  winners.forEach(winner => {
+    const cards = hand.players[winner].cards;
+    const ranks = cards.map(card => card[0]);
+    for (const pair of ['7-2', '6-9'] as const) {
+      if (!table.bounties[pair] || !ranks.includes(pair[0]) || !ranks.includes(pair[2])) continue;
+      const chips = pair === '7-2' ? 10 : 6;
+      let amount = 0;
+      hand.players.forEach((player, index) => {
+        if (index === winner) return;
+        const payment = Math.min(chips, player.stack);
+        player.stack -= payment;
+        amount += payment;
+      });
+      hand.players[winner].stack += amount;
+      if (amount) hand.awards.push({ seat: winner, amount, board: 0, label: pair + ' bounty' });
+      const shown = table.seats[table.positions[winner]].shown;
+      shown.push(ranks.indexOf(pair[0]), ranks.indexOf(pair[2]));
+    }
+  });
+}
+
 function sync(table: Table, hand: Hand, now: number) {
   table.hand = hand;
+  if (hand.street === 'done') payBounties(table, hand);
   hand.players.forEach((player, i) => {
     const seat = table.seats[table.positions[i]];
     seat.stack = player.stack;
@@ -176,6 +203,10 @@ export function act(table: Table, me: number, action: Action, now: number) {
       else if (!seat.shown.includes(action.index)) seat.shown.push(action.index);
       return;
     }
+    case 'bounty':
+      if (table.button !== me) throw new TableError('Only the button can change the bounty.', 403);
+      table.bounties[action.pair] = action.enabled;
+      return;
     case 'deal':
       if (table.revealUntil > now) throw new TableError('Players are showing cards.');
       if (table.button !== me) throw new TableError('Only the button can deal.', 403);
@@ -224,6 +255,7 @@ export function view(table: Table, me: number) {
     id: table._id, version: table.version, buyIn: table.buyIn, number: table.number,
     me, seats, button: table.button, deadline: table.deadline, actor: actor(table), revealUntil: table.revealUntil,
     variant: hand?.variant ?? 'holdem', street: hand?.street ?? 'waiting',
+    bounties: table.bounties,
     pot: hand?.players.reduce((sum, p) => sum + p.paid, 0) ?? 0,
     boards: hand?.boards ?? [], showdown: Boolean(showdown),
     awards: hand?.awards.map(a => ({ ...a, seat: table.positions[a.seat] })) ?? [],

@@ -13,6 +13,7 @@ export const requestSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.enum(['bot', 'remove', 'leave', 'return', 'rebuy', 'call', 'fold']), id, version }),
   z.object({ kind: z.literal('deal'), variant, id, version }),
   z.object({ kind: z.literal('show'), id, version, index: z.int().min(0).max(3).optional() }),
+  z.object({ kind: z.literal('bounty'), id, version, pair: z.enum(['7-2', '6-9']), enabled: z.boolean() }),
   z.object({ kind: z.literal('raise'), to: z.int().positive(), id, version }),
   z.object({ kind: z.literal('discard'), index: z.int().min(0).max(2), id, version }),
 ]);

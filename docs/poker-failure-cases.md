@@ -1,6 +1,7 @@
 # Poker
 
 - Showing one card exposes the second, or the next dealer can rush through the reveal window.
+- A 7-2 or 6-9 winner misses a 5 BB or 3 BB payment, receives it twice for two boards, or makes a short stack negative.
 
 - A shared URL grants the sender's seat, exposes private cards, a discard or the deck, or a reload loses the seat.
 - A guest deals out of turn, two simultaneous actions both take effect, or a stale action affects a later hand.
