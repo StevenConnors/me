@@ -8,6 +8,19 @@ function seated() {
   return table;
 }
 
+it('counts a short opening flop bet before two full raises', () => {
+  const table = seated();
+  table.seats[1].stack = 3;
+  const command = {id:'table', version:0};
+  act(table, 0, {...command, kind:'deal', variant:'holdem'}, 1000);
+  for (const seat of [0,1,2]) act(table, seat, {...command, kind:'call'}, 2000);
+  act(table, 1, {...command, kind:'raise', to:1}, 3000);
+  act(table, 2, {...command, kind:'raise', to:3}, 4000);
+  expect(view(table, 0).threeBet).toBeNull();
+  act(table, 0, {...command, kind:'raise', to:5}, 5000);
+  expect(view(table, 0).threeBet).toMatchObject({name:'A', to:5});
+});
+
 it('saves the three-bet burst for a full raise after a short all-in', () => {
   const table = seated();
   table.seats[1].stack = 7;
