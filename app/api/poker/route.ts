@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { type NextRequest, NextResponse } from 'next/server';
 
 import { getDatabase } from '@/lib/db/collections';
+import { completedHand, visibleHand } from '@/lib/poker/history';
 import { requestSchema, type Command } from '@/lib/poker/schemas';
 import { act, freshTable, join, TableError, tick, view, type Table } from '@/lib/poker/table';
 
@@ -24,8 +25,19 @@ async function execute(command: Command, id: string, owner: string) {
     return view(table, 0);
   }
 
+  const filter = { _id:id, expires:{ $gt:new Date(now) } };
+  if (command.kind === 'history') {
+    const room = await rooms.findOne({...filter,'seats.owner':owner}, {
+      projection:{['history.' + command.number]:1},
+    });
+    if (!room) throw new TableError('Join the table first.', 403);
+    const hand = room.history?.[command.number];
+    if (!hand) throw new TableError('That hand is unavailable.', 404);
+    return visibleHand(hand,owner);
+  }
+  const projection = {history:0};
   for (let attempt = 0; attempt < 4; attempt++) {
-    const table = await rooms.findOne({ _id: id, expires: { $gt: new Date(now) } });
+    const table = await rooms.findOne(filter, {projection});
     if (!table) throw new TableError('This invitation has expired.', 404);
     const me = table.seats.findIndex(s => s.owner === owner);
     if (command.kind === 'chat') {
@@ -38,7 +50,7 @@ async function execute(command: Command, id: string, owner: string) {
       const updated = await rooms.findOneAndUpdate(
         { _id: id, version: table.version, 'chat.messages.id': { $ne: message.id } },
         { $inc: { 'chat.count': 1 }, $push: { 'chat.messages': { $each: [message], $slice: -40 } } },
-        { returnDocument: 'after' },
+        { returnDocument: 'after', projection },
       );
       if (updated) return view(updated, me);
       continue;
@@ -60,8 +72,19 @@ async function execute(command: Command, id: string, owner: string) {
     table.expires = expires;
     // Betting and chat have independent revisions. Preserve messages sent during a move.
     const { _id, chat: _chat, ...game } = table;
+    // Archive in the same write as settlement, including later voluntary or voted reveals.
+    const archive = table.hand?.street === 'done' && table.actions
+      ? completedHand(table, table.hand, table.actions) : null;
+    if (archive) {
+      game.historyRange = {first:Math.max(table.historyRange?.first ?? table.number, table.number - 99),last:table.number};
+    }
     const updated = await rooms.findOneAndUpdate(
-      { _id, version: previous, queueRevision }, { $set: game }, { returnDocument: 'after' },
+      { _id, version: previous, queueRevision },
+      archive ? {
+        $set:{...game,['history.' + table.number]:archive},
+        $unset:{['history.' + (table.number - 100)]:''},
+      } : { $set: game },
+      { returnDocument: 'after', projection },
     );
     if (!updated) continue;
     if (expired && command.kind !== 'read') continue;

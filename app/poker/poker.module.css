@@ -478,6 +478,28 @@
 }
 .shell[aria-busy=true] .controls { cursor: progress; }
 .controls > .gold { width: 100%; }
+.history {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  width: min(100%,460px);
+  padding: 10px;
+  gap: 8px;
+  background: #071631fa;
+  border: var(--edge);
+  border-radius: 18px;
+}
+.history .games { align-items: center; }
+.history .games button:last-child { flex: 0 0 42px; font-size: 21px; }
+.record { overflow: auto; overscroll-behavior: contain; padding: 4px 10px; font-size: 14px; }
+.record .board { --card: 35px; justify-content: center; margin: 10px 0; }
+.record b { display: block; padding: 9px; margin: 5px 0; background: #173463; border-radius: 8px; color: var(--ice); text-transform: capitalize; }
+.record p { display: flex; align-items: center; gap: 4px; padding: 5px 0; --card: 24px; }
+.record p > span:first-child { margin-right: auto; color: var(--yellow); }
+.record .card { animation: none; }
 .voiceBets { display: flex; align-items: center; justify-content: center; gap: 10px; }
 .voiceBets button { padding: 6px 10px; min-height: 34px; font-size: 13px; white-space: nowrap; }
 .voiceBets button[aria-pressed=true] { background: #56ffda; color: #062823; }
