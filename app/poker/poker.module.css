@@ -263,6 +263,10 @@
 .messages { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
 .messages > p { color: #c4d7f6; text-align: center; padding-top: 14px; }
 .message { padding: 4px 2px; overflow-wrap: anywhere; }
+.message > div { min-width: 0; }
+.reactions { display: flex; gap: 4px; flex-wrap: wrap; margin: 5px 0; }
+.game header .reactions button { padding: 3px 5px; min-width: 32px; min-height: 32px; font-size: 15px; }
+.game header .reactions button[aria-pressed=true] { border-color: var(--ice); background: #1765b1; }
 .message .avatar { flex: 0 0 30px; }
 .message b { font-size: 13px; color: var(--ice); margin-right: 6px; }
 .message p { display: inline; margin-left: 6px; font-weight: 500; line-height: 1.4; white-space: pre-wrap; }

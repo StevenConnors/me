@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto';
 import { deal, limits, play, runStreet, type Hand, type Move, type Variant } from './engine';
 import { equity } from './showdown';
 import { describeMove, forcedBets, type ArchivedHand, type HistoryAction } from './history';
-import type { Action, Queued } from './schemas';
+import type { Action, Queued, Reaction } from './schemas';
 
 export class TableError extends Error {
   constructor(message: string, readonly status = 409) {
@@ -28,7 +28,11 @@ export type Table = {
   queueRevision?: number;
   chat?: {
     count: number;
-    messages: { id: string; name: string; avatar: number; text: string; sentAt: number }[];
+    revision?: number;
+    messages: {
+      id: string; name: string; avatar: number; text: string; sentAt: number;
+      votes?: Record<string,Reaction>;
+    }[];
   };
   expires: Date;
   buyIn: number;
@@ -433,6 +437,17 @@ export function act(table: Table, me: number, action: Action, now: number) {
   schedule(table, now);
 }
 
+function chatView(table: Table, me: number) {
+  const owner = table.seats[me]?.owner;
+  const chat = owner ? table.chat : undefined;
+  const messages = (chat?.messages ?? []).map(({votes = {}, ...message}) => {
+    const reactions: Partial<Record<Reaction,number>> = {};
+    for (const vote of Object.values(votes)) reactions[vote] = (reactions[vote] ?? 0) + 1;
+    return {...message, reactions, mine:owner ? votes[owner] ?? null : null};
+  });
+  return {count:chat?.count ?? 0, revision:chat?.revision ?? 0, messages};
+}
+
 export function view(table: Table, me: number) {
   const hand = table.hand;
   const votes = table.runout?.votes;
@@ -457,7 +472,7 @@ export function view(table: Table, me: number) {
     preLimits: waitingLimits(table, me),
     queued: table.seats[me]?.queued ?? null,
     queueRevision: table.seats[me]?.queueRevision ?? 0,
-    chat: seats[me] && table.chat ? table.chat : { count: 0, messages: [] },
+    chat: chatView(table,me),
     bigBlind: hand?.bigBlind ?? 2, tournament: table.tournament,
     champion: table.tournament && hand?.street === 'done' && ready(table).length === 1 ? table.button : null,
     runout: table.runout && hand ? {

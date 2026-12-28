@@ -108,7 +108,8 @@ export default function Poker() {
       if (!old || old.id !== next.id || old.version < next.version) return next;
       if (old.version === next.version) {
         if (old.queueRevision < next.queueRevision) return next;
-        if (old.queueRevision === next.queueRevision && old.chat.count < next.chat.count) return next;
+        if (old.queueRevision === next.queueRevision &&
+          (old.chat.count < next.chat.count || old.chat.revision < next.chat.revision)) return next;
       }
       return old;
     });
@@ -195,8 +196,8 @@ export default function Poker() {
       <fieldset disabled={busy || offline} aria-busy={busy} className={s.shell}>
         {id && !room ? <div className={s.loading}>Opening table… <a href="/poker">Back to lobby</a></div> :
           seated ? <Game room={room} clockOffset={room.clockOffset} paused={busy || offline}
-            postMessage={async (messageId, text) => {
-              accept(await request({kind: 'chat', id: room.id, messageId, text}));
+            postMessage={async message => {
+              accept(await request({...message, id:room.id}));
             }}
             send={action => submit({ ...action, id: room.id, version: room.version })} /> :
           <Lobby room={room} enter={submit} />}
