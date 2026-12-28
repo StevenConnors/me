@@ -65,7 +65,7 @@ export function Actions({room, send, wait}: Props & {wait:number}) {
   </>;
   if (hero.observing) return <>
     <strong>Spectating · Out of chips</strong>
-    {!room.tournament && room.street === 'done' &&
+    {!room.tournament && (room.street === 'done' || room.street === 'waiting') &&
       <button className={s.gold} onClick={() => send({kind:'rebuy'})}>Rebuy · {room.buyIn} BB</button>}
   </>;
   if (room.runout) {
