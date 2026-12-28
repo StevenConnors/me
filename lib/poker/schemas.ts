@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-const name = z.string().trim().min(1).max(14).regex(/^[^\p{Cc}\p{Cf}]+$/u);
+const name = z.string().trim().min(1).max(14).regex(new RegExp('^[^\\p{Cc}\\p{Cf}]+$', 'u'));
 const id = z.string().regex(/^[a-f0-9]{24}$/);
 const version = z.int().nonnegative();
 const variant = z.enum(['holdem', 'omaha', 'bomb', 'double', 'pineapple']);
