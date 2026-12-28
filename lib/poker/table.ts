@@ -212,7 +212,8 @@ function movePlayer(table: Table, hand: Hand, move: Move, now: number) {
       }
     }
   }
-  if (next.actor >= 0 && next.street !== hand.street) {
+  // Discarding doesn't reopen betting after a preflop all-in.
+  if (next.actor >= 0 && next.street !== 'discard' && next.street !== hand.street) {
     table.aggressor = null;
     table.streetBets = 0;
   }

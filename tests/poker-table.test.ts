@@ -169,3 +169,16 @@ it('only lets the button change bounties before the deal and skips an absent pla
   expect(view(table, 1).seats[0]).toMatchObject({away:true, folded:true});
   expect(view(table, 1).actor).toBe(1);
 });
+
+it('keeps the all-in bettor first to show through flop discards', () => {
+  const table = freshTable('table',100);
+  join(table,'A','A');
+  join(table,'B','B');
+  const cmd = {id:'table',version:0};
+  act(table,0,{...cmd,kind:'deal',variant:'pineappleFlop'},1000);
+  act(table,0,{...cmd,kind:'raise',to:200},1100);
+  act(table,1,{...cmd,kind:'call'},1200);
+  act(table,1,{...cmd,kind:'discard',index:0},1300);
+  act(table,0,{...cmd,kind:'discard',index:0},1400);
+  expect(table.aggressor).toBe(0);
+});
