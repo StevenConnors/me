@@ -16,6 +16,7 @@ type Seat = {
   stack: number;
   away: boolean;
   shown: number[];
+  showRequests?: number[];
 };
 
 export type Table = {
@@ -181,7 +182,10 @@ function start(table: Table, variant: Variant, now: number) {
   table.aggressor = null;
   table.streetBets = 0;
   table.threeBet = null;
-  table.seats.forEach(seat => { seat.shown = []; });
+  table.seats.forEach(seat => {
+    seat.shown = [];
+    seat.showRequests = [];
+  });
   const tournament = table.tournament;
   if (tournament) {
     tournament.started ??= now;
@@ -250,7 +254,40 @@ export function tick(table: Table, now: number) {
   return true;
 }
 
+function showCards(table: Table, seat: number, index?: number) {
+  const player = table.hand?.players[table.positions.indexOf(seat)];
+  if (!player || (index !== undefined && !player.cards[index])) {
+    throw new TableError('No card to show.');
+  }
+  const target = table.seats[seat];
+  if (index === undefined) target.shown = player.cards.map((_, i) => i);
+  else if (!target.shown.includes(index)) target.shown.push(index);
+}
+
+function showVote(table: Table, me: number, target: number) {
+  if (table.hand?.street !== 'done' || me === target) return null;
+  const players = table.positions.filter(index => table.seats[index].owner);
+  const needed = Math.floor(players.length / 2) + 1;
+  if (needed >= players.length || !players.includes(me) || !players.includes(target)) return null;
+  const seat = table.seats[target];
+  const cards = table.hand.players[table.positions.indexOf(target)].cards;
+  if (seat.shown.length === cards.length) return null;
+  const requests = seat.showRequests ?? [];
+  return {needed, count: requests.length, requested: requests.includes(me)};
+}
+
 export function act(table: Table, me: number, action: Action, now: number) {
+  if (action.kind === 'requestShow') {
+    const vote = showVote(table, me, action.target);
+    if (!vote || vote.requested || action.handNumber !== table.number) {
+      throw new TableError('No show request available for this hand.');
+    }
+    const target = table.seats[action.target];
+    target.showRequests ??= [];
+    target.showRequests.push(me);
+    if (target.showRequests.length >= vote.needed) showCards(table, action.target);
+    return;
+  }
   // Concurrent votes are independent and bound to this specific hand.
   if (table.version !== action.version && action.kind !== 'run') throw new TableError('The table changed. Try again.');
   const seat = table.seats[me];
@@ -296,15 +333,8 @@ export function act(table: Table, me: number, action: Action, now: number) {
     return;
   }
   switch (action.kind) {
-    case 'show': {
-      const player = hand?.players[table.positions.indexOf(me)];
-      if (!player || (action.index !== undefined && !player.cards[action.index])) {
-        throw new TableError('No card to show.');
-      }
-      if (action.index === undefined) seat.shown = player.cards.map((_, index) => index);
-      else if (!seat.shown.includes(action.index)) seat.shown.push(action.index);
-      return;
-    }
+    case 'show':
+      return showCards(table, me, action.index);
     case 'bounty':
       if (table.button !== me) throw new TableError('Only the button can change the bounty.', 403);
       table.bounties[action.pair] = action.enabled;
@@ -352,6 +382,7 @@ export function view(table: Table, me: number) {
       equity: player && !player.folded ? table.runout?.shares[position] ?? null : null,
       observing: !stack && (!player || !running(table)),
       name, avatar, stack, away, bot: !owner, playing: Boolean(player),
+      showVote: showVote(table, me, i),
       shown, cards: player?.cards.filter((_, index) => i === me || shown.includes(index)) ?? [],
       count: player?.cards.length ?? 0, action: player?.action ?? '',
       folded: player?.folded ?? false, bet: player?.bet ?? 0,
