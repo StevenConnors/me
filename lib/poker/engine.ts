@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import { ranks, settle } from './showdown';
+import { deckCards, settle } from './showdown';
 
 const variants = ['holdem', 'omaha', 'bomb', 'double', 'pineapple'] as const;
 export type Variant = typeof variants[number];
@@ -28,13 +28,12 @@ export type Hand = {
   deck: string[];
   acted: boolean[];
   lastRaise: number;
+  bigBlind: number;
+  pauseAllIn: boolean;
 };
 
-const bigBlind = 2;
-const bombAnte = 10;
-
 function shuffledDeck() {
-  const deck = ranks.split('').flatMap(rank => ['c', 'd', 'h', 's'].map(suit => rank + suit));
+  const deck = deckCards.slice();
   for (let i = deck.length - 1; i > 0; i--) {
     const j = randomInt(i + 1);
     [deck[i], deck[j]] = [deck[j], deck[i]];
@@ -55,7 +54,9 @@ function blindSeats(hand: Hand) {
   return { small, big: (small + 1) % count };
 }
 
-export function deal(stacks: number[], dealer: number, variant: Variant): Hand {
+export function deal(stacks: number[], dealer: number, variant: Variant,
+  {bigBlind = 2, pauseAllIn = false} = {}): Hand {
+  if (!Number.isSafeInteger(bigBlind) || bigBlind < 2 || bigBlind % 2) throw new Error('Invalid blinds');
   if (stacks.length < 2 || stacks.length > 6 || !Number.isInteger(dealer) || dealer < 0 || dealer >= stacks.length) {
     throw new Error('Invalid player count or dealer');
   }
@@ -73,7 +74,7 @@ export function deal(stacks: number[], dealer: number, variant: Variant): Hand {
     stack, bet: 0, paid: 0, folded: false, cards: deck.splice(0, holeCount), action: '',
   }));
   const hand: Hand = {
-    players, dealer, variant, deck,
+    players, dealer, variant, deck, bigBlind, pauseAllIn,
     boards: variant === 'double' ? [[], []] : [[]],
     street: variant === 'pineapple' ? 'discard' : 'preflop',
     actor: (dealer + 1) % players.length,
@@ -82,12 +83,12 @@ export function deal(stacks: number[], dealer: number, variant: Variant): Hand {
     lastRaise: bigBlind,
   };
   if (variant === 'bomb' || variant === 'double') {
-    for (const player of players) commit(player, Math.min(bombAnte, player.stack), 'Ante');
+    for (const player of players) commit(player, Math.min(5 * bigBlind, player.stack), 'Ante');
     dealStreet(hand);
     advance(hand, dealer);
   } else {
     const { small, big } = blindSeats(hand);
-    commit(players[small], 1, 'SB');
+    commit(players[small], Math.min(bigBlind / 2, players[small].stack), 'SB');
     commit(players[big], Math.min(bigBlind, players[big].stack), 'BB');
     if (hand.street !== 'discard') advance(hand, big);
   }
@@ -100,7 +101,7 @@ function dealStreet(hand: Hand) {
   else hand.street = 'river';
   for (const board of hand.boards) board.push(...hand.deck.splice(0, hand.street === 'flop' ? 3 : 1));
   hand.acted.fill(false);
-  hand.lastRaise = bigBlind;
+  hand.lastRaise = hand.bigBlind;
   for (const player of hand.players) {
     player.bet = 0;
     if (!player.folded && player.stack > 0) player.action = '';
@@ -114,7 +115,7 @@ function canBet(player: Player) {
 // A short big blind still sets the bring-in unless all opponents are all-in.
 function betting(hand: Hand) {
   const contested = hand.players.filter(canBet).length > 1;
-  const bringIn = contested && hand.street === 'preflop' ? bigBlind : 0;
+  const bringIn = contested && hand.street === 'preflop' ? hand.bigBlind : 0;
   const price = Math.max(bringIn, ...hand.players.map(player => player.bet));
   return { contested, price };
 }
@@ -133,13 +134,25 @@ function advance(hand: Hand, after: number) {
       }
     }
     if (hand.street === 'river') return settle(hand);
+    if (!contested && hand.pauseAllIn) {
+      hand.actor = -1;
+      return;
+    }
     dealStreet(hand);
     after = hand.dealer;
   }
 }
 
+// Called only after action has closed with cards still to come.
+export function runStreet(hand: Hand, twice = false) {
+  if (hand.actor !== -1 || hand.street === 'done') throw new Error('No pending runout');
+  if (twice && hand.boards.length === 1) hand.boards.push(hand.boards[0].slice());
+  dealStreet(hand);
+  if (hand.street === 'river') settle(hand);
+}
+
 export function limits(hand: Hand): { call: number; min: number; max: number } {
-  if (hand.street === 'done' || hand.street === 'discard') return { call: 0, min: 0, max: 0 };
+  if (hand.actor < 0 || hand.street === 'discard') return { call: 0, min: 0, max: 0 };
   const player = hand.players[hand.actor];
   const { contested, price } = betting(hand);
   const owed = price - player.bet;
@@ -170,7 +183,7 @@ function discard(hand: Hand, move: Move) {
 }
 
 export function play(hand: Hand, seat: number, move: Move): Hand {
-  if (hand.street === 'done' || seat !== hand.actor) throw new Error('Out of turn');
+  if (hand.actor < 0 || seat !== hand.actor) throw new Error('Out of turn');
   const next = structuredClone(hand);
   if (next.street === 'discard') {
     discard(next, move);

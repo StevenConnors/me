@@ -1,6 +1,7 @@
 import type { Hand } from './engine';
 
 export const ranks = '23456789TJQKA';
+export const deckCards = ranks.split('').flatMap(rank => ['c', 'd', 'h', 's'].map(suit => rank + suit));
 const labels = [
   'High card', 'Pair', 'Two pair', 'Three of a kind', 'Straight',
   'Flush', 'Full house', 'Four of a kind', 'Straight flush',
@@ -58,6 +59,42 @@ function bestHand(hole: string[], board: string[], omaha: boolean) {
   return hands.map(score).reduce(stronger);
 }
 
+function winningSeats(eligible: number[], scores: number[][]) {
+  const best = eligible.map(seat => scores[seat]).reduce(stronger);
+  return eligible.filter(seat => compare(scores[seat], best) === 0);
+}
+
+function completions(unseen: string[], count: number) {
+  if (count <= 2) return combinations(unseen, count);
+  // Preflop has over a million runouts. Sample without replacement within each board.
+  return Array.from({length: 1500}, () => {
+    for (let i = 0; i < count; i++) {
+      const j = i + Math.floor(Math.random() * (unseen.length - i));
+      [unseen[i], unseen[j]] = [unseen[j], unseen[i]];
+    }
+    return unseen.slice(0, count);
+  });
+}
+
+// Main-pot equity uses public information only, never the actual deck,
+// discards or folded hands. Each board contributes equally and ties split.
+export function equity(hand: Hand) {
+  const live = hand.players.flatMap((player, i) => player.folded ? [] : [i]);
+  const visible = new Set([...hand.boards.flat(), ...live.flatMap(i => hand.players[i].cards)]);
+  const unseen = deckCards.filter(card => !visible.has(card));
+  const shares = hand.players.map(() => 0);
+  for (const board of hand.boards) {
+    const outcomes = completions(unseen, 5 - board.length);
+    for (const rest of outcomes) {
+      const full = board.concat(rest);
+      const scores = hand.players.map(p => p.folded ? [] : bestHand(p.cards, full, hand.variant === 'omaha'));
+      const winners = winningSeats(live, scores);
+      for (const seat of winners) shares[seat] += 1 / (outcomes.length * winners.length * hand.boards.length);
+    }
+  }
+  return shares.map(share => Math.round(share * 1000) / 10);
+}
+
 function award(hand: Hand, payout: Hand['awards'][number]) {
   if (payout.amount === 0) return;
   hand.players[payout.seat].stack += payout.amount;
@@ -99,11 +136,10 @@ export function settle(hand: Hand) {
     }
     scores.forEach((boardScores, board) => {
       const share = Math.floor(pot / boards.length) + (board === 0 ? pot % boards.length : 0);
-      const best = eligible.map(seat => boardScores[seat]).reduce(stronger);
-      const winners = eligible.filter(seat => compare(boardScores[seat], best) === 0);
+      const winners = winningSeats(eligible, boardScores);
       winners.forEach((seat, i) => {
         const amount = Math.floor(share / winners.length) + (i < share % winners.length ? 1 : 0);
-        award(hand, { seat, amount, board, label: labels[best[0]] });
+        award(hand, { seat, amount, board, label: labels[boardScores[seat][0]] });
       });
     });
   }
