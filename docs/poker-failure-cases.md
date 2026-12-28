@@ -1,6 +1,6 @@
 # Poker
 
-- A raise over the blind, a call or a fourth bet triggers the objection. A real third bet misses a seat, repeats on polling, obscures controls, or animates despite reduced motion.
+- A raise over the blind, a call or a fourth bet triggers the burst. A real third bet fails to show “3bet” at every seat, repeats on polling, obscures controls, or animates despite reduced motion.
 
 - Voice captures a microphone before opt-in, keeps it open on exit or makes betting depend on microphone permission.
 - An unseated visitor receives voice signaling, another seat receives a private offer, or a stale tab disconnects the new call.

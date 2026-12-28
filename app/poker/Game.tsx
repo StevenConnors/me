@@ -108,8 +108,8 @@ function Objection({event}: {event: NonNullable<TableView['threeBet']>}) {
   }, []);
   if (!visible) return null;
   return <div className={s.objection} role="status" aria-label="3-bet">
-    <strong lang="ja">異議あり！</strong>
-    <span>{event.name} · 3-BET TO {event.to}</span>
+    <strong>3bet</strong>
+    <span>{event.name} · {event.to} chips</span>
   </div>;
 }
 
