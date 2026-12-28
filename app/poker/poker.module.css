@@ -13,11 +13,12 @@
 }
 
 .scene::before {
+  --arcade-art: url('/poker/nakano.webp');
   content: "";
   position: fixed;
   inset: 0;
   background: linear-gradient(180deg,#04092110 0%,#0b102b33 35%,#040c24dc 100%),
-    url('/poker/nakano.webp') center top / cover;
+    var(--arcade-art) center top / cover;
   pointer-events: none;
 }
 
@@ -354,7 +355,11 @@
 .range button { padding: 10px; font-size: 13px; }
 .range input { width: 0; min-width: 0; flex: 1; accent-color: var(--yellow); padding: 0; }
 @media (max-width: 600px) {
-  .scene::before { background-size: cover, min(220vw,150dvh) auto; background-repeat: no-repeat; }
+  .scene::before {
+    --arcade-art: url('/poker/nakano-mobile.webp');
+    background-size: cover, min(110vw,75dvh) auto;
+    background-repeat: no-repeat;
+  }
   .lobby { padding-top: min(30vw,19dvh); }
   .game header button { font-size: 12px; padding: 10px; }
   .game header .brand { font-size: clamp(17px,5.6vw,24px); }
