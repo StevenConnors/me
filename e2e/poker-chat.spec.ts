@@ -14,7 +14,7 @@ test('table chat preserves a pending raise and stays private to seated players',
     await friend.getByLabel('Your name').fill('Rei');
     await friend.getByRole('button', {name: 'Join table'}).click();
     await page.getByRole('button', {name: /Deal hand/}).click();
-    await page.getByRole('slider', {name: 'Bet size'}).press('ArrowRight');
+    await page.getByRole('button', {name: 'Add 5 chips',exact:true}).click();
     const raise = page.getByRole('button', {name: /Raise to/});
     await expect(raise).toHaveText('Raise to 5');
     const amount = await raise.innerText();

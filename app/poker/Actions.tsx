@@ -38,9 +38,45 @@ function Dealer({room, send, wait}: Props & { wait: number }) {
   );
 }
 
-function PreActions({room, send, bounds}: Props & {bounds: NonNullable<TableView['preLimits']>}) {
-  const {min,max,call} = bounds;
-  const [total,setTotal] = useState(min);
+type Bounds = NonNullable<TableView['preLimits']>;
+
+function useChips(room: TableView, {min,max,call}: Bounds, waiting = false) {
+  // The default minimum is a shortcut. The first chip starts an exact total.
+  const [choices,setChoices] = useState<number[]>([]);
+  const total = choices.at(-1) ?? min;
+  const seat = room.seats[room.me];
+  const stack = seat.stack + seat.bet;
+  const half = seat.bet + call + Math.round((room.pot + call) / 2);
+  const select = (amount: number) => setChoices(previous => [...previous,amount]);
+  const valid = total >= min && total <= max;
+  const tray = min > 0 && <>
+    <div className={s.range}>
+      <div>
+        <strong>{waiting ? 'Queue' : 'Total'} {total}</strong>
+        <small>{stack - Math.max(total,seat.bet)} left</small>
+      </div>
+      <button onClick={() => select(min)}>Min {min}</button>
+      <button onClick={() => select(Math.min(max,Math.max(min,half)))}>½ pot</button>
+      <button onClick={() => select(max)}>{max === stack ? 'All-in' : 'Pot'}</button>
+      <button aria-label="Undo chip" disabled={!choices.length}
+        onClick={() => setChoices(previous => previous.slice(0,-1))}>Undo</button>
+    </div>
+    <div className={s.tray} role="group" aria-label="Betting chips">
+      {[1,5,10,25,50,100].map(value => <button key={value}
+        aria-label={'Add ' + value + (value === 1 ? ' chip' : ' chips')}
+        disabled={(choices.at(-1) ?? 0) + value > max}
+        onClick={() => setChoices(previous => {
+          const amount = (previous.at(-1) ?? 0) + value;
+          return amount <= max ? [...previous,amount] : previous;
+        })}><span>{value}</span></button>)}
+    </div>
+  </>;
+  return {total,valid,tray};
+}
+
+function PreActions({room, send, bounds}: Props & {bounds: Bounds}) {
+  const {min,call} = bounds;
+  const {total,valid,tray} = useChips(room,bounds,true);
   const verb = call + room.seats[room.me].bet ? 'Raise to' : 'Bet';
   const match = call ? 'Call ' + call : 'Check';
   const fallback = call ? 'Fold' : 'Check/Fold';
@@ -56,40 +92,31 @@ function PreActions({room, send, bounds}: Props & {bounds: NonNullable<TableView
     </>;
   }
   return <>
-    <div className={s.range}>
-      <small>Pre-action</small>
-      {min > 0 && <input type="range" aria-label="Pre-bet size" min={min} max={max} value={total}
-        onChange={event => setTotal(Number(event.target.value))} />}
-    </div>
+    {tray || <small>Pre-action</small>}
     <div className={s.games}>
       <button aria-label={'Queue ' + fallback.toLowerCase()} onClick={() => queue({kind:'checkFold'})}>{fallback}</button>
       <button aria-label={'Queue ' + match.toLowerCase()} onClick={() => queue({kind:'call',amount:call})}>{match}</button>
-      {min > 0 && <button aria-label={'Queue ' + verb.toLowerCase() + ' ' + total}
+      {min > 0 && <button disabled={!valid} aria-label={'Queue ' + verb.toLowerCase() + ' ' + total}
         onClick={() => queue({kind:'raise',to:total})}>{verb} {total}</button>}
     </div>
   </>;
 }
 
 function Bets({room, send}: Props) {
-  const {min, max, call} = room.limits ?? {min:0, max:0, call:0};
-  const [total, setTotal] = useState(min);
+  const bounds = room.limits ?? {min:0, max:0, call:0};
+  const {min,call} = bounds;
+  const {total,valid,tray} = useChips(room,bounds);
   const seat = room.seats[room.me];
   const all = seat.stack + seat.bet;
   const price = seat.bet + call;
   const verb = total === all ? 'All-in' : price ? 'Raise to' : 'Bet';
   return (
     <>
-      {min > 0 && <div className={s.range}>
-        <button onClick={() => setTotal(min)}>Min</button>
-        <input type="range" aria-label="Bet size" min={min} max={max} value={total}
-          onChange={e => setTotal(Number(e.target.value))} />
-        <button onClick={() => setTotal(Math.min(max, Math.max(min, price + Math.round((room.pot + call) / 2))))}>½ pot</button>
-        <button onClick={() => setTotal(max)}>{max === all ? 'All-in' : 'Pot'}</button>
-      </div>}
+      {tray}
       <div className={s.bets}>
         <button onClick={() => send({kind:'fold'})}>Fold</button>
         <button onClick={() => send({kind:'call'})}>{call ? 'Call ' + call : 'Check'}</button>
-        {min > 0 && <button className={s.gold} onClick={() => send({kind:'raise', to:total})}>{verb} {total}</button>}
+        {min > 0 && <button className={s.gold} disabled={!valid} onClick={() => send({kind:'raise', to:total})}>{verb} {total}</button>}
       </div>
     </>
   );

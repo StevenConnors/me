@@ -1,5 +1,9 @@
 # Poker
 
+- Tapping a chip immediately submits a bet, starts above the chosen denomination, drops a tap, or shows the wrong stack after accounting for posted blinds.
+- Undo, minimum and half-pot sizing fail to restore the desired total. The picker exceeds the stack or pot limit, accepts an under-raise, or loses its value when chat updates.
+- Live or queued chips overflow on a phone, hide cards or shift the controls beyond reach.
+
 - A heart or laugh disappears on reload, duplicates on a retry, or overwrites another player's reaction. Switching or removing a reaction increments unread counts or resets a bet.
 - An unseated visitor can react or read reactions, or a response exposes seat credentials. Reaction controls overflow on a phone.
 - Leaving and rejoining creates a second vote because the old seat's reaction survives.
