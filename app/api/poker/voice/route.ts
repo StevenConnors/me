@@ -69,6 +69,7 @@ export async function POST(request: NextRequest) {
     );
     return {id: call.peer, name: seats.get(call._id), description: received ? undefined : description};
   });
-  return NextResponse.json({me: peer, peers, relay: command.kind === 'join' ? relay(peer) : undefined},
+  // Later participants and retries need fresh credentials even in multi-hour games.
+  return NextResponse.json({me: peer, peers, relay: relay(peer)},
     {headers: {'Cache-Control': 'private, no-store'}});
 }
