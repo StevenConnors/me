@@ -1,13 +1,16 @@
+import { useState } from 'react';
 import s from './poker.module.css';
 
 const suits: Record<string, string> = { h: '♥', d: '♦', s: '♠', c: '♣' };
 
-export function Card({ card }: { card: string }) {
+export function Card({ card, flip = false }: { card: string; flip?: boolean }) {
+  // Changing streets must not restart the animation of a card already on the felt.
+  const [turnOver] = useState(flip);
   if (!card) return <span className={s.back} />;
   const rank = card[0];
   const suit = card[1];
   return (
-    <span className={s.card} data-red={suit === 'h' || suit === 'd'} aria-label={card}>
+    <span className={s.card} data-flip={turnOver} data-red={suit === 'h' || suit === 'd'} aria-label={card}>
       {rank === 'T' ? '10' : rank}<span>{suits[suit]}</span>
     </span>
   );

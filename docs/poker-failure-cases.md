@@ -1,5 +1,8 @@
 # Poker
 
+- After an all-in, the turn or river lands without a face-down pause. Both runouts flip at once, a winner or payout appears early, or polling replays the reveal.
+- Ordinary betting, an already dealt flop and reduced-motion settings get the same animation as a new all-in card.
+
 - Tapping a chip immediately submits a bet, starts above the chosen denomination, drops a tap, or shows the wrong stack after accounting for posted blinds.
 - Undo, minimum and half-pot sizing fail to restore the desired total. The picker exceeds the stack or pot limit, accepts an under-raise, or loses its value when chat updates.
 - Live or queued chips overflow on a phone, hide cards or shift the controls beyond reach.

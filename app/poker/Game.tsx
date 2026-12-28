@@ -74,7 +74,43 @@ function Hero({room, send}: Props) {
   );
 }
 
-function Center({room, invite}: {room:TableView; invite:()=>void}) {
+// Keep equity, stacks, showdown cards and sounds on the last visible street
+// until every board has turned over. Chat updates must not restart the deal.
+function useRunout(latest: TableView) {
+  const [shown,setShown] = useState(latest);
+  const [turned,setTurned] = useState(0);
+  const before = shown.boards[0]?.length ?? 0;
+  const after = latest.boards[0]?.length ?? 0;
+  const count = after - before;
+  const dealing = shown.runout && shown.number === latest.number && shown.id === latest.id &&
+    (before === 0 ? after === 3 : count === 1);
+  const cards = dealing ? count * latest.boards.length : 0;
+  const step = after === 3 ? 190 : 440;
+  useEffect(() => {
+    if (!cards) return;
+    const pause = after === 5 ? 1450 : 850;
+    const timers = Array.from({length:cards},(_,i) =>
+      window.setTimeout(() => setTurned(i + 1),pause + i * step));
+    timers.push(window.setTimeout(() => setTurned(cards + 1),pause + (cards - 1) * step + 380));
+    return () => timers.forEach(window.clearTimeout);
+  },[cards,after,step]);
+
+  useEffect(() => {
+    if (!cards || turned > cards) {
+      setShown(latest);
+      setTurned(0);
+    }
+  },[cards,turned,latest]);
+  if (!dealing || !shown.runout) return {room:latest,street:null};
+  const street = after === 3 ? 'Flop' : after === 4 ? 'Turn' : 'River';
+  const boards = latest.boards.map((board,index) =>
+    board.map((card,i) => i < before || index * count + i - before < turned ? card : ''));
+  const room = {...shown, boards, chat:latest.chat, deadline:0,
+    runout:{...shown.runout,canVote:false,agreed:null}};
+  return {room,street};
+}
+
+function Center({room, invite, dealing}: {room:TableView; invite:()=>void; dealing:string | null}) {
   if (room.street === 'waiting') {
     return <div className={s.center}>
       <Logo />
@@ -86,12 +122,13 @@ function Center({room, invite}: {room:TableView; invite:()=>void}) {
   return <div className={s.center} key={room.number} data-double={room.boards.length > 1}>
     <div className={s.pot}>
       <span className={s.chip} /> Pot <strong>{room.pot}</strong>
-      <span>{done ? room.showdown ? 'Showdown' : 'Hand over' : room.street}</span>
+      {dealing ? <span className={s.dealing} role="status" aria-label={'Dealing ' + dealing}>{dealing}…</span>
+        : <span>{done ? room.showdown ? 'Showdown' : 'Hand over' : room.street}</span>}
     </div>
     {room.boards.map((board, index) =>
-      <div key={index} className={s.board} aria-label={'Board ' + (index + 1)}>
-        {Array.from({length:5}, (_, i) => board[i]
-          ? <Card key={board[i]} card={board[i]} /> : <span key={i} className={s.slot} />)}
+      <div key={index} className={s.board} data-dealing={Boolean(dealing)} aria-label={'Board ' + (index + 1)}>
+        {Array.from({length:5}, (_, i) => i < board.length
+          ? <Card key={board[i] || 'back' + i} card={board[i]} flip={Boolean(dealing)} /> : <span key={i} className={s.slot} />)}
       </div>)}
     {done && <div className={s.awards} role="status">
       {room.awards.map((award, i) => <div key={i}>
@@ -129,9 +166,10 @@ function Objection({event}: {event: NonNullable<TableView['threeBet']>}) {
   </div>;
 }
 
-export function Game({room, send, clockOffset, postMessage, paused}: Props & {
+export function Game({room:latest, send, clockOffset, postMessage, paused}: Props & {
   clockOffset: number; postMessage: PostMessage; paused: boolean;
 }) {
+  const {room,street:dealing} = useRunout(latest);
   const [initialVersion] = useState(room.version);
   const [localTime, setLocalTime] = useState(Date.now);
   const now = localTime + clockOffset;
@@ -258,7 +296,7 @@ export function Game({room, send, clockOffset, postMessage, paused}: Props & {
       <div className={s.stage}>
         <Felt won={won} />
         <Opponents room={room} />
-        <Center room={room} invite={invite} />
+        <Center room={room} invite={invite} dealing={dealing} />
         <Hero room={room} send={send} />
         {history && <History room={room} close={() => setHistory(false)} />}
         {room.threeBet && room.threeBet.version > initialVersion && now - room.threeBet.at < 6000 &&

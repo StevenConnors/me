@@ -358,6 +358,22 @@
 }
 .board :nth-child(2) { animation-delay: .08s; }
 .board :nth-child(3) { animation-delay: .16s; }
+.pot .dealing:last-child { color: var(--yellow); font-weight: 900; }
+.board[data-dealing=true] .back {
+  border-color: #fff0ad;
+  box-shadow: 0 0 16px #ffd65caa, 0 3px 0 #094891;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .board[data-dealing=true] .back { animation: suspense .7s ease-in-out infinite alternate; }
+  .board .card[data-flip=true] { animation: flip .35s ease-out backwards; }
+}
+@keyframes suspense {
+  to { transform: translateY(-6%) scale(1.04); box-shadow: 0 0 22px #fff19a; }
+}
+@keyframes flip {
+  from { transform: perspective(320px) rotateY(-90deg) scale(1.15); }
+  65% { transform: perspective(320px) rotateY(9deg) scale(1.1); }
+}
 @keyframes deal {
   from { opacity: 0; transform: translateY(-16px) rotateY(70deg); }
 }
