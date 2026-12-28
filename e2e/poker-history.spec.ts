@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test('players can revisit completed hands without exposing hidden cards', async ({page,browser,request}) => {
   test.setTimeout(60_000);
+  await page.addInitScript(() => Object.defineProperty(AbortSignal,'any',{value:undefined}));
   const ken = await browser.newContext();
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));

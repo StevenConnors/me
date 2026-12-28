@@ -39,19 +39,28 @@ export function History({room,close}: {room:TableView; close:()=>void}) {
   useEffect(() => {
     if (!number) return;
     const controller = new AbortController();
+    const timeout = window.setTimeout(() => {
+      controller.abort();
+      setFailed(true);
+    }, 10000);
     setFailed(false);
     async function load() {
       const res = await fetch('/api/poker',{
         method:'POST', headers:{'Content-Type':'application/json'},
         body:JSON.stringify({kind:'history',id:room.id,number}),
-        signal:AbortSignal.any([controller.signal,AbortSignal.timeout(10000)]),
+        signal:controller.signal,
       });
       if (!res.ok) throw new Error('Unavailable');
       const data: HistoryView = await res.json();
       if (!controller.signal.aborted) setHand(data);
     }
-    load().catch(() => { if (!controller.signal.aborted) setFailed(true); });
-    return () => controller.abort();
+    load().catch(() => {
+      if (!controller.signal.aborted) setFailed(true);
+    }).finally(() => window.clearTimeout(timeout));
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
   },[room.id, number, reveal, retry]);
   return <section className={s.history} aria-label="Hand history">
     <div className={s.games}>

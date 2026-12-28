@@ -4,6 +4,7 @@
 - Raises, calls, checks, folds, forced bets, automatic actions, discards or payouts are missing or under the wrong street. A retry duplicates a move.
 - A visitor or a replacement player can read hidden cards. History reveals a discard, misses a voluntary show, or displays a private pre-action.
 - At 390 px the history list breaks the layout, obscures betting controls or resets the current raise amount.
+- History fails to load in Safari versions without AbortSignal.any, even on retry.
 
 - A queued check calls a bet, a queued call or raise pays a changed price, or Check/Fold fails to check for free and fold facing a bet.
 - A queued move disappears on reload, is visible to another seat, invalidates the current player's turn, fires twice or survives cancellation, a street change or the hand ending.
