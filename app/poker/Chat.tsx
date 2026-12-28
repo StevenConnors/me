@@ -71,7 +71,7 @@ export function Chat({room, open, toggle, postMessage}: Props) {
         void send();
       }}>
         <input value={draft} readOnly={sending} maxLength={240} aria-label="Message the table"
-          autoComplete="off" enterKeyHint="send" placeholder="Message the table…" onChange={event => {
+          autoComplete="off" enterKeyHint="send" placeholder="Message…" onChange={event => {
             setDraft(event.target.value);
             setFailed(false);
             retryId.current = null;

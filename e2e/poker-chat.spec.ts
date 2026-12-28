@@ -32,6 +32,9 @@ test('table chat preserves a pending raise and stays private to seated players',
     await page.getByLabel('Message the table').press('Enter');
     await expect(friend.getByRole('log')).toContainText('Thanks!');
     const panel = friend.getByRole('region', {name: 'Table chat'});
+    const opponent = friend.locator('span').filter({hasText: /^June$/}).locator('..');
+    expect(await opponent.evaluate(el => el.getBoundingClientRect().right))
+      .toBeLessThanOrEqual(await panel.evaluate(el => el.getBoundingClientRect().left));
     const pot = friend.getByText('preflop', {exact: true}).locator('..');
     expect(await panel.evaluate(el => el.getBoundingClientRect().bottom))
       .toBeLessThanOrEqual(await pot.evaluate(el => el.getBoundingClientRect().top));

@@ -227,7 +227,7 @@
   top: 0;
   right: 10px;
   z-index: 6;
-  width: min(380px,100% - 20px);
+  width: min(380px,70% - 10px);
   height: min(320px,35%);
   display: flex;
   flex-direction: column;
@@ -246,7 +246,7 @@
 .message .avatar { flex: 0 0 30px; }
 .message b { font-size: 13px; color: var(--ice); margin-right: 6px; }
 .message p { display: inline; margin-left: 6px; font-weight: 500; line-height: 1.4; white-space: pre-wrap; }
-.chat input { flex: 1; min-width: 0; font-size: 16px; background: #040c20; }
+.chat input { flex: 1; min-width: 0; font-size: 16px; padding-inline: 7px; background: #040c20; }
 .game .chat form button[type=submit] { min-height: 44px; color: #0c1c38; background: var(--yellow); }
 .game .chat form button[type=button] { width: 44px; height: 44px; font: 22px/1 Arial,sans-serif; }
 .chat form button:disabled { opacity: .65; }
@@ -342,6 +342,19 @@
 .opponent[data-position="1"], .opponent[data-position="5"] { top: 70%; }
 .opponent[data-position="1"], .opponent[data-position="2"] { left: 14%; }
 .opponent[data-position="4"], .opponent[data-position="5"] { left: 86%; }
+.game:has(.chat) .opponent:is([data-position="2"],[data-position="3"],[data-position="4"]) {
+  left: 15%;
+  top: 17%;
+}
+/* Stack the upper seats beside the chat. The two lower seats stay on the rail. */
+.game:has(.chat) .stage:has([data-position="2"]) .opponent:is([data-position="2"],[data-position="3"],[data-position="4"]) {
+  & .avatar, & .pocket, & .bot, & .button { display: none; }
+  & .name { margin: 0; font-size: 11px; padding-block: 1px; }
+  & .status { padding-block: 1px; }
+  & .player[data-active=true] .name { border-color: #56ffda; }
+  &[data-position="2"] { top: 5%; }
+  &[data-position="4"] { top: 29%; }
+}
 .player { position: relative; display: grid; grid-template-columns: 100%; justify-items: center; width: clamp(76px,25cqw,122px); }
 .player .avatar { width: var(--face); }
 .player[data-active=true] .avatar { box-shadow: 0 0 0 4px #56ffda,0 0 25px #22ffd9; }
