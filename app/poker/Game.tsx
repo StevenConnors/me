@@ -1,0 +1,216 @@
+import { useEffect, useRef, useState } from 'react';
+import type { TableView } from '@/lib/poker/table';
+import { Actions, games } from './Actions';
+import { Avatar, Card, Logo } from './Cards';
+import { Felt } from './Felt';
+import type { Send } from './Poker';
+import s from './poker.module.css';
+
+type Props = { room: TableView; send: Send };
+
+function Player({room, index}: {room: TableView; index:number}) {
+  const seat = room.seats[index];
+  const win = room.awards.some(a => a.seat === index && a.label !== 'Uncalled');
+  const live = room.actor >= 0;
+  const text = seat.observing ? 'Watching' : seat.away ? 'Away' : live && !seat.playing ? 'Next hand' : live && seat.action;
+  return (
+    <div className={s.player} data-active={room.actor === index} data-win={win}
+      data-fold={seat.folded && live}>
+      <Avatar index={seat.avatar} />
+      {room.button === index && <span aria-label="Dealer" className={s.button}>D</span>}
+      <div className={s.name}>
+        <span>{seat.name}</span>
+        {seat.equity !== null ? <strong className={s.odds}>{seat.equity.toFixed(1)}%</strong> :
+          <strong>{seat.stack} <small>· {Number((seat.stack / room.bigBlind).toFixed(1))} BB</small></strong>}
+      </div>
+      {text && <span className={s.status}>{text}{live && seat.bet > 0 ? ' ' + seat.bet : ''}</span>}
+      {seat.bot && <span className={s.bot}>BOT</span>}
+    </div>
+  );
+}
+
+const positions = [[], [], [3], [2,4], [2,3,4], [1,2,4,5], [1,2,3,4,5]];
+
+function Opponents({room}: {room:TableView}) {
+  return positions[room.seats.length].map((position, i) => {
+    const index = (room.me + 1 + i) % room.seats.length;
+    const seat = room.seats[index];
+    const visible = seat.cards.length;
+    return (
+      <div key={seat.name} data-position={position} className={s.opponent}>
+        <Player room={room} index={index} />
+        {(!seat.folded || visible > 0) && <div className={s.pocket} data-open={visible > 0} key={room.number}>
+          {Array.from({length: seat.count}, (_, j) => <Card key={j} card={seat.cards[j] ?? ''} />)}
+        </div>}
+      </div>
+    );
+  });
+}
+
+function Hero({room, send}: Props) {
+  const seat = room.seats[room.me];
+  const discard = room.street === 'discard' && room.me === room.actor;
+  const done = room.street === 'done';
+  const show = done && seat.shown.length < seat.cards.length;
+  return (
+    <div className={s.hero}>
+      <Player room={room} index={room.me} />
+      <div className={s.hand} key={room.number} data-fold={seat.folded && !done} aria-label="Your cards">
+        {seat.cards.map((card, index) => {
+          const shown = seat.shown.includes(index);
+          return <button key={card} disabled={!discard && (!show || shown)}
+            aria-label={(discard ? 'Discard ' : show && !shown ? 'Show ' : '') + card}
+            onClick={() => send({kind: discard ? 'discard' : 'show', index})}>
+            <Card card={card} />
+            {done && <small>{shown ? 'Shown' : 'Show'}</small>}
+          </button>;
+        })}
+      </div>
+      {show && <button className={s.show} onClick={() => send({kind:'show'})}>Show all</button>}
+    </div>
+  );
+}
+
+function Center({room, invite}: {room:TableView; invite:()=>void}) {
+  if (room.street === 'waiting') {
+    return <div className={s.center}>
+      <Logo />
+      <p>{room.seats.length} / 6 seated · {room.buyIn} BB</p>
+      <button onClick={invite}>Copy invite link</button>
+    </div>;
+  }
+  const done = room.street === 'done';
+  return <div className={s.center} key={room.number} data-double={room.boards.length > 1}>
+    <div className={s.pot}>
+      <span className={s.chip} /> Pot <strong>{room.pot}</strong>
+      <span>{done ? room.showdown ? 'Showdown' : 'Hand over' : room.street}</span>
+    </div>
+    {room.boards.map((board, index) =>
+      <div key={index} className={s.board} aria-label={'Board ' + (index + 1)}>
+        {Array.from({length:5}, (_, i) => board[i]
+          ? <Card key={board[i]} card={board[i]} /> : <span key={i} className={s.slot} />)}
+      </div>)}
+    {done && <div className={s.awards} role="status">
+      {room.awards.map((award, i) => <div key={i}>
+        {room.boards.length > 1 && !award.label.includes('bounty') && 'B' + (award.board + 1) + ' · '}
+        <b>{room.seats[award.seat].name} +{award.amount}</b> · {award.label}
+      </div>)}
+    </div>}
+  </div>;
+}
+
+export function Game({room, send, clockOffset}: Props & {clockOffset: number}) {
+  const [localTime, setLocalTime] = useState(Date.now);
+  const now = localTime + clockOffset;
+  const [copied, setCopied] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [sound, setSound] = useState(false);
+  const audio = useRef<AudioContext | null>(null);
+  const remaining = Math.max(0, Math.ceil((room.deadline - now) / 1000));
+  const wait = Math.max(0, Math.ceil((room.revealUntil - now) / 1000));
+  const active = room.actor >= 0 || Boolean(room.runout);
+  const locked = Boolean(room.tournament && room.number);
+  const observer = room.seats[room.me].observing;
+  const tournament = room.tournament;
+  const nextLevel = tournament?.started ? tournament.started + tournament.level * tournament.minutes * 60_000 : 0;
+  const seconds = Math.ceil((nextLevel - now) / 1000);
+  const turn = room.actor === room.me;
+  const turnFraction = Math.max(0, Math.min(1, (room.deadline - now) / 35_000));
+  const won = room.awards.some(a => a.seat === room.me && a.label !== 'Uncalled');
+  const game = games.find(g => g.id === room.variant);
+  const removable = room.seats.find(seat => seat.bot || seat.away);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setLocalTime(Date.now()), 250);
+    return () => { window.clearInterval(timer); audio.current?.close(); };
+  }, []);
+  useEffect(() => {
+    const ctx = audio.current;
+    if (!sound || !ctx) return;
+    const notes = won ? [523,659,784,1047] : turn ? [660,880] : [320];
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const volume = ctx.createGain();
+      const start = ctx.currentTime + i * .08;
+      osc.frequency.value = freq;
+      volume.gain.setValueAtTime(.08, start);
+      volume.gain.exponentialRampToValueAtTime(.001, start + .16);
+      osc.connect(volume).connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + .18);
+    });
+  }, [turn, won, room.street, sound]);
+
+  async function invite() {
+    const link = window.location.origin + '/poker?room=' + room.id;
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2200);
+    } catch {
+      window.prompt('Copy invite link', link);
+    }
+  }
+
+  return (
+    <div className={s.game}>
+      <header>
+        <Logo />
+        {!locked && <button onClick={invite}>{copied ? 'Copied!' : '+ Invite'}</button>}
+        {!active && !locked && !observer && room.seats.length > 1 && room.seats.length < 6 &&
+          <button onClick={() => send({kind:'bot'})}>+ Bot</button>}
+        <button aria-label="Table menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>•••</button>
+      </header>
+      {menu && <div className={s.menu}>
+        <strong>Table settings</strong>
+        <button onClick={() => {
+          audio.current ??= new AudioContext();
+          audio.current.resume();
+          setSound(!sound);
+        }}>Sound · {sound ? 'On' : 'Off'}</button>
+        {(['7-2', '6-9'] as const).map(pair =>
+          <button key={pair} disabled={active || room.button !== room.me} onClick={() =>
+            send({kind:'bounty', pair, enabled: !room.bounties[pair]})}>
+            {pair} bounty · {room.bounties[pair] ? (pair === '7-2' ? '5 BB' : '3 BB') : 'Off'}
+          </button>)}
+        <small>Winning pairs show automatically. Each opponent pays up to their remaining stack.</small>
+        {removable && !locked && !observer && <button disabled={active || wait > 0} onClick={() => {
+          send({kind:'remove'});
+          setMenu(false);
+        }}>Remove {removable.name}</button>}
+        {locked ? <a href="/poker">Back to lobby</a> :
+          <button disabled={active || wait > 0} onClick={() => send({kind:'leave'})}>Leave table</button>}
+        {active && <small>Table settings open between hands.</small>}
+        <button onClick={() => setMenu(false)}>Close</button>
+      </div>}
+      <div className={s.info}>
+        <span>{room.number ? '#' + room.number + ' · ' + game?.name : 'Private table'} · {room.bigBlind / 2} / {room.bigBlind}</span>
+        <b aria-live="polite" data-urgent={turn && remaining <= 8}>{room.champion !== null ? 'Final results' : room.runout ? 'All-in' :
+          wait ? 'Reveal · ' + wait + 's' : turn ? 'Your turn' :
+          active ? room.seats[room.actor].name + ' to act' : room.me === room.button ? 'Your deal' : 'Dealer’s choice'}
+          {!wait && remaining > 0 && <span aria-hidden="true"> · {remaining}s</span>}</b>
+      </div>
+      <div className={s.rules}>
+        {tournament && <span>Tournament · L{tournament.level}
+          {room.champion === null && (nextLevel ? seconds > 0
+            ? ' · ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2,'0')
+            : ' · Blinds up next hand' : ' · ' + tournament.minutes + ' min')}</span>}
+        {room.bounties['7-2'] && <span>7–2 <b>5 BB</b></span>}
+        {room.bounties['6-9'] && <span>6–9 <b>3 BB</b></span>}
+        {!tournament && Object.values(room.bounties).some(Boolean) && <span>Bounties · auto-show</span>}
+      </div>
+      <div className={s.stage}>
+        <Felt won={won} />
+        <Opponents room={room} />
+        <Center room={room} invite={invite} />
+        <Hero room={room} send={send} />
+      </div>
+      <div className={s.controls} data-turn={turn} data-urgent={turn && remaining <= 8}>
+        {turn && <div aria-hidden="true" className={s.clock}>
+          <div style={{transform: 'scaleX(' + turnFraction + ')'}} />
+        </div>}
+        <Actions room={room} send={send} wait={wait} />
+      </div>
+    </div>
+  );
+}
