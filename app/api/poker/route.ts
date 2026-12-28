@@ -1,0 +1,76 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { type NextRequest, NextResponse } from 'next/server';
+
+import { getDatabase } from '@/lib/db/collections';
+import { requestSchema, type Command } from '@/lib/poker/schemas';
+import { act, freshTable, join, TableError, tick, view, type Table } from '@/lib/poker/table';
+
+const day = 86_400_000;
+let ttl: Promise<string> | undefined;
+
+async function execute(command: Command, id: string, owner: string) {
+  const rooms = (await getDatabase()).collection<Table>('poker_rooms');
+  ttl ??= rooms.createIndex({ expires: 1 }, { expireAfterSeconds: 0 }).catch(error => {
+    ttl = undefined;
+    throw error;
+  });
+  await ttl;
+  const now = Date.now();
+  const expires = new Date(now + day);
+  if (command.kind === 'create') {
+    const table = freshTable(id, command.buyIn, command.levelMinutes);
+    join(table, owner, command.name, command.avatar);
+    await rooms.insertOne({ ...table, expires });
+    return view(table, 0);
+  }
+
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const table = await rooms.findOne({ _id: id, expires: { $gt: new Date(now) } });
+    if (!table) throw new TableError('This invitation has expired.', 404);
+    const me = table.seats.findIndex(s => s.owner === owner);
+    const expired = tick(table, now);
+    if (!expired) {
+      if (command.kind === 'read') return view(table, me);
+      if (command.kind === 'join') {
+        if (me >= 0) return view(table, me);
+        join(table, owner, command.name, command.avatar);
+      } else {
+        act(table, me, command, now);
+      }
+    }
+    const previous = table.version++;
+    table.expires = expires;
+    const result = await rooms.replaceOne({ _id: id, version: previous }, table);
+    if (!result.matchedCount) continue;
+    if (expired && command.kind !== 'read') continue;
+    return view(table, table.seats.findIndex(s => s.owner === owner));
+  }
+  throw new TableError('The table changed. Try again.');
+}
+
+export async function POST(request: NextRequest) {
+  if (request.headers.get('content-type')?.split(';')[0] !== 'application/json') {
+    return NextResponse.json({ error: 'Expected JSON.' }, { status: 415 });
+  }
+  const input = requestSchema.safeParse(await request.json().catch(() => null));
+  if (!input.success) return NextResponse.json({ error: 'Invalid table request.' }, { status: 400 });
+  const command = input.data;
+  const id = command.kind === 'create' ? randomBytes(12).toString('hex') : command.id;
+  const key = 'poker-' + id;
+  const token = request.cookies.get(key)?.value ?? randomBytes(32).toString('hex');
+  const owner = createHash('sha256').update(token).digest('hex');
+  try {
+    const state = await execute(command, id, owner);
+    const response = NextResponse.json(state, { headers: { 'Cache-Control': 'private, no-store' } });
+    if (command.kind === 'create' || command.kind === 'join' || command.kind === 'leave') {
+      response.cookies.set(key, token, {
+        httpOnly: true, sameSite: 'lax', path: '/api/poker',
+        secure: request.nextUrl.protocol === 'https:', maxAge: command.kind === 'leave' ? 0 : 7 * day / 1000,
+      });
+    }
+    return response;
+  } catch (error) {
+    if (error instanceof TableError) return NextResponse.json({ error: error.message }, {status: error.status});
+    throw error;
+  }
+}

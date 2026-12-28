@@ -1,0 +1,146 @@
+// @vitest-environment node
+import { expect, it } from 'vitest';
+import { act, freshTable, join, tick, view } from '@/lib/poker/table';
+
+function seated() {
+  const table = freshTable('table', 100);
+  for (const name of ['A', 'B', 'C']) join(table, name, name);
+  return table;
+}
+
+it('keeps busted players watching while the tournament blinds rise', () => {
+  const table = freshTable('table', undefined, 5);
+  for (const name of ['June','Rei','Kai']) join(table, name, name);
+  expect(table.seats.map(s => s.stack)).toEqual([400,400,400]);
+  expect(table.deadline).toBe(0);
+  const cmd = {id:'table', version:0};
+  act(table, 0, {...cmd, kind:'deal', variant:'holdem'}, 1000);
+  expect(() => join(table, 'late', 'Late')).toThrow();
+  act(table, 0, {...cmd, kind:'raise', to:400}, 2000);
+  act(table, 1, {...cmd, kind:'fold'}, 3000);
+  expect(view(table, 1).seats[0].cards).toEqual([]);
+  if (!table.hand) throw new Error('No hand');
+  table.hand.players[0].cards = ['Ac','Ad'];
+  table.hand.players[2].cards = ['Kc','Kd'];
+  table.hand.deck = ['2c','4s','6h','8h','Tc'];
+  act(table, 2, {...cmd, kind:'call'}, 4000);
+  const state = view(table, 0);
+  expect(state.seats[1].cards).toEqual([]);
+  expect(state.seats[1].equity).toBeNull();
+  expect(state.seats[2].cards).toEqual([]);
+  const vote = {...cmd, kind:'run', handNumber:1, twice:true} as const;
+  expect(() => act(table, 1, vote, 5000)).toThrow();
+  act(table, 0, vote, 5000);
+  expect(() => act(table, 0, vote, 5000)).toThrow();
+  for (let i=0; i<3; i++) expect(tick(table, table.deadline)).toBe(true);
+  expect(table.hand.boards).toHaveLength(1);
+  expect(view(table, 0).seats[2].cards).toEqual([]);
+  expect(view(table, 2).seats[0].cards).toEqual(['Ac','Ad']);
+  act(table, 2, {...cmd, kind:'show', index:1}, 30000);
+  expect(view(table, 0).seats[2].cards).toEqual(['Kd']);
+  expect(view(table, 2).seats[2].observing).toBe(true);
+  expect(() => act(table, 2, {...cmd, kind:'rebuy'}, 301000)).toThrow();
+  expect(view(table, 2).bigBlind).toBe(2);
+  act(table, 1, {...cmd, kind:'deal', variant:'holdem'}, 301000);
+  const watching = view(table, 2);
+  expect(watching.bigBlind).toBe(4);
+  expect(watching.seats.map(s => s.cards)).toEqual([[],[],[]]);
+  expect(watching.seats[2]).toMatchObject({observing:true, playing:false});
+  expect(watching.seats.map(s => s.bet)).toEqual([4,2,0]);
+  expect(watching.button).toBe(1);
+  expect(() => act(table, 2, {...cmd, kind:'call'}, 302000)).toThrow();
+});
+
+it.each([
+  {riverBet:false, firstWins:true, shown:[0,2]},
+  {riverBet:false, firstWins:false, shown:[2,2]},
+  {riverBet:true, firstWins:true, shown:[2,0]},
+  {riverBet:true, firstWins:false, shown:[2,2]},
+])('shows in order for riverBet=$riverBet and firstWins=$firstWins', ({riverBet,firstWins,shown}) => {
+  const table = freshTable('table');
+  join(table,'A','A');
+  join(table,'B','B');
+  const cmd = {id:'table', version:0};
+  act(table, 0, {...cmd, kind:'deal', variant:'holdem'}, 0);
+  if (!table.hand) throw new Error('No hand');
+  const aces = ['Ac','Ad'];
+  const kings = ['Kc','Kd'];
+  const buttonWins = riverBet === firstWins;
+  table.hand.players[0].cards = buttonWins ? aces : kings;
+  table.hand.players[1].cards = buttonWins ? kings : aces;
+  table.hand.deck = ['2c','4s','6h','8h','Tc'];
+  for (const seat of [0,1,1,0,1,0,1]) act(table,seat,{...cmd,kind:'call'},1);
+  if (riverBet) {
+    act(table,0,{...cmd,kind:'raise',to:20},2);
+    act(table,1,{...cmd,kind:'call'},3);
+  } else {
+    act(table,0,{...cmd,kind:'call'},2);
+  }
+  expect(view(table,-1).seats.map(s => s.cards.length)).toEqual(shown);
+});
+
+it('ends the tournament on a bot bust without injecting a rebuy', () => {
+  const table = freshTable('table', 20, 1);
+  join(table, 'A', 'A');
+  join(table, null, 'Bot');
+  const cmd = {id:'table', version:0};
+  act(table, 0, {...cmd,kind:'deal', variant:'holdem'}, 1000);
+  if (!table.hand) throw new Error('No hand');
+  table.hand.players[0].cards = ['Ac','Ad'];
+  table.hand.players[1].cards = ['Kc','Kd'];
+  table.hand.deck = ['2c','4s','6h','8h','Tc','3d','7s','5c','Jc','9c'];
+  act(table, 0, {...cmd, kind:'raise',to:40}, 2000);
+  act(table, 1, {...cmd, kind:'call'}, 3000);
+  act(table, 0, {...cmd, kind:'run', twice:true, handNumber:1}, 4000);
+  expect(table.hand.boards).toHaveLength(2);
+  for (let i=0; i<2; i++) tick(table, table.deadline);
+  expect(table.seats.map(s => s.stack)).toEqual([80,0]);
+  expect(view(table, 0).champion).toBe(0);
+  expect(table.deadline).toBe(0);
+});
+
+it.each([
+  { cards: ['2c','7s'], chips: 10 },
+  { cards: ['9c','6c'], chips: 6 },
+  { cards: ['Ah','Kh'], chips: 0 },
+])('pays $chips chips per opponent for $cards after folds', ({cards, chips}) => {
+  const table = seated();
+  act(table, 0, {kind:'deal', variant:'holdem', id:'table', version:0}, 0);
+  if (!table.hand) throw new Error('No hand');
+  table.hand.players[2].cards = cards;
+  for (const seat of [0, 1]) act(table, seat, {kind:'fold', id:'table', version:0}, 1);
+  expect(table.seats.map(s => s.stack)).toEqual([200 - chips, 199 - chips, 201 + chips * 2]);
+  expect(view(table, 0).seats[2].cards).toEqual(chips ? cards : []);
+  expect(table.button).toBe(1);
+});
+
+it('collects once for a double-board scoop and caps the payment at the remaining stack', () => {
+  const table = seated();
+  table.seats[1].stack = 12;
+  act(table, 0, {kind:'deal', variant:'double', id:'table', version:0}, 0);
+  if (!table.hand) throw new Error('No hand');
+  const hand = table.hand;
+  hand.players[0].cards = ['2s','7s'];
+  hand.players[1].cards = ['Ac','Kh'];
+  hand.players[2].cards = ['4d','4h'];
+  hand.boards = [['2c','2d','7d'], ['7h','7c','2h']];
+  hand.deck = ['8d','9d','Jc','Qh'];
+  for (let i = 0; i < 9; i++) {
+    act(table, table.hand.actor, {kind:'call', id:'table', version:0}, i);
+  }
+  expect(table.seats.map(s => s.stack)).toEqual([232, 0, 180]);
+  expect(table.hand.awards.map(a => a.amount)).toEqual([15, 15, 12]);
+});
+
+it('only lets the button change bounties before the deal and skips an absent player', () => {
+  const table = seated();
+  const toggle = { kind:'bounty', pair:'6-9', enabled:false, id:'table', version:0 } as const;
+  expect(() => act(table, 1, toggle, 0)).toThrow();
+  act(table, 0, toggle, 0);
+  expect(table.bounties['6-9']).toBe(false);
+  act(table, 0, {kind:'deal', variant:'holdem', id:'table', version:0}, 0);
+  expect(() => act(table, 0, toggle, 0)).toThrow();
+  expect(tick(table, 35000)).toBe(true);
+  expect(view(table, 1).seats[0]).toMatchObject({away:true, folded:true});
+  expect(view(table, 1).actor).toBe(1);
+});

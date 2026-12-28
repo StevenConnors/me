@@ -1,0 +1,356 @@
+import { randomInt } from 'node:crypto';
+import { deal, limits, play, runStreet, type Hand, type Move, type Variant } from './engine';
+import { equity } from './showdown';
+import type { Action } from './schemas';
+
+export class TableError extends Error {
+  constructor(message: string, readonly status = 409) {
+    super(message);
+  }
+}
+
+type Seat = {
+  owner: string | null;
+  name: string;
+  avatar: number;
+  stack: number;
+  away: boolean;
+  shown: number[];
+};
+
+export type Table = {
+  _id: string;
+  version: number;
+  expires: Date;
+  buyIn: number;
+  seats: Seat[];
+  button: number;
+  number: number;
+  bounties: Record<'7-2' | '6-9', boolean>;
+  deadline: number;
+  revealUntil: number;
+  hand: Hand | null;
+  aggressor: number | null;
+  // Hand positions map to table seats. New arrivals wait for the next deal.
+  positions: number[];
+  runout: { shares: number[]; votes: number[] | null } | null;
+  tournament: { minutes: number; started: number | null; level: number } | null;
+};
+
+export function freshTable(id: string, buyIn?: number, levelMinutes?: number): Table {
+  return {
+    _id: id, buyIn: buyIn ?? (levelMinutes ? 200 : 100),
+    version: 0, seats: [], number: 0, button: 0, deadline: 0,
+    runout: null,
+    tournament: levelMinutes ? {minutes: levelMinutes, started: null, level: 1} : null,
+    hand: null, aggressor: null, positions: [], expires: new Date(), revealUntil: 0,
+    bounties: { '7-2': true, '6-9': true },
+  };
+}
+
+function running(table: Table) {
+  return table.hand !== null && table.hand.street !== 'done';
+}
+
+function ready(table: Table) {
+  // Tournament players who time out still owe blinds.
+  return table.seats.flatMap((s, i) => s.stack && (!s.away || table.tournament) ? [i] : []);
+}
+
+function nextButton(table: Table, start: number) {
+  // Registration ends on the first deal, which must be started by a human.
+  const registration = table.tournament && table.number === 0;
+  const active = ready(table).filter(i => !registration || table.seats[i].owner);
+  return active.find(i => i >= start) ?? active[0] ?? -1;
+}
+
+function actor(table: Table) {
+  return table.hand ? table.positions[table.hand.actor] ?? -1 : -1;
+}
+
+function schedule(table: Table, now: number) {
+  if (table.runout) {
+    table.deadline = now + (table.runout.votes ? 15_000 : 3000);
+    return;
+  }
+  if (running(table)) {
+    const seat = table.seats[actor(table)];
+    table.deadline = now + (seat.away ? 200 : seat.owner ? 35_000 : 900);
+    return;
+  }
+  const active = ready(table);
+  const canPlay = active.length >= 2 && (table.tournament
+    ? table.number > 0
+    : table.seats.some(s => s.owner && !s.away));
+  const dealer = table.seats[table.button];
+  table.deadline = canPlay ? now + (dealer.owner && !dealer.away ? 60_000 : 12_000) : 0;
+}
+
+export function join(table: Table, owner: string | null, name: string, avatar?: number) {
+  if (table.tournament && table.number) throw new TableError('Tournament registration has closed.');
+  if (table.seats.length >= 6) throw new TableError('All six seats are taken.');
+  if (table.seats.some(s => s.name.toLowerCase() === name.toLowerCase())) {
+    throw new TableError('That name is taken. Pick another.');
+  }
+  table.seats.push({
+    name, owner, avatar: avatar ?? table.seats.length, stack: table.buyIn * 2, away: false, shown: [],
+  });
+  if (!running(table)) {
+    table.button = nextButton(table, table.button);
+    schedule(table, Date.now());
+  }
+}
+
+function payBounties(table: Table, hand: Hand) {
+  // Count each winner once, even if they scoop both boards or win side pots.
+  const winners = new Set(hand.awards.filter(a => a.label !== 'Uncalled').map(a => a.seat));
+  winners.forEach(winner => {
+    const cards = hand.players[winner].cards;
+    const ranks = cards.map(card => card[0]);
+    for (const pair of ['7-2', '6-9'] as const) {
+      if (!table.bounties[pair] || !ranks.includes(pair[0]) || !ranks.includes(pair[2])) continue;
+      const chips = (pair === '7-2' ? 5 : 3) * hand.bigBlind;
+      let amount = 0;
+      hand.players.forEach((player, index) => {
+        if (index === winner) return;
+        const payment = Math.min(chips, player.stack);
+        player.stack -= payment;
+        amount += payment;
+      });
+      hand.players[winner].stack += amount;
+      if (amount) hand.awards.push({ seat: winner, amount, board: 0, label: pair + ' bounty' });
+      const shown = table.seats[table.positions[winner]].shown;
+      shown.push(ranks.indexOf(pair[0]), ranks.indexOf(pair[2]));
+    }
+  });
+}
+
+// The final aggressor shows first. After a check-through start left of
+// the button. A later player only needs to show to claim a pot or a tie.
+function showDown(table: Table, hand: Hand, live: number[]) {
+  const raiser = table.aggressor;
+  const first = raiser !== null && live.includes(raiser)
+    ? raiser : live.find(seat => seat > table.button) ?? live[0];
+  const show = new Set([first]);
+  for (const award of hand.awards) {
+    if (award.label !== 'Uncalled') show.add(table.positions[award.seat]);
+  }
+  show.forEach(seat => {
+    const player = hand.players[table.positions.indexOf(seat)];
+    table.seats[seat].shown = player.cards.map((_, index) => index);
+  });
+}
+
+function sync(table: Table, hand: Hand, now: number) {
+  table.hand = hand;
+  if (hand.street === 'done') payBounties(table, hand);
+  const locked = hand.actor === -1 && hand.street !== 'done';
+  const live = hand.players.flatMap((p, i) => p.folded ? [] : [table.positions[i]]);
+  if (locked) {
+    const bots = live.filter(i => !table.seats[i].owner);
+    const vote = !table.runout && hand.boards.length === 1 && bots.length < live.length;
+    table.runout = { shares: equity(hand), votes: vote ? bots : null };
+  } else {
+    table.runout = null;
+  }
+  hand.players.forEach((player, i) => {
+    const seat = table.seats[table.positions[i]];
+    seat.stack = player.stack;
+    if (!table.tournament && hand.street === 'done' && !seat.owner && !seat.stack) seat.stack = table.buyIn * 2;
+  });
+  if (hand.street === 'done') {
+    if (live.length > 1) showDown(table, hand, live);
+    table.button = nextButton(table, table.button + 1);
+    table.revealUntil = now + 8000;
+  }
+  schedule(table, now);
+}
+
+function start(table: Table, variant: Variant, now: number) {
+  table.positions = ready(table);
+  if (table.positions.length < 2) throw new TableError('Invite a friend or add a bot first.');
+  const stacks = table.positions.map(i => table.seats[i].stack);
+  const dealer = table.positions.indexOf(table.button);
+  table.revealUntil = 0;
+  table.aggressor = null;
+  table.seats.forEach(seat => { seat.shown = []; });
+  const tournament = table.tournament;
+  if (tournament) {
+    tournament.started ??= now;
+    const elapsed = Math.floor((now - tournament.started) / (tournament.minutes * 60_000));
+    const max = Math.ceil(Math.log2(table.buyIn * table.seats.length)) + 1;
+    tournament.level = Math.min(1 + elapsed, max);
+  }
+  const bigBlind = 2 ** (tournament?.level ?? 1);
+  table.number++;
+  sync(table, deal(stacks, dealer, variant, {bigBlind, pauseAllIn:true}), now);
+}
+
+function movePlayer(table: Table, hand: Hand, move: Move, now: number) {
+  const next = play(hand, hand.actor, move);
+  if (move.kind === 'raise') table.aggressor = table.positions[hand.actor];
+  if (next.actor >= 0 && next.street !== hand.street) table.aggressor = null;
+  sync(table, next, now);
+}
+
+function automaticMove(hand: Hand, bot: boolean): Move {
+  if (hand.street === 'discard') return { kind: 'discard', index: randomInt(3) };
+  const { call, min, max } = limits(hand);
+  if (!bot) return { kind: call ? 'fold' : 'call' };
+  // Bots see the price and their own stack, never the deck or other hands.
+  const stack = hand.players[hand.actor].stack;
+  if (call > 2 * hand.bigBlind && randomInt(100) < (call >= stack / 2 ? 55 : 20)) return { kind: 'fold' };
+  if (min && min <= 6 * hand.bigBlind && randomInt(100) < 16) {
+    return { kind: 'raise', to: Math.min(max, min + hand.bigBlind) };
+  }
+  return { kind: 'call' };
+}
+
+// A poll or action advances at most one expired turn. MongoDB's version guard
+// makes simultaneous polls safe, including across different Vercel instances.
+export function tick(table: Table, now: number) {
+  if (!table.deadline || now < table.deadline) return false;
+  const hand = table.hand;
+  if (hand && table.runout) {
+    runStreet(hand);
+    sync(table, hand, now);
+  } else if (hand && hand.street !== 'done') {
+    const seat = table.seats[actor(table)];
+    if (seat.owner) seat.away = true;
+    movePlayer(table, hand, automaticMove(hand, !seat.owner), now);
+  } else if (table.seats[table.button].owner && !table.tournament) {
+    table.seats[table.button].away = true;
+    table.button = nextButton(table, table.button + 1);
+    schedule(table, now);
+  } else {
+    start(table, 'holdem', now);
+  }
+  return true;
+}
+
+export function act(table: Table, me: number, action: Action, now: number) {
+  // Concurrent votes are independent and bound to this specific hand.
+  if (table.version !== action.version && action.kind !== 'run') throw new TableError('The table changed. Try again.');
+  const seat = table.seats[me];
+  if (!seat) throw new TableError('Join the table first.', 403);
+  const hand = table.hand;
+  if (action.kind === 'run') {
+    const votes = table.runout?.votes;
+    const player = hand?.players[table.positions.indexOf(me)];
+    if (!hand || !votes || !player || player.folded || votes.includes(me) || action.handNumber !== table.number) {
+      throw new TableError('No pending vote for this hand.');
+    }
+    votes.push(me);
+    if (!action.twice || votes.length === hand.players.filter(p => !p.folded).length) {
+      runStreet(hand, action.twice);
+      sync(table, hand, now);
+    }
+    return;
+  }
+  if (table.tournament && table.number && ['bot', 'remove', 'leave', 'rebuy'].includes(action.kind)) {
+    throw new TableError('Tournament seats are locked.');
+  }
+  if (seat.stack === 0 && !running(table) && !['show','rebuy','leave'].includes(action.kind)) {
+    throw new TableError('You are watching this table.');
+  }
+  if (action.kind === 'return') {
+    if (!seat.away) throw new TableError('You are already seated.');
+    seat.away = false;
+    if (!running(table)) table.button = nextButton(table, table.button);
+    if (!running(table) || me === actor(table)) schedule(table, now);
+    return;
+  }
+  if (hand && hand.street !== 'done') {
+    if (me !== actor(table)) throw new TableError('Wait for your turn.', 403);
+    if (action.kind !== 'fold' && action.kind !== 'call' && action.kind !== 'discard' && action.kind !== 'raise') {
+      throw new TableError('Finish the hand first.');
+    }
+    const move: Move = action.kind === 'discard' || action.kind === 'raise' ? action : { kind: action.kind };
+    try {
+      movePlayer(table, hand, move, now);
+    } catch {
+      throw new TableError('That move is unavailable.', 400);
+    }
+    return;
+  }
+  switch (action.kind) {
+    case 'show': {
+      const player = hand?.players[table.positions.indexOf(me)];
+      if (!player || (action.index !== undefined && !player.cards[action.index])) {
+        throw new TableError('No card to show.');
+      }
+      if (action.index === undefined) seat.shown = player.cards.map((_, index) => index);
+      else if (!seat.shown.includes(action.index)) seat.shown.push(action.index);
+      return;
+    }
+    case 'bounty':
+      if (table.button !== me) throw new TableError('Only the button can change the bounty.', 403);
+      table.bounties[action.pair] = action.enabled;
+      return;
+    case 'deal':
+      if (table.revealUntil > now) throw new TableError('Players are showing cards.');
+      if (table.button !== me) throw new TableError('Only the button can deal.', 403);
+      return start(table, action.variant, now);
+    case 'bot': {
+      const names = ['Mochi', 'Nori', 'Sora', 'Kuma', 'Tora', 'Yuzu', 'Hana'];
+      const name = names.find(n => !table.seats.some(s => s.name.toLowerCase() === n.toLowerCase()));
+      return join(table, null, name ?? 'Bot');
+    }
+    case 'rebuy':
+      if (seat.stack) throw new TableError('You still have chips.');
+      seat.stack = table.buyIn * 2;
+      seat.away = false;
+      break;
+    case 'leave':
+    case 'remove': {
+      if (table.revealUntil > now) throw new TableError('Players are showing cards.');
+      const index = action.kind === 'leave' ? me : table.seats.findIndex(s => !s.owner || s.away);
+      if (index < 0) throw new TableError('No bots or absent players.');
+      table.seats.splice(index, 1);
+      if (index < table.button) table.button--;
+      table.hand = null;
+      table.positions = [];
+      break;
+    }
+    default:
+      throw new TableError('Wait for the deal.');
+  }
+  table.button = nextButton(table, table.button);
+  schedule(table, now);
+}
+
+export function view(table: Table, me: number) {
+  const hand = table.hand;
+  const votes = table.runout?.votes;
+  const showdown = hand?.street === 'done' && hand.players.filter(p => !p.folded).length > 1;
+  const seats = table.seats.map(({name, avatar, stack, away, owner, shown}, i) => {
+    const position = table.positions.indexOf(i);
+    const player = hand?.players[position];
+    return {
+      equity: player && !player.folded ? table.runout?.shares[position] ?? null : null,
+      observing: !stack && (!player || !running(table)),
+      name, avatar, stack, away, bot: !owner, playing: Boolean(player),
+      shown, cards: player?.cards.filter((_, index) => i === me || shown.includes(index)) ?? [],
+      count: player?.cards.length ?? 0, action: player?.action ?? '',
+      folded: player?.folded ?? false, bet: player?.bet ?? 0,
+    };
+  });
+  return {
+    id: table._id, version: table.version, buyIn: table.buyIn, number: table.number,
+    bigBlind: hand?.bigBlind ?? 2, tournament: table.tournament,
+    champion: table.tournament && hand?.street === 'done' && ready(table).length === 1 ? table.button : null,
+    runout: table.runout && hand ? {
+      agreed: votes?.length ?? null, total: hand.players.filter(p => !p.folded).length,
+      canVote: Boolean(votes && !votes.includes(me) && seats[me]?.equity != null),
+    } : null,
+    me, seats, button: table.button, deadline: table.deadline, actor: actor(table), revealUntil: table.revealUntil,
+    variant: hand?.variant ?? 'holdem', street: hand?.street ?? 'waiting',
+    bounties: table.bounties,
+    pot: hand?.players.reduce((sum, p) => sum + p.paid, 0) ?? 0,
+    boards: hand?.boards ?? [], showdown: Boolean(showdown),
+    awards: hand?.awards.map(a => ({ ...a, seat: table.positions[a.seat] })) ?? [],
+    limits: hand && hand.actor >= 0 && hand.street !== 'discard' ? limits(hand) : null,
+  };
+}
+
+export type TableView = ReturnType<typeof view>;
