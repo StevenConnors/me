@@ -1,5 +1,9 @@
 # Poker
 
+- Voice captures a microphone before opt-in, keeps it open on exit or makes betting depend on microphone permission.
+- An unseated visitor receives voice signaling, another seat receives a private offer, or a stale tab disconnects the new call.
+- Two seated phones connect without receiving audio, mute transmits sound, or a disconnect leaves a stale peer. Voice controls clip at 360 px.
+
 - A chat message interrupts a pending bet, restarts the turn clock, disappears on a simultaneous call, or posts twice after a retry.
 - A spectator loses chat access after busting. An unseated visitor can read or send messages, or a player can impersonate another seat.
 - Opening chat hides opponent stacks, the pot, community cards, or betting controls, erases a draft, or overflows on a phone.
