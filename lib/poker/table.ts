@@ -199,10 +199,13 @@ function movePlayer(table: Table, hand: Hand, move: Move, now: number) {
   if (move.kind === 'raise') {
     table.aggressor = table.positions[hand.actor];
     // The big blind opens preflop. On later streets the first bet opens.
-    table.streetBets = (table.streetBets ?? 0) + 1;
-    if (table.streetBets === (hand.street === 'preflop' ? 2 : 3)) {
-      const name = table.seats[table.aggressor].name;
-      table.threeBet = {version: table.version + 1, name, to: move.to, at: now};
+    const price = hand.players[hand.actor].bet + limits(hand).call;
+    if (move.to - price >= hand.lastRaise) {
+      table.streetBets = (table.streetBets ?? 0) + 1;
+      if (table.streetBets === (hand.street === 'preflop' ? 2 : 3)) {
+        const name = table.seats[table.aggressor].name;
+        table.threeBet = {version: table.version + 1, name, to: move.to, at: now};
+      }
     }
   }
   if (next.actor >= 0 && next.street !== hand.street) {
