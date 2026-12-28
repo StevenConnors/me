@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 const name = z.string().trim().min(1).max(14).regex(new RegExp('^[^\\p{Cc}\\p{Cf}]+$', 'u'));
-const id = z.string().regex(/^[a-f0-9]{24}$/);
+export const id = z.string().regex(/^[a-f0-9]{24}$/);
 const version = z.int().nonnegative();
 const variant = z.enum(['holdem', 'omaha', 'bomb', 'double', 'pineapple']);
 const profile = { name, avatar: z.int().min(0).max(5).optional() };

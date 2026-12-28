@@ -11,6 +11,7 @@ import s from './poker.module.css';
 const Game = dynamic(() => import('./Game').then(module => module.Game), {
   loading: () => <div className={s.loading}>Opening table…</div>,
 });
+const Voice = dynamic(() => import('./Voice'), {ssr:false});
 
 type Payload<T> = T extends Action ? Omit<T, 'version' | 'id'> : T;
 export type Send = (action: Payload<Action>) => void;
@@ -197,6 +198,7 @@ export default function Poker() {
             send={action => submit({ ...action, id: room.id, version: room.version })} /> :
           <Lobby room={room} enter={submit} />}
       </fieldset>
+      {seated && <Voice key={room.id} id={room.id} />}
       {error ? <button role="alert" className={s.toast} onClick={() => setError('')}>{error} ×</button> :
         offline && <span className={s.toast} role="status">Reconnecting… {seated && 'The table clock is still running.'}</span>}
     </>
