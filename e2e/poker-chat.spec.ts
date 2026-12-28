@@ -64,11 +64,22 @@ test('opening chat keeps the upper seats’ revealed cards visible', async ({pag
   const folded = await post({kind: 'fold', id, version: dealt.version});
   const last = await page.request.post('/api/poker', {data: {kind: 'fold', id, version: folded.version}});
   await post({kind: 'show', id, version: (await last.json()).version});
+  // Exercise the compact spectator label without depending on a random all-in result.
+  const read = await page.request.post('/api/poker', {data: {kind: 'read', id}});
+  const result = await read.json();
+  result.seats[0].stack = 0;
+  result.seats[0].observing = true;
+  await page.route('**/api/poker', route => route.fulfill({json: result}));
   await page.setViewportSize({width: 360, height: 640});
   await page.goto('/poker?room=' + id);
   await page.getByRole('button', {name: 'Table chat'}).click();
   for (const card of dealt.seats[0].cards) {
-    await expect(page.getByLabel(card, {exact: true})).toBeInViewport({timeout: 3000});
+    const shown = page.getByLabel(card, {exact: true});
+    await expect(shown).toBeInViewport({timeout: 3000});
+    await expect.poll(() => shown.evaluate(el => {
+      const bounds = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(bounds.left + 4, bounds.top + 5));
+    }), {timeout: 2000}).toBe(true);
   }
   await test.info().attach('e2e-fixture-chat-reveal.png', {body: await page.screenshot(), contentType: 'image/png'});
 });

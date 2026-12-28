@@ -357,12 +357,18 @@
   }
   &:has(.pocket[data-open=true]) .name { display: flex; justify-content: space-evenly; gap: 3px; }
   &:has(.pocket[data-open=true]) .name small { display: none; }
+  &:has(.pocket[data-open=true]) .status {
+    position: static;
+    font-size: 10px;
+    padding-block: 0;
+  }
   & .player[data-win=true] .name::before { display: none; }
   & .name { margin: 0; font-size: 11px; padding-block: 1px; }
   & .status { padding-block: 1px; }
   & .player[data-active=true] .name { border-color: #56ffda; }
-  &[data-position="2"] { top: 5%; }
-  &[data-position="4"] { top: 29%; }
+  &[data-position="2"] { top: 6%; }
+  &[data-position="3"] { top: 19%; }
+  &[data-position="4"] { top: 32%; }
 }
 .player { position: relative; display: grid; grid-template-columns: 100%; justify-items: center; width: clamp(76px,25cqw,122px); }
 .player .avatar { width: var(--face); }
