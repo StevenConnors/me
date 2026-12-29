@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TableView } from '@/lib/poker/table';
 import { Actions } from './Actions';
 import { gameName } from './games';
@@ -225,6 +225,10 @@ export function Game({room:latest, send, clockOffset, postMessage, paused}: Prop
   const [chat, setChat] = useState(false);
   const [sound, setSound] = useState(soundEnabled);
   const [voiceBets, setVoiceBets] = useState(false);
+  const [voiceLog, setVoiceLog] = useState<string[] | null>(null);
+  const logSpeech = useCallback((message:string) => {
+    setVoiceLog(previous => previous && [...previous.slice(-19), message]);
+  }, []);
   const audio = useRef<AudioContext | null>(null);
   const remaining = Math.max(0, Math.ceil((room.deadline - now) / 1000));
   const wait = Math.max(0, Math.ceil((room.revealUntil - now) / 1000));
@@ -327,6 +331,14 @@ export function Game({room:latest, send, clockOffset, postMessage, paused}: Prop
           }}>Voice bets · {voiceBets ? 'On' : 'Off'}</button>
           <small>On your turns, say “fold”, “call”, “check” or “raise 50” to act immediately. Use headphones during calls.</small>
         </> : <small>Voice bets need browser speech recognition.</small>)}
+        {voiceLog ? <>
+          <textarea readOnly rows={5} aria-label="Voice log" value={voiceLog.join('\n')}
+            placeholder="Waiting for voice bets" onFocus={event => event.target.select()} />
+          <button onClick={() => setVoiceLog(null)}>Stop and clear voice log</button>
+        </> : !observer && getRecognizer() && <>
+          <button onClick={() => setVoiceLog([])}>Start private log</button>
+          <small>Review the last 20 voice bet transcripts and errors in this tab. Reload to clear.</small>
+        </>}
         {(['7-2', '6-9'] as const).map(pair =>
           <button key={pair} disabled={active || room.button !== room.me} onClick={() =>
             send({kind:'bounty', pair, enabled: !room.bounties[pair]})}>
@@ -376,6 +388,7 @@ export function Game({room:latest, send, clockOffset, postMessage, paused}: Prop
         </div>}
         {room.street === 'done' && <ShowRequests room={room} send={send} />}
         {turn && room.limits && remaining > 0 && <VoiceBets room={room} send={send}
+          log={voiceLog ? logSpeech : undefined}
           enabled={voiceBets} toggle={setVoiceBets} paused={paused || menu || chat || history}
           expires={room.deadline - clockOffset} />}
         <Actions room={room} send={send} wait={wait} />

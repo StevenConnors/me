@@ -5,14 +5,20 @@ import type { Send } from './Poker';
 import s from './poker.module.css';
 
 // Safari and Chromium still expose the prefixed speech API.
-type Recognizer = new () => {
+type Microphone = {
   lang: string;
+  processLocally?: boolean;
   onstart: () => void;
   onresult: (event: {resultIndex:number; results:SpeechRecognitionResultList}) => void;
   onerror: (event: {error:string}) => void;
   onend: () => void;
   start(): void;
   abort(): void;
+};
+
+type Recognizer = {
+  new (): Microphone;
+  available?(options: {langs:string[]; processLocally:true}): Promise<string>;
 };
 
 export function getRecognizer() {
@@ -27,9 +33,10 @@ type Props = {
   send: Send;
   paused: boolean;
   expires: number;
+  log?: (message: string) => void;
 };
 
-export function VoiceBets({enabled, toggle, room, send, paused, expires}: Props) {
+export function VoiceBets({enabled, toggle, room, send, paused, expires, log}: Props) {
   const [status, setStatus] = useState('');
   const Recognize = getRecognizer();
   const submit = useRef(send);
@@ -41,12 +48,29 @@ export function VoiceBets({enabled, toggle, room, send, paused, expires}: Props)
     let stopped = false;
     let hint = '';
     let timer: number;
-    let current: InstanceType<Recognizer> | undefined;
+    let current: Microphone | undefined;
+    let retries = 0;
+    let local = false;
 
-    function fail() {
+    function record(message:string) {
+      log?.('#' + room.number + (local ? ' on device · ' : ' browser · ') + message);
+    }
+
+    function fail(message: string) {
       stopped = true;
       toggle(false);
-      setStatus('Check microphone access or tap a bet');
+      setStatus(message);
+    }
+
+    function restart(mic: Microphone, interrupted: boolean) {
+      if (stopped || current !== mic) return;
+      current = undefined;
+      if (interrupted && ++retries > 2) {
+        fail('Speech unavailable · Tap a bet or retry');
+        return;
+      }
+      setStatus(interrupted ? 'Reconnecting microphone…' : 'Restarting microphone…');
+      timer = window.setTimeout(listen, interrupted ? 400 * retries : 150);
     }
 
     // A single utterance belongs to one snapshot. Never replay a result
@@ -57,37 +81,58 @@ export function VoiceBets({enabled, toggle, room, send, paused, expires}: Props)
         const mic = new Recognize();
         current = mic;
         mic.lang = 'en-US';
+        if (local) mic.processLocally = true;
         mic.onstart = () => {
-          if (!stopped && current === mic) setStatus(hint || 'Listening · Fold, call, check or raise 50');
+          if (!stopped && current === mic) {
+            const mode = local ? 'Listening on device' : 'Listening';
+            setStatus(mode + ' · ' + (hint || 'Fold, call, check or raise 50'));
+          }
         };
         mic.onresult = event => {
           if (stopped || current !== mic || document.hidden || Date.now() >= expires) return;
           const result = event.results[event.resultIndex];
           if (!result?.isFinal || !result[0]) return;
-          const bet = spokenBet(result[0].transcript, {min,max,call});
+          const text = result[0].transcript;
+          const bet = spokenBet(text, {min,max,call});
           if (typeof bet === 'string') {
+            record(text.slice(0,120) + ' → ' + bet);
             hint = bet;
             setStatus(bet);
             return;
           }
           stopped = true;
+          const action = bet.kind === 'raise' ? 'raise ' + bet.to : bet.kind === 'call' && !call ? 'check' : bet.kind;
+          record(text.slice(0,120) + ' → sent ' + action);
           submit.current(bet);
         };
         mic.onerror = event => {
-          if (!stopped && current === mic && event.error !== 'no-speech') fail();
-        };
-        mic.onend = () => {
           if (stopped || current !== mic) return;
-          current = undefined;
-          timer = window.setTimeout(listen, 500);
+          record(event.error);
+          if (event.error === 'network' || event.error === 'aborted' || event.error === 'no-speech') {
+            restart(mic, event.error !== 'no-speech');
+          } else if (event.error === 'not-allowed' || event.error === 'audio-capture') {
+            fail('Check microphone access or tap a bet');
+          } else {
+            fail('Speech unavailable · Tap a bet or retry');
+          }
         };
+        mic.onend = () => restart(mic, false);
         mic.start();
       } catch {
-        fail();
+        record('start failed');
+        fail('Speech unavailable · Tap a bet or retry');
       }
     }
     setStatus('Starting microphone…');
-    listen();
+    // Use an installed pack only. Browsers without the probe keep their default service.
+    if (Recognize.available && 'processLocally' in Recognize.prototype) {
+      Promise.resolve().then(() => Recognize.available?.({langs:['en-US'], processLocally:true}))
+        .then(state => { local = state === 'available'; })
+        .catch(() => { local = false; })
+        .then(listen);
+    } else {
+      listen();
+    }
     function stop() {
       stopped = true;
       window.clearTimeout(timer);
@@ -98,7 +143,7 @@ export function VoiceBets({enabled, toggle, room, send, paused, expires}: Props)
       window.removeEventListener('pagehide', stop);
       stop();
     };
-  }, [Recognize, enabled, paused, expires, room.version, min, max, call, toggle]);
+  }, [Recognize, enabled, paused, expires, room.version, room.number, min, max, call, toggle, log]);
 
   if (!Recognize) return null;
   return <div className={s.voiceBets}>
