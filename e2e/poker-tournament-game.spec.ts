@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { MongoClient } from 'mongodb';
+import type { Table } from '../lib/poker/table';
 
 test('the creator locks Omaha before the first deal and the next dealer keeps it', async ({page, browser}) => {
   test.setTimeout(60000);
@@ -41,10 +43,20 @@ test('the creator locks Omaha before the first deal and the next dealer keeps it
     const change = await friend.request.post('/api/poker',{data:{kind:'deal',id,version:first.version,variant:'holdem'}});
     expect(change.status()).toBe(409);
     await test.info().attach('e2e-fixture-tournament-dealer.png',{body:await friend.screenshot(),contentType:'image/png'});
+    const mongo = new MongoClient(process.env.E2E_MONGODB_URI ?? 'mongodb://127.0.0.1:27018/journey_editor_e2e');
+    try {
+      await mongo.db().collection<Table>('poker_rooms').updateOne({_id:first.id},
+        {$set:{'tournament.started':Date.now() - 601000}});
+    } finally {
+      await mongo.close();
+    }
     await next.click();
     await expect(page.getByText(/#2 · Omaha/)).toBeVisible();
     const second = await read();
     expect(second.variant).toBe('omaha');
+    expect(second.bigBlind).toBe(3);
+    await expect(page.getByText(/#2 · Omaha · 2 \/ 3/)).toBeVisible();
+    await expect(friend.getByText(/Next 2\/4/)).toBeVisible();
     expect(second.seats[second.me].cards).toHaveLength(4);
     for (const seat of [page,friend]) expect(await seat.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect(errors).toEqual([]);

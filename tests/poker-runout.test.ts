@@ -49,6 +49,12 @@ it('counts full blinds for Omaha preflop pot raises and actual chips after the f
   expect(limits(shortSmall).max).toBe(35);
 });
 
+it.each([[3,2],[5,3],[25,10]])('posts integer blinds and sizes a pot raise at %i BB', (big,small) => {
+  const hand = deal([200,200,200], 0, 'omaha', {bigBlind:big});
+  expect(hand.players.map(p => p.paid)).toEqual([0,small,big]);
+  expect(limits(hand).max).toBe(3 * big + small);
+});
+
 it('caps short blinds and scales bomb antes with the level', () => {
   const hand = deal([4,7], 0, 'holdem', {bigBlind: 20, pauseAllIn:true});
   expect(hand.players.map(p => p.paid)).toEqual([4,7]);

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TableView } from '@/lib/poker/table';
+import { bigBlinds, smallBlind } from '@/lib/poker/blinds';
 import { Actions } from './Actions';
 import { gameName } from './games';
 import { Avatar, Card, Logo } from './Cards';
@@ -236,7 +237,9 @@ export function Game({room:latest, send, clockOffset, postMessage, paused}: Prop
   const locked = Boolean(room.tournament && room.number);
   const observer = room.seats[room.me].observing;
   const tournament = room.tournament;
-  const nextLevel = tournament?.started ? tournament.started + tournament.level * tournament.minutes * 60_000 : 0;
+  const nextIndex = bigBlinds.findIndex(big => big > room.bigBlind);
+  const nextBlind = bigBlinds[nextIndex];
+  const nextLevel = tournament?.started ? tournament.started + nextIndex * tournament.minutes * 60_000 : 0;
   const seconds = Math.ceil((nextLevel - now) / 1000);
   const turn = room.actor === room.me;
   const turnFraction = Math.max(0, Math.min(1, (room.deadline - now) / 35_000));
@@ -355,7 +358,7 @@ export function Game({room:latest, send, clockOffset, postMessage, paused}: Prop
         <button onClick={() => setMenu(false)}>Close</button>
       </div>}
       <div className={s.info}>
-        <span>{room.number ? '#' + room.number + ' · ' + game : tournament ? game : 'Private table'} · {room.bigBlind / 2} / {room.bigBlind}</span>
+        <span>{room.number ? '#' + room.number + ' · ' + game : tournament ? game : 'Private table'} · {smallBlind(room.bigBlind)} / {room.bigBlind}</span>
         <b aria-live="polite" data-urgent={turn && remaining <= 8}>{room.champion !== null ? 'Final results' : room.runout ? 'All-in' :
           wait ? 'Reveal · ' + wait + 's' : turn ? 'Your turn' :
           active ? room.seats[room.actor].name + ' to act' : room.me === room.button ? 'Your deal' : tournament ? 'Next deal' : 'Dealer’s choice'}
@@ -365,10 +368,11 @@ export function Game({room:latest, send, clockOffset, postMessage, paused}: Prop
         {departures.length > 0 && <div role="status" className={s.departure}>
           {departures.map(event => event.name).join(', ')} left the table
         </div>}
-        {tournament && <span>Tournament · L{tournament.level}
-          {room.champion === null && (nextLevel ? seconds > 0
+        {tournament && <span>L{tournament.level}
+          {room.champion === null && nextBlind && <> · Next {smallBlind(nextBlind)}/{nextBlind}
+          {nextLevel ? seconds > 0
             ? ' · ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2,'0')
-            : ' · Blinds up next hand' : ' · ' + tournament.minutes + ' min')}</span>}
+            : ' · Next hand' : ' · ' + tournament.minutes + ' min'}</>}</span>}
         {room.bounties['7-2'] && <span>7–2 <b>5 BB</b></span>}
         {room.bounties['6-9'] && <span>6–9 <b>3 BB</b></span>}
         {!tournament && Object.values(room.bounties).some(Boolean) && <span>Bounties · auto-show</span>}
