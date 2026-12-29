@@ -251,18 +251,24 @@ export function Game({room:latest, send, clockOffset, postMessage, paused}: Prop
     playNotes(ctx, notes, .16, .08);
   }, [turn, won, room.street, sound]);
 
+  function enableAudio() {
+    try {
+      const ctx = audio.current ??= new AudioContext();
+      if (ctx.state !== 'running') void ctx.resume().catch(() => {});
+      return ctx;
+    } catch {
+      // Betting still works when the browser blocks audio.
+    }
+  }
+
   function tap(target: EventTarget) {
     if (!sound || !(target instanceof Element)) return;
     const button = target.closest('button:enabled');
     if (!button || button.hasAttribute('data-mute')) return;
-    try {
-      const ctx = audio.current ??= new AudioContext();
-      if (ctx.state !== 'running') void ctx.resume().catch(() => {});
-      if (button.closest('.' + s.tray)) playNotes(ctx, [1830, 2650], .045, .045);
-      else playNotes(ctx, [570], .035, .04);
-    } catch {
-      // Betting still works when the browser blocks audio.
-    }
+    const ctx = enableAudio();
+    if (!ctx) return;
+    if (button.closest('.' + s.tray)) playNotes(ctx, [1830, 2650], .045, .045);
+    else playNotes(ctx, [570], .035, .04);
   }
 
   async function invite() {
@@ -305,6 +311,8 @@ export function Game({room:latest, send, clockOffset, postMessage, paused}: Prop
           if (sound) {
             void audio.current?.close().catch(() => {});
             audio.current = null;
+          } else {
+            enableAudio();
           }
           try {
             localStorage.setItem('poker-sound', sound ? 'off' : 'on');

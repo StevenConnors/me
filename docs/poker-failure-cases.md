@@ -1,6 +1,7 @@
 # Poker
 
 - Chip taps sound the same as buttons or fire twice. Disabled controls play a sound, mute resets on reload, or a missing audio device blocks a bet.
+- Turning sound back on leaves the next turn silent until another button is pressed.
 
 - A tournament creator cannot select the game at registration, or an invite describes a fixed tournament as dealer’s choice.
 - A rotating dealer switches games through the UI or API. A timer or bot resets Omaha or Pineapple discard timing to Hold’em. Existing tournaments lose the last game, or cash dealers lose their choice.

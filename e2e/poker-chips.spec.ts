@@ -64,6 +64,9 @@ test('build an exact raise with chips and undo before putting it in the pot', as
   await page.reload();
   await button('Table menu').click();
   await expect(button('Sound · Off')).toBeVisible();
+  await button('Sound · Off').click();
+  await expect(button('Sound · On')).toBeVisible();
+  await expect.poll(notes).toEqual([320]);
   await test.info().attach('e2e-fixture-chips.json',{body:JSON.stringify({stack,bet,chip,tap}),contentType:'application/json'});
   expect(errors).toEqual([]);
 });
