@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
-import type { Action, Command } from '@/lib/poker/schemas';
+import type { Action, Command, ReadValidator } from '@/lib/poker/schemas';
 import type { TableView } from '@/lib/poker/table';
 import { Avatar, Card } from './Cards';
 import { gameName, tournamentGames } from './games';
@@ -19,18 +19,47 @@ export type Send = (action: Payload<Action>) => void;
 type Entry = Extract<Command, { kind: 'create' | 'join' }>;
 
 type Snapshot = TableView & { clockOffset: number };
+type Read = Extract<Command, { kind: 'read' }>;
+type SnapshotCommand = Exclude<Command, { kind: 'read' | 'history' }>;
+type Unchanged = { unchanged: true };
 
-async function request(command: Command): Promise<Snapshot> {
+function validatorFor(snapshot: Snapshot): ReadValidator {
+  return {
+    id:snapshot.id, me:snapshot.me, version:snapshot.version, queueRevision:snapshot.queueRevision,
+    chatCount:snapshot.chat.count, chatRevision:snapshot.chat.revision,
+    offline:snapshot.seats.map(seat => seat.offline), departures:snapshot.departures.length,
+  };
+}
+
+function request(command: Read): Promise<Snapshot | Unchanged>;
+function request(command: SnapshotCommand): Promise<Snapshot>;
+async function request(command: Read | SnapshotCommand): Promise<Snapshot | Unchanged> {
   const result = await fetch('/api/poker', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(command), signal: AbortSignal.timeout(10000),
   });
   const data = await result.json();
   if (!result.ok) throw new Error(data.error || 'The table is unavailable.');
+  if (data.unchanged === true) {
+    if (command.kind !== 'read') throw new Error('The table is unavailable.');
+    return {unchanged:true};
+  }
   // HTTP Date is rounded down to seconds. Correct skew without adding jitter
   // to the countdown on devices that are already in sync.
   const skew = Date.parse(result.headers.get('date') ?? '') - Date.now();
   return { ...data, clockOffset: Math.abs(skew) > 1500 ? skew : 0 };
+}
+
+function shouldAccept(old: Snapshot | null, next: Snapshot) {
+  if (!old || old.id !== next.id) return true;
+  if (old.version !== next.version) return old.version < next.version;
+  if (old.me !== next.me) return true;
+  if (old.queueRevision !== next.queueRevision) return old.queueRevision < next.queueRevision;
+  if (old.chat.count !== next.chat.count || old.chat.revision !== next.chat.revision) {
+    return old.chat.count < next.chat.count || old.chat.revision < next.chat.revision;
+  }
+  return old.departures.length !== next.departures.length || old.seats.length !== next.seats.length ||
+    next.seats.some((seat,i) => seat.offline !== old.seats[i].offline);
 }
 
 function Lobby({ room, enter }: { room: TableView | null; enter: (entry: Entry) => void }) {
@@ -115,22 +144,14 @@ export default function Poker() {
   const [offline, setOffline] = useState(false);
   const lock = useRef(false);
   const needsRefresh = useRef(false);
+  const latest = useRef<Snapshot | null>(null);
   const accept = useCallback((next: Snapshot) => {
     // A delayed action response cannot confirm the table after a phone wakes.
     if (needsRefresh.current) return;
     setOffline(false);
-    setRoom(old => {
-      if (!old || old.id !== next.id || old.version < next.version) return next;
-      if (old.version === next.version) {
-        if (old.queueRevision < next.queueRevision) return next;
-        if (old.queueRevision === next.queueRevision &&
-          (old.chat.count < next.chat.count || old.chat.revision < next.chat.revision)) return next;
-        if (old.queueRevision === next.queueRevision && old.chat.count === next.chat.count &&
-          old.chat.revision === next.chat.revision &&
-          next.seats.some((seat,i) => seat.offline !== old.seats[i].offline)) return next;
-      }
-      return old;
-    });
+    if (!shouldAccept(latest.current,next)) return;
+    latest.current = next;
+    setRoom(next);
   }, []);
 
   useEffect(() => {
@@ -141,10 +162,13 @@ export default function Poker() {
     async function poll(current: number) {
       if (!lock.current && !document.hidden && navigator.onLine) {
         try {
-          const next = await request({ kind: 'read', id: roomId });
+          const snapshot = latest.current;
+          const validator = !needsRefresh.current && snapshot?.id === roomId ? validatorFor(snapshot) : undefined;
+          const next = await request({ kind: 'read', id: roomId, validator });
           if (current !== generation || document.hidden || !navigator.onLine) return;
           needsRefresh.current = false;
-          accept(next);
+          if ('unchanged' in next) setOffline(false);
+          else accept(next);
         } catch (e) {
           if (current !== generation) return;
           needsRefresh.current = true;
@@ -183,7 +207,7 @@ export default function Poker() {
     };
   }, [id, accept]);
 
-  async function submit(command: Command) {
+  async function submit(command: Entry | Action) {
     if (lock.current || offline || needsRefresh.current) return;
     lock.current = true;
     setBusy(true);

@@ -3,7 +3,7 @@ import { bigBlinds, levelAt } from './blinds';
 import { deal, limits, play, runStreet, splitRunout, type Hand, type Move, type Variant } from './engine';
 import { equity, omahaBountyCards } from './showdown';
 import { describeMove, forcedBets, type ArchivedHand, type HistoryAction } from './history';
-import type { Action, Queued, Reaction } from './schemas';
+import type { Action, Queued, Reaction, ReadValidator } from './schemas';
 
 export class TableError extends Error {
   constructor(message: string, readonly status = 409) {
@@ -491,6 +491,26 @@ export function act(table: Table, me: number, action: Action, now: number) {
   schedule(table, now);
 }
 
+function seatOffline(table: Table, me: number, seat: number, now: number) {
+  const owner = table.seats[seat].owner;
+  const seen = owner && table.lastSeen?.[owner];
+  return Boolean(me >= 0 && seat !== me && seen && now - seen > 15_000);
+}
+
+function visibleDepartures(table: Table, me: number, now: number) {
+  return me >= 0 ? (table.departures ?? []).filter(event => now - event.at < 8000) : [];
+}
+
+export function matchesRead(table: Table, me: number, validator: ReadValidator, now: number) {
+  const chat = me >= 0 ? table.chat : undefined;
+  return validator.id === table._id && validator.me === me && validator.version === table.version &&
+    validator.queueRevision === (table.seats[me]?.queueRevision ?? 0) &&
+    validator.chatCount === (chat?.count ?? 0) && validator.chatRevision === (chat?.revision ?? 0) &&
+    validator.offline.length === table.seats.length &&
+    validator.offline.every((offline, seat) => offline === seatOffline(table,me,seat,now)) &&
+    validator.departures === visibleDepartures(table,me,now).length;
+}
+
 function chatView(table: Table, me: number) {
   const owner = table.seats[me]?.owner;
   const chat = owner ? table.chat : undefined;
@@ -502,17 +522,15 @@ function chatView(table: Table, me: number) {
   return {count:chat?.count ?? 0, revision:chat?.revision ?? 0, messages};
 }
 
-export function view(table: Table, me: number) {
-  const now = Date.now();
+export function view(table: Table, me: number, now = Date.now()) {
   const hand = table.hand;
   const votes = table.runout?.votes;
   const showdown = hand?.street === 'done' && hand.players.filter(p => !p.folded).length > 1;
   const seats = table.seats.map(({name, avatar, stack, away, owner, shown}, i) => {
     const position = table.positions.indexOf(i);
     const player = hand?.players[position];
-    const seen = owner && table.lastSeen?.[owner];
     return {
-      offline: Boolean(me >= 0 && i !== me && seen && now - seen > 15_000),
+      offline: seatOffline(table,me,i,now),
       equity: player && !player.folded ? table.runout?.shares[position] ?? null : null,
       observing: !stack && (!player || !running(table)),
       name, avatar, stack, away, bot: !owner, playing: Boolean(player),
@@ -525,7 +543,7 @@ export function view(table: Table, me: number) {
   return {
     id: table._id, version: table.version, buyIn: table.buyIn, number: table.number,
     threeBet: table.threeBet ?? null,
-    departures: me >= 0 ? (table.departures ?? []).filter(event => now - event.at < 8000) : [],
+    departures: visibleDepartures(table,me,now),
     historyRange: seats[me] ? table.historyRange ?? null : null,
     preLimits: waitingLimits(table, me),
     queued: table.seats[me]?.queued ?? null,

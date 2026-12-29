@@ -1,6 +1,87 @@
+import { randomUUID } from 'node:crypto';
 import { test, expect, type APIRequestContext } from '@playwright/test';
 import { MongoClient } from 'mongodb';
 import type { Table, TableView } from '../lib/poker/table';
+
+test('conditional reads preserve visible changes, turn deadlines and heartbeats', async ({request, playwright}) => {
+  const guest = await playwright.request.newContext({baseURL:test.info().project.use.baseURL});
+  const outsider = await playwright.request.newContext({baseURL:test.info().project.use.baseURL});
+  const mongo = new MongoClient(process.env.E2E_MONGODB_URI ?? 'mongodb://127.0.0.1:27018/journey_editor_e2e');
+  const rooms = mongo.db().collection<Table>('poker_rooms');
+  let id: string | undefined;
+  async function post(client: APIRequestContext, data: object): Promise<TableView> {
+    const response = await client.post('/api/poker', {data});
+    expect(response.status()).toBe(200);
+    return response.json();
+  }
+  function validator(snapshot: TableView) {
+    return {
+      id:snapshot.id, version:snapshot.version, me:snapshot.me, queueRevision:snapshot.queueRevision,
+      chatCount:snapshot.chat.count, chatRevision:snapshot.chat.revision,
+      offline:snapshot.seats.map(seat => seat.offline), departures:snapshot.departures.length,
+    };
+  }
+  try {
+    const created = await post(request, {kind:'create', name:'Aya'});
+    id = created.id;
+    const read = {kind:'read', id};
+    const joined = await post(guest, {kind:'join', id, name:'Ren'});
+    const initial = await post(request, read);
+    expect(initial).toMatchObject({id, me:0, version:joined.version});
+    expect(await post(request, {...read, validator:validator(initial)})).toEqual({unchanged:true});
+    expect((await request.post('/api/poker', {data:{...read, validator:{...validator(initial), offline:[0]}}})).status()).toBe(400);
+    expect(await post(guest, {...read, validator:validator(initial)})).toMatchObject({me:1, version:initial.version});
+    expect(await post(outsider, {...read, validator:validator(initial)})).toMatchObject({me:-1, chat:{messages:[]}});
+
+    const messageId = randomUUID();
+    await post(guest, {kind:'chat', id, messageId, text:'Nice hand!'});
+    const chat = await post(request, {...read, validator:validator(initial)});
+    expect(chat).toMatchObject({version:initial.version, chat:{count:1, messages:[{id:messageId}]}});
+    await post(guest, {kind:'react', id, messageId, reaction:'heart'});
+    const reacted = await post(request, {...read, validator:validator(chat)});
+    expect(reacted).toMatchObject({version:initial.version, chat:{count:1, messages:[{reactions:{heart:1}}]}});
+
+    const room = await rooms.findOne({_id:id});
+    const host = room?.seats[0]?.owner;
+    const friend = room?.seats[1]?.owner;
+    if (!host || !friend) throw new Error('Missing fixture seats');
+    await rooms.updateOne({_id:id}, {$set:{['lastSeen.' + friend]:Date.now() - 16_000}});
+    const offline = await post(request, {...read, validator:validator(reacted)});
+    expect(offline.version).toBe(reacted.version);
+    expect(offline.seats.map(seat => seat.offline)).toEqual([false,true]);
+    const due = Date.now() - 6000;
+    await rooms.updateOne({_id:id}, {$set:{['lastSeen.' + host]:due}});
+    expect(await post(request, {...read, validator:validator(offline)})).toEqual({unchanged:true});
+    expect((await rooms.findOne({_id:id}))?.lastSeen?.[host]).toBeGreaterThan(due);
+
+    const dealt = await post(request, {kind:'deal', id, version:offline.version, variant:'holdem'});
+    const guestInPlay = await post(guest, read);
+    const inPlay = await post(request, {...read, validator:validator(offline)});
+    expect(inPlay).toMatchObject({version:dealt.version, street:'preflop', actor:0});
+    await post(guest, {kind:'queue', id, version:dealt.version, revision:0, move:{kind:'checkFold'}});
+    expect(await post(request, {...read, validator:validator(inPlay)})).toEqual({unchanged:true});
+    expect(await post(guest, {...read, validator:validator(guestInPlay)})).toMatchObject({
+      version:inPlay.version, queueRevision:1, queued:{kind:'checkFold'},
+    });
+    const ready = await post(request, read);
+    await rooms.updateOne({_id:id}, {$set:{deadline:Date.now() - 1000}});
+    const advanced = await post(request, {...read, validator:validator(ready)});
+    expect(advanced).toMatchObject({version:ready.version + 1, street:'done'});
+    expect((await rooms.findOne({_id:id}))?.version).toBe(advanced.version);
+
+    await rooms.updateOne({_id:id}, {$set:{departures:[{name:'Kai', version:advanced.version, at:Date.now()}]}});
+    const departed = await post(request, read);
+    expect(departed.departures).toHaveLength(1);
+    await rooms.updateOne({_id:id}, {$set:{'departures.0.at':Date.now() - 9000}});
+    expect(await post(request, {...read, validator:validator(departed)})).toMatchObject({version:departed.version, departures:[]});
+    await test.info().attach('e2e-fixture-conditional-read.json', {
+      contentType:'application/json', body:JSON.stringify({heartbeatWritten:true, turnAdvanced:advanced.version}),
+    });
+  } finally {
+    if (id) await rooms.deleteOne({_id:id});
+    await Promise.all([guest.dispose(), outsider.dispose(), mongo.close()]);
+  }
+});
 
 for (const variant of ['holdem', 'omaha']) {
   const outcome = variant === 'holdem' ? 'pays and shows' : 'skips and hides';

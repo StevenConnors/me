@@ -101,3 +101,6 @@
 - Players see the wrong stack or dealer after payout. A stalled player or bot blocks the next hand.
 - A cash player loses the rebuy control when another seat leaves and the table returns to waiting.
 - At 390 px a player cannot create or join with the keyboard, reach a betting control, or see both boards. The page overflows, shifts on load, or reports browser errors.
+- An unchanged poll resends the full table, or a poll without a validator no longer gets a snapshot.
+- A conditional poll misses a game, chat, reaction, private pre-action, presence, departure expiry, or viewer change.
+- A conditional poll skips a due turn or heartbeat, or accepts a malformed validator.

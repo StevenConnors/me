@@ -1,6 +1,29 @@
 // @vitest-environment node
 import { expect, it } from 'vitest';
-import { act, freshTable, join, tick, view } from '@/lib/poker/table';
+import { act, freshTable, join, matchesRead, tick, view } from '@/lib/poker/table';
+
+it('matches the viewer snapshot only while revisions and timed fields agree', () => {
+  const table = seated();
+  const now = 100_000;
+  table.lastSeen = {A:now - 20_000, B:now - 15_000, C:now};
+  table.departures = [{name:'D', version:0, at:now - 7999}];
+  const snapshot = view(table,0,now);
+  const validator = {
+    id:snapshot.id, me:snapshot.me, version:snapshot.version, queueRevision:snapshot.queueRevision,
+    chatCount:snapshot.chat.count, chatRevision:snapshot.chat.revision,
+    offline:[false,false,false], departures:1,
+  };
+  expect(snapshot.seats.map(seat => seat.offline)).toEqual(validator.offline);
+  expect(snapshot.departures).toHaveLength(1);
+  expect(matchesRead(table,0,validator,now)).toBe(true);
+  expect(matchesRead(table,1,validator,now)).toBe(false);
+  expect(matchesRead(table,-1,validator,now)).toBe(false);
+  expect(matchesRead(table,0,{...validator,id:'other'},now)).toBe(false);
+  expect(matchesRead(table,0,{...validator,offline:[]},now)).toBe(false);
+  expect(matchesRead(table,0,{...validator,departures:0},now + 1)).toBe(false);
+  expect(matchesRead(table,0,{...validator,offline:[false,true,false]},now + 1)).toBe(false);
+  expect(matchesRead(table,0,{...validator,offline:[false,true,false],departures:0},now + 1)).toBe(true);
+});
 
 function seated() {
   const table = freshTable('table', 100);

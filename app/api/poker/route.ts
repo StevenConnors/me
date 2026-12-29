@@ -4,11 +4,17 @@ import { type NextRequest, NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/db/collections';
 import { reconnectWindow, renewRoom } from '@/lib/poker/heartbeat';
 import { completedHand, visibleHand } from '@/lib/poker/history';
-import { requestSchema, type Command } from '@/lib/poker/schemas';
-import { act, freshTable, join, TableError, tick, view, type Table } from '@/lib/poker/table';
+import { requestSchema, type Command, type ReadValidator } from '@/lib/poker/schemas';
+import { act, freshTable, join, matchesRead, TableError, tick, view, type Table } from '@/lib/poker/table';
 
 const day = 86_400_000;
 let ttl: Promise<string> | undefined;
+
+function readView(table: Table, me: number, validator?: ReadValidator) {
+  const now = Date.now();
+  if (validator && matchesRead(table,me,validator,now)) return {unchanged:true};
+  return view(table,me,now);
+}
 
 async function execute(command: Command, id: string, owner: string) {
   const rooms = (await getDatabase()).collection<Table>('poker_rooms');
@@ -46,7 +52,7 @@ async function execute(command: Command, id: string, owner: string) {
       throw new TableError('This invitation has expired.', 404);
     }
     const me = table.seats.findIndex(s => s.owner === owner);
-    if (command.kind === 'read' && me < 0) return view(table, me);
+    if (command.kind === 'read' && me < 0) return readView(table,me,command.validator);
     if (me >= 0) await renewRoom(rooms,id,owner,table);
     if (command.kind === 'react') {
       if (me < 0) throw new TableError('Join the table first.',403);
@@ -83,7 +89,7 @@ async function execute(command: Command, id: string, owner: string) {
     const previousSeats = table.seats.slice();
     const expired = tick(table, now);
     if (!expired) {
-      if (command.kind === 'read') return view(table, me);
+      if (command.kind === 'read') return readView(table,me,command.validator);
       if (command.kind === 'join') {
         if (me >= 0) return view(table, me);
         join(table, owner, command.name, command.avatar);
