@@ -12,6 +12,28 @@ import s from './poker.module.css';
 
 type Props = { room: TableView; send: Send };
 
+function playNotes(ctx: AudioContext, notes: number[], duration: number, volume: number) {
+  notes.forEach((frequency, index) => {
+    const oscillator = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const start = ctx.currentTime + index * duration / 2;
+    oscillator.frequency.value = frequency;
+    gain.gain.setValueAtTime(volume, start);
+    gain.gain.exponentialRampToValueAtTime(.001, start + duration);
+    oscillator.connect(gain).connect(ctx.destination);
+    oscillator.start(start);
+    oscillator.stop(start + duration + .01);
+  });
+}
+
+function soundEnabled() {
+  try {
+    return localStorage.getItem('poker-sound') !== 'off';
+  } catch {
+    return true;
+  }
+}
+
 function Player({room, index}: {room: TableView; index:number}) {
   const seat = room.seats[index];
   const win = room.awards.some(a => a.seat === index && a.label !== 'Uncalled');
@@ -201,7 +223,7 @@ export function Game({room:latest, send, clockOffset, postMessage, paused}: Prop
   const [menu, setMenu] = useState(false);
   const [history, setHistory] = useState(false);
   const [chat, setChat] = useState(false);
-  const [sound, setSound] = useState(false);
+  const [sound, setSound] = useState(soundEnabled);
   const [voiceBets, setVoiceBets] = useState(false);
   const audio = useRef<AudioContext | null>(null);
   const remaining = Math.max(0, Math.ceil((room.deadline - now) / 1000));
@@ -226,18 +248,22 @@ export function Game({room:latest, send, clockOffset, postMessage, paused}: Prop
     const ctx = audio.current;
     if (!sound || !ctx) return;
     const notes = won ? [523,659,784,1047] : turn ? [660,880] : [320];
-    notes.forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      const volume = ctx.createGain();
-      const start = ctx.currentTime + i * .08;
-      osc.frequency.value = freq;
-      volume.gain.setValueAtTime(.08, start);
-      volume.gain.exponentialRampToValueAtTime(.001, start + .16);
-      osc.connect(volume).connect(ctx.destination);
-      osc.start(start);
-      osc.stop(start + .18);
-    });
+    playNotes(ctx, notes, .16, .08);
   }, [turn, won, room.street, sound]);
+
+  function tap(target: EventTarget) {
+    if (!sound || !(target instanceof Element)) return;
+    const button = target.closest('button:enabled');
+    if (!button || button.hasAttribute('data-mute')) return;
+    try {
+      const ctx = audio.current ??= new AudioContext();
+      if (ctx.state !== 'running') void ctx.resume().catch(() => {});
+      if (button.closest('.' + s.tray)) playNotes(ctx, [1830, 2650], .045, .045);
+      else playNotes(ctx, [570], .035, .04);
+    } catch {
+      // Betting still works when the browser blocks audio.
+    }
+  }
 
   async function invite() {
     const link = window.location.origin + '/poker?room=' + room.id;
@@ -251,7 +277,7 @@ export function Game({room:latest, send, clockOffset, postMessage, paused}: Prop
   }
 
   return (
-    <div className={s.game}>
+    <div className={s.game} onClickCapture={event => tap(event.target)}>
       <header>
         <Logo />
         {!locked && <button onClick={invite}>{copied ? 'Copied!' : '+ Invite'}</button>}
@@ -274,10 +300,17 @@ export function Game({room:latest, send, clockOffset, postMessage, paused}: Prop
           setMenu(false);
           setHistory(true);
         }}>Hand history</button>
-        <button onClick={() => {
-          audio.current ??= new AudioContext();
-          audio.current.resume();
+        <button data-mute="" onClick={() => {
           setSound(!sound);
+          if (sound) {
+            void audio.current?.close().catch(() => {});
+            audio.current = null;
+          }
+          try {
+            localStorage.setItem('poker-sound', sound ? 'off' : 'on');
+          } catch {
+            // The setting still applies to this table without storage access.
+          }
         }}>Sound · {sound ? 'On' : 'Off'}</button>
         {!observer && (getRecognizer() ? <>
           <button aria-pressed={voiceBets} onClick={() => {
