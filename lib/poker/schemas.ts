@@ -14,6 +14,13 @@ const queued = z.discriminatedUnion('kind', [
 ]);
 export type Queued = z.infer<typeof queued>;
 
+const readValidator = z.object({
+  id, version, me:z.int().min(-1).max(5), queueRevision:version,
+  chatCount:version, chatRevision:version, offline:z.array(z.boolean()).max(6),
+  departures:z.int().min(0).max(6),
+});
+export type ReadValidator = z.infer<typeof readValidator>;
+
 export const requestSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('create'), ...profile, buyIn: z.int().min(20).max(500).optional(),
@@ -21,7 +28,7 @@ export const requestSchema = z.discriminatedUnion('kind', [
     tournamentGame: variant.optional(),
   }),
   z.object({ kind: z.literal('join'), id, ...profile }),
-  z.object({ kind: z.literal('read'), id }),
+  z.object({ kind: z.literal('read'), id, validator:readValidator.optional() }),
   z.object({ kind: z.literal('history'), id, number:z.int().positive() }),
   z.object({ kind: z.literal('react'), id, messageId:z.uuid(), reaction:reaction.nullable() }),
   z.object({
