@@ -7,14 +7,20 @@ type ExifValue = string | number[];
 
 const EXIF_MARKER = [0x45, 0x78, 0x69, 0x66, 0, 0];
 const ZERO_HEADER_OFFSET = [0, 0, 0, 0];
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+const PNG_EXIF_CHUNK = [0x65, 0x58, 0x49, 0x66];
+const WEBP_EXIF_CHUNK = [0x45, 0x58, 0x49, 0x46];
 const TYPE_SIZES = new Map([[2, 1], [3, 2], [4, 4], [5, 8]]);
 const TAG = { exifIfd: 0x8769, gpsIfd: 0x8825, dateTimeOriginal: 0x9003, offsetTimeOriginal: 0x9011 };
 
-/** Reads capture time and GPS from a JPEG or HEIC by scanning for the TIFF block both formats embed. */
+/** Reads capture time and GPS from a JPEG, HEIC, PNG or WebP by scanning for the TIFF block each embeds. */
 export function readCaptureMetadata(bytes: Uint8Array): CaptureMetadata {
   const start = findTiff(bytes, EXIF_MARKER)
     // A HEIC Exif item may omit the marker; its zero header offset then sits right before the TIFF block.
-    ?? (isHeif(bytes) ? findTiff(bytes, ZERO_HEADER_OFFSET) : undefined);
+    ?? (isHeif(bytes) ? findTiff(bytes, ZERO_HEADER_OFFSET) : undefined)
+    // PNG eXIf and WebP EXIF chunks hold the bare TIFF block; WebP puts its 4-byte chunk size first.
+    ?? (isPng(bytes) ? findTiff(bytes, PNG_EXIF_CHUNK) : undefined)
+    ?? (isWebp(bytes) ? findTiff(bytes, WEBP_EXIF_CHUNK, 4) : undefined);
   if (start === undefined) return {};
   const tiff = new DataView(bytes.buffer, bytes.byteOffset + start, bytes.byteLength - start);
   return readTiff(tiff, tiff.getUint16(0) === 0x4949);
@@ -24,10 +30,19 @@ function isHeif(bytes: Uint8Array): boolean {
   return new TextDecoder('latin1').decode(bytes.subarray(4, 8)) === 'ftyp';
 }
 
-function findTiff(bytes: Uint8Array, prefix: number[]): number | undefined {
+function isPng(bytes: Uint8Array): boolean {
+  return PNG_SIGNATURE.every((byte, index) => bytes[index] === byte);
+}
+
+function isWebp(bytes: Uint8Array): boolean {
+  const latin1 = new TextDecoder('latin1');
+  return latin1.decode(bytes.subarray(0, 4)) === 'RIFF' && latin1.decode(bytes.subarray(8, 12)) === 'WEBP';
+}
+
+function findTiff(bytes: Uint8Array, prefix: number[], skip = 0): number | undefined {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   for (let index = bytes.indexOf(prefix[0]); index !== -1; index = bytes.indexOf(prefix[0], index + 1)) {
-    const start = index + prefix.length;
+    const start = index + prefix.length + skip;
     if (start + 8 > bytes.length) return undefined;
     if (!prefix.every((byte, offset) => bytes[index + offset] === byte)) continue;
     const byteOrder = view.getUint16(start);
