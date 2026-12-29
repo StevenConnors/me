@@ -1,5 +1,11 @@
 # Poker
 
+- A private voice log records before opt-in, sends transcripts with bets, omits recognition failures, or retains text after the player stops logging.
+- Speech ends without a matching transcript and the log gives no indication that the browser heard anything.
+
+- One temporary speech error turns voice bets off. Retries duplicate a move, replay an old turn, or keep requesting microphone access after denial.
+- An installed English speech pack goes unused. A blocked capability check prevents voice betting, or a local recognition error silently sends audio elsewhere.
+
 - Chip taps sound the same as buttons or fire twice. Disabled controls play a sound, mute resets on reload, or a missing audio device blocks a bet.
 - Turning sound back on leaves the next turn silent until another button is pressed.
 
