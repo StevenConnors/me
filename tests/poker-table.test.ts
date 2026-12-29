@@ -152,10 +152,10 @@ it('keeps busted players watching while the tournament blinds rise', () => {
   expect(view(table, 2).bigBlind).toBe(2);
   act(table, 1, {...cmd, kind:'deal', variant:'holdem'}, 301000);
   const watching = view(table, 2);
-  expect(watching.bigBlind).toBe(4);
+  expect(watching.bigBlind).toBe(3);
   expect(watching.seats.map(s => s.cards)).toEqual([[],[],[]]);
   expect(watching.seats[2]).toMatchObject({observing:true, playing:false});
-  expect(watching.seats.map(s => s.bet)).toEqual([4,2,0]);
+  expect(watching.seats.map(s => s.bet)).toEqual([3,2,0]);
   expect(watching.button).toBe(1);
   expect(() => act(table, 2, {...cmd, kind:'call'}, 302000)).toThrow();
 });

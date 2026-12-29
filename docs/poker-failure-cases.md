@@ -1,5 +1,9 @@
 # Poker
 
+- Tournament blinds double or decrease after a deploy. The timer changes a live hand, skips a level or counts down past the last level.
+- A long hand spans two level changes and the next deal charges more than the preview showed.
+- Odd big blinds create half chips or an incorrect Omaha pot limit. The lobby, table or history displays the wrong stakes.
+
 - A private voice log records before opt-in, sends transcripts with bets, omits recognition failures, or retains text after the player stops logging.
 - Speech ends without a matching transcript and the log gives no indication that the browser heard anything.
 

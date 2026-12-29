@@ -1,4 +1,5 @@
 import { randomInt } from 'node:crypto';
+import { smallBlind } from './blinds';
 import { deckCards, settle } from './showdown';
 
 const variants = ['holdem', 'omaha', 'bomb', 'double', 'pineapple', 'pineappleFlop'] as const;
@@ -56,7 +57,7 @@ function blindSeats(hand: Hand) {
 
 export function deal(stacks: number[], dealer: number, variant: Variant,
   {bigBlind = 2, pauseAllIn = false} = {}): Hand {
-  if (!Number.isSafeInteger(bigBlind) || bigBlind < 2 || bigBlind % 2) throw new Error('Invalid blinds');
+  if (!Number.isSafeInteger(bigBlind) || bigBlind < 2) throw new Error('Invalid blinds');
   if (stacks.length < 2 || stacks.length > 6 || !Number.isInteger(dealer) || dealer < 0 || dealer >= stacks.length) {
     throw new Error('Invalid player count or dealer');
   }
@@ -89,7 +90,7 @@ export function deal(stacks: number[], dealer: number, variant: Variant,
     advance(hand, dealer);
   } else {
     const { small, big } = blindSeats(hand);
-    commit(players[small], Math.min(bigBlind / 2, players[small].stack), 'SB');
+    commit(players[small], Math.min(smallBlind(bigBlind), players[small].stack), 'SB');
     commit(players[big], Math.min(bigBlind, players[big].stack), 'BB');
     if (hand.street !== 'discard') advance(hand, big);
   }
@@ -180,7 +181,7 @@ export function limits(hand: Hand): { call: number; min: number; max: number } {
     // TDA 56-B counts full blinds for preflop pot bets, even after a short post.
     if (hand.street === 'preflop') {
       const { small, big } = blindSeats(hand);
-      pot += Math.max(0, hand.bigBlind / 2 - hand.players[small].paid);
+      pot += Math.max(0, smallBlind(hand.bigBlind) - hand.players[small].paid);
       pot += Math.max(0, hand.bigBlind - hand.players[big].paid);
     }
     max = Math.min(max, price + pot + call);

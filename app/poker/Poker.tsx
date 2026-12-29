@@ -65,7 +65,7 @@ function Lobby({ room, enter }: { room: TableView | null; enter: (entry: Entry) 
         <input name="name" required maxLength={14} pattern=".*\S.*" placeholder="Your name" aria-label="Your name" autoComplete="nickname" />
         {room ? <>
           <p>{room.seats.length} / 6 seated · {room.buyIn} BB buy-in</p>
-          {room.tournament && <p>Tournament · Blinds double every {room.tournament.minutes} min</p>}
+          {room.tournament && <p>Tournament · {room.tournament.minutes} min levels</p>}
         </> : <>
           <div className={s.games}>
             <button type="button" aria-pressed={!tournament} onClick={() => {
@@ -92,7 +92,7 @@ function Lobby({ room, enter }: { room: TableView | null; enter: (entry: Entry) 
               {[20, 50, 100, 200, 500].map(n => <option key={n} value={n}>{n} BB</option>)}
             </select>
           </label>
-          {tournament && <label className={s.buy}>Blinds double
+          {tournament && <label className={s.buy}>Blind levels
             <select value={minutes} onChange={e => setMinutes(Number(e.target.value))}>
               {[1,3,5,10,15,20,30].map(n => <option key={n} value={n}>Every {n} min</option>)}
             </select>
@@ -100,7 +100,7 @@ function Lobby({ room, enter }: { room: TableView | null; enter: (entry: Entry) 
         </>}
         {closed ? <p>Registration closed</p> : <button type="submit" className={s.gold}>{room ? 'Join table' : 'Create table'}</button>}
         {(room ? room.tournament : tournament) && !closed && <small>Seats lock on the first deal. Last player standing wins.</small>}
-        <small>Play chips · 1 / 2 blinds · {room ? room.buyIn * 2 : buyIn * 2} chips per seat</small>
+        <small>{(room ? room.tournament : tournament) ? '1/2 → 2/3 → 2/4 → 3/5' : 'Play chips · 1 / 2 blinds'} · {(room?.buyIn ?? buyIn) * 2} chips per seat</small>
       </form>
       {room && <a href="/poker">Start a new table</a>}
     </div>

@@ -91,7 +91,7 @@ test('tournament players see all-in odds and agree to run twice', async ({page, 
     await page.getByLabel('Your name').fill('June');
     await page.getByRole('button', {name:'Tournament'}).click({timeout:5000});
     await expect(page.getByLabel('Buy-in')).toHaveValue('200');
-    await page.getByLabel('Blinds double').selectOption('5');
+    await page.getByLabel('Blind levels').selectOption('5');
     await page.getByRole('button', {name:'Create table'}).click();
     await expect(page).toHaveURL(/poker\?room=/, {timeout:20000});
     await friend.goto(page.url());
@@ -99,6 +99,7 @@ test('tournament players see all-in odds and agree to run twice', async ({page, 
     await friend.getByRole('button', {name:'Join table'}).click();
     await page.getByRole('button', {name:/Deal hand/}).click();
     await page.getByRole('button', {name:'All-in', exact:true}).click();
+    await expect(page.getByText(/Next 2\/3/)).toBeVisible();
     await page.getByRole('button', {name:'All-in 400'}).click();
     await friend.getByRole('button', {name:'Call 398'}).click();
     await expect(page.getByText(/\d+\.\d%/)).toHaveCount(2);
