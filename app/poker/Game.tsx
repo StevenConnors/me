@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TableView } from '@/lib/poker/table';
-import { bigBlinds, smallBlind } from '@/lib/poker/blinds';
+import { bigBlinds, levelAt, smallBlind } from '@/lib/poker/blinds';
 import { Actions } from './Actions';
 import { gameName } from './games';
 import { Avatar, Card, Logo } from './Cards';
@@ -237,7 +237,8 @@ export function Game({room:latest, send, clockOffset, postMessage, paused}: Prop
   const locked = Boolean(room.tournament && room.number);
   const observer = room.seats[room.me].observing;
   const tournament = room.tournament;
-  const nextIndex = bigBlinds.findIndex(big => big > room.bigBlind);
+  const dueLevel = tournament?.started ? levelAt(tournament.started, tournament.minutes, now) : 1;
+  const nextIndex = bigBlinds.findIndex((big, i) => big > room.bigBlind && i + 1 >= dueLevel);
   const nextBlind = bigBlinds[nextIndex];
   const nextLevel = tournament?.started ? tournament.started + nextIndex * tournament.minutes * 60_000 : 0;
   const seconds = Math.ceil((nextLevel - now) / 1000);

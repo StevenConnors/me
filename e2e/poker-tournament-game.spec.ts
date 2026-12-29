@@ -6,6 +6,7 @@ test('the creator locks Omaha before the first deal and the next dealer keeps it
   test.setTimeout(60000);
   const friend = await browser.newPage({viewport:{width:360,height:640}});
   const errors: string[] = [];
+  const mongo = new MongoClient(process.env.E2E_MONGODB_URI ?? 'mongodb://127.0.0.1:27018/journey_editor_e2e');
   try {
     for (const seat of [page,friend]) {
       seat.on('pageerror', error => errors.push(error.message));
@@ -43,13 +44,10 @@ test('the creator locks Omaha before the first deal and the next dealer keeps it
     const change = await friend.request.post('/api/poker',{data:{kind:'deal',id,version:first.version,variant:'holdem'}});
     expect(change.status()).toBe(409);
     await test.info().attach('e2e-fixture-tournament-dealer.png',{body:await friend.screenshot(),contentType:'image/png'});
-    const mongo = new MongoClient(process.env.E2E_MONGODB_URI ?? 'mongodb://127.0.0.1:27018/journey_editor_e2e');
-    try {
-      await mongo.db().collection<Table>('poker_rooms').updateOne({_id:first.id},
-        {$set:{'tournament.started':Date.now() - 601000}});
-    } finally {
-      await mongo.close();
-    }
+    const setElapsed = (minutes: number) => mongo.db().collection<Table>('poker_rooms').updateOne(
+      {_id:first.id}, {$set:{'tournament.started':Date.now() - minutes * 60_000 - 1000}},
+    );
+    await setElapsed(10);
     await next.click();
     await expect(page.getByText(/#2 · Omaha/)).toBeVisible();
     const second = await read();
@@ -58,12 +56,20 @@ test('the creator locks Omaha before the first deal and the next dealer keeps it
     await expect(page.getByText(/#2 · Omaha · 2 \/ 3/)).toBeVisible();
     await expect(friend.getByText(/Next 2\/4/)).toBeVisible();
     expect(second.seats[second.me].cards).toHaveLength(4);
+    await setElapsed(30);
+    await friend.reload();
+    await expect(friend.getByText(/#2 · Omaha · 2 \/ 3/)).toBeVisible();
+    await expect(friend.getByText(/Next 3\/5 · Next hand/)).toBeVisible();
+    await friend.getByRole('button',{name:'Fold',exact:true}).click();
+    await page.getByRole('button',{name:/Deal hand #3/}).click();
+    await expect(page.getByText(/#3 · Omaha · 3 \/ 5/)).toBeVisible();
     for (const seat of [page,friend]) expect(await seat.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect(errors).toEqual([]);
     await test.info().attach('e2e-fixture-tournament-game.json',{
       body:JSON.stringify({first:first.variant,second:second.variant,rejected:change.status(),errors}), contentType:'application/json',
     });
   } finally {
+    await mongo.close();
     await friend.close();
   }
 });

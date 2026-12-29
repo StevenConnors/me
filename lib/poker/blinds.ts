@@ -10,3 +10,8 @@ export const bigBlinds = [
 export function smallBlind(big: number) {
   return big === 25 ? 10 : Math.ceil(big / 2);
 }
+
+export function levelAt(started: number, minutes: number, now: number) {
+  const elapsed = Math.floor((now - started) / (minutes * 60_000));
+  return Math.min(1 + Math.max(0, elapsed), bigBlinds.length);
+}

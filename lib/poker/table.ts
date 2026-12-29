@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import { bigBlinds } from './blinds';
+import { bigBlinds, levelAt } from './blinds';
 import { deal, limits, play, runStreet, splitRunout, type Hand, type Move, type Variant } from './engine';
 import { equity } from './showdown';
 import { describeMove, forcedBets, type ArchivedHand, type HistoryAction } from './history';
@@ -231,8 +231,7 @@ function start(table: Table, variant: Variant, now: number) {
   const tournament = table.tournament;
   if (tournament) {
     tournament.started ??= now;
-    const elapsed = Math.floor((now - tournament.started) / (tournament.minutes * 60_000));
-    tournament.level = Math.min(Math.max(1 + elapsed, tournament.level), bigBlinds.length);
+    tournament.level = Math.max(tournament.level, levelAt(tournament.started, tournament.minutes, now));
   }
   // A table started on the old doubling structure may already be ahead.
   const bigBlind = tournament ? Math.max(bigBlinds[tournament.level - 1], table.hand?.bigBlind ?? 2) : 2;
