@@ -56,6 +56,9 @@
 - An unverified artwork must be rejected by the server when a publish status is requested.
 - The author queue must show user photos beside label or reference evidence and must save, publish, and reject drafts.
 - Drafts, published works, and rejected works must be filterable in the author queue.
+- A list response for a previously selected filter that arrives late must not replace the selected filter's cards, show its error, or end its loading state.
+- Switching filters must not leave the previous filter's cards under the newly selected tab while it loads.
+- A save that finishes after the author switches filters must refresh the selected filter, not the one the save started on.
 - Author changes to artist and artwork fields must persist without changing agent-owned evidence.
 
 ## Waiting and skipped photos

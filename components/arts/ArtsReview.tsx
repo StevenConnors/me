@@ -76,26 +76,48 @@ export function ArtsReview() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const selectedStatus = useRef<ReviewStatus>('draft');
+  const latestLoad = useRef<AbortController | null>(null);
 
-  const loadArtworks = useCallback(async (nextStatus: ReviewStatus) => {
+  const loadArtworks = useCallback(async () => {
+    latestLoad.current?.abort();
+    const controller = new AbortController();
+    latestLoad.current = controller;
+    const { signal } = controller;
     setError(null);
     try {
-      const response = await fetch(`/api/admin/arts/artworks?status=${nextStatus}`, { cache: 'no-store' });
+      const response = await fetch(`/api/admin/arts/artworks?status=${selectedStatus.current}`, {
+        cache: 'no-store',
+        signal,
+      });
       if (!response.ok) throw new Error('The Arts review queue could not be loaded.');
       const payload: unknown = await response.json();
       if (!isReviewResponse(payload)) throw new Error('The Arts review queue returned invalid data.');
+      if (signal.aborted) return;
       setArtworks(payload.artworks);
     } catch (loadError) {
+      if (signal.aborted) return;
       setArtworks([]);
       setError(loadError instanceof Error ? loadError.message : 'The Arts review queue could not be loaded.');
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    void loadArtworks('draft');
+    void loadArtworks();
+    return () => latestLoad.current?.abort();
   }, [loadArtworks]);
+
+  function selectStatus(nextStatus: ReviewStatus) {
+    if (nextStatus !== selectedStatus.current) {
+      selectedStatus.current = nextStatus;
+      setStatus(nextStatus);
+      setArtworks([]);
+      setLoading(true);
+    }
+    void loadArtworks();
+  }
 
   const patchArtwork = useCallback(async (
     id: string,
@@ -108,12 +130,12 @@ export function ArtsReview() {
         body: JSON.stringify(patch),
       });
       if (!response.ok) return { error: await responseError(response) };
-      await loadArtworks(status);
+      await loadArtworks();
       return {};
     } catch {
       return { error: 'Unable to save this artwork right now.' };
     }
-  }, [loadArtworks, status]);
+  }, [loadArtworks]);
 
   const patchArtist = useCallback(async (
     slug: string,
@@ -126,12 +148,12 @@ export function ArtsReview() {
         body: JSON.stringify(patch),
       });
       if (!response.ok) return { error: await responseError(response) };
-      await loadArtworks(status);
+      await loadArtworks();
       return {};
     } catch {
       return { error: 'Unable to save this artist right now.' };
     }
-  }, [loadArtworks, status]);
+  }, [loadArtworks]);
 
   return (
     <section className={styles.workspace}>
@@ -146,10 +168,7 @@ export function ArtsReview() {
             aria-pressed={tab.status === status}
             className={styles.tab}
             key={tab.status}
-            onClick={() => {
-              setStatus(tab.status);
-              void loadArtworks(tab.status);
-            }}
+            onClick={() => selectStatus(tab.status)}
             type="button"
           >
             {tab.label}
