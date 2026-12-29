@@ -1,5 +1,8 @@
 # Poker
 
+- Folding to a Hold’em bluff skips the 7–2 or 6–9 bounty. Folding to an Omaha hand pays it or reveals cards.
+- Omaha pays for two unused cards, for a board the player lost, or twice for the same pair on two winning boards.
+
 - Tournament blinds double or decrease after a deploy. The timer changes a live hand, skips a level or counts down past the last level.
 - A long hand spans two level changes and the next deal charges more than the preview showed.
 - Odd big blinds create half chips or an incorrect Omaha pot limit. The lobby, table or history displays the wrong stakes.
