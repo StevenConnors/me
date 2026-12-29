@@ -14,11 +14,16 @@ test('spoken bets use this seat and turn once, with tap controls as a fallback',
       get processLocally() { return this.local; }
       set processLocally(value: boolean) { this.local = value; }
       onend?: () => void;
+      onnomatch?: () => void;
       onresult?: (event: object) => void;
       onerror?: (event: object) => void;
       onstart?: () => void;
       start() {
         document.body.dataset.localSpeech = String(this.processLocally);
+        window.addEventListener('unmatched', () => {
+          this.onnomatch?.();
+          this.onend?.();
+        }, {once:true});
         window.addEventListener('interrupt', () => {
           this.onerror?.({error:'network'});
           this.onend?.();
@@ -65,6 +70,8 @@ test('spoken bets use this seat and turn once, with tap controls as a fallback',
   await expect(listening).toBeVisible();
   await expect(page.locator('body')).toHaveAttribute('data-local-speech','true');
   await expect(page.getByText(/on device/i)).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event('unmatched')));
+  await expect(listening).toBeVisible();
   await test.info().attach('e2e-fixture-commands.png', {body:await page.screenshot(), contentType:'image/png'});
   await say('Fold',false);
   await say('I might call');
@@ -122,6 +129,7 @@ test('spoken bets use this seat and turn once, with tap controls as a fallback',
   await expect(log).toHaveValue(/I might call.*Try one command/);
   await expect(log).toHaveValue(/Raise \$50\..*raise 50/);
   await expect(log).toHaveValue(/network/);
+  await expect(log).toHaveValue(/on device · nomatch/);
   expect(requests.join('')).not.toMatch(/I might call|Raise \$50|not-allowed/);
   await button(/Stop and clear/).click();
   await expect(log).toHaveCount(0);

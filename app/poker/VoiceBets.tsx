@@ -9,6 +9,7 @@ type Microphone = {
   lang: string;
   processLocally?: boolean;
   onstart: () => void;
+  onnomatch: () => void;
   onresult: (event: {resultIndex:number; results:SpeechRecognitionResultList}) => void;
   onerror: (event: {error:string}) => void;
   onend: () => void;
@@ -104,6 +105,9 @@ export function VoiceBets({enabled, toggle, room, send, paused, expires, log}: P
           const action = bet.kind === 'raise' ? 'raise ' + bet.to : bet.kind === 'call' && !call ? 'check' : bet.kind;
           record(text.slice(0,120) + ' → sent ' + action);
           submit.current(bet);
+        };
+        mic.onnomatch = () => {
+          if (!stopped && current === mic) record('nomatch');
         };
         mic.onerror = event => {
           if (stopped || current !== mic) return;
