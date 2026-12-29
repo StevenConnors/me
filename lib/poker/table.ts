@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { bigBlinds, levelAt } from './blinds';
 import { deal, limits, play, runStreet, splitRunout, type Hand, type Move, type Variant } from './engine';
-import { equity } from './showdown';
+import { equity, omahaBountyCards } from './showdown';
 import { describeMove, forcedBets, type ArchivedHand, type HistoryAction } from './history';
 import type { Action, Queued, Reaction } from './schemas';
 
@@ -129,12 +129,19 @@ export function join(table: Table, owner: string | null, name: string, avatar?: 
 
 function payBounties(table: Table, hand: Hand) {
   // Count each winner once, even if they scoop both boards or win side pots.
-  const winners = new Set(hand.awards.filter(a => a.label !== 'Uncalled').map(a => a.seat));
+  const pots = hand.awards.filter(a => a.label !== 'Uncalled' &&
+    (hand.variant !== 'omaha' || a.label !== 'Uncontested'));
+  const winners = new Set(pots.map(a => a.seat));
   winners.forEach(winner => {
     const cards = hand.players[winner].cards;
     const ranks = cards.map(card => card[0]);
     for (const pair of ['7-2', '6-9'] as const) {
       if (!table.bounties[pair] || !ranks.includes(pair[0]) || !ranks.includes(pair[2])) continue;
+      const indices = hand.variant === 'omaha'
+        ? pots.filter(pot => pot.seat === winner)
+          .map(pot => omahaBountyCards(cards, hand.boards[pot.board], pair)).find(Boolean)
+        : [ranks.indexOf(pair[0]), ranks.indexOf(pair[2])];
+      if (!indices) continue;
       const chips = (pair === '7-2' ? 5 : 3) * hand.bigBlind;
       let amount = 0;
       hand.players.forEach((player, index) => {
@@ -146,7 +153,7 @@ function payBounties(table: Table, hand: Hand) {
       hand.players[winner].stack += amount;
       if (amount) hand.awards.push({ seat: winner, amount, board: 0, label: pair + ' bounty' });
       const shown = table.seats[table.positions[winner]].shown;
-      shown.push(ranks.indexOf(pair[0]), ranks.indexOf(pair[2]));
+      shown.push(...indices);
     }
   });
 }

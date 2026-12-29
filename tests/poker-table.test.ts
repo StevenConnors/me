@@ -223,6 +223,43 @@ it.each([
   expect(table.button).toBe(1);
 });
 
+it.each([
+  {cards:['7c','2c','As','Ad'], board:['Ah','Kh','8d','4s','3c'], bonus:0},
+  {cards:['6c','9c','As','Ad'], board:['Ah','Kh','8d','4s','3c'], bonus:0},
+  {cards:['7c','2c','As','Ad'], board:['7h','7d','2h','4s','3c'], bonus:20},
+  {cards:['6c','9c','As','Ad'], board:['6h','6d','9h','4s','3c'], bonus:12},
+  {cards:['7d','7c','2c','Ad'], board:['Kc','8c','4c','Js','3h'], bonus:20},
+])('pays only the winning Omaha pair in $cards on $board', ({cards, board, bonus}) => {
+  const table = seated();
+  const cmd = {id:'table',version:0};
+  act(table, 0, {...cmd,kind:'deal',variant:'omaha'}, 0);
+  if (!table.hand) throw new Error('No hand');
+  const hand = table.hand;
+  hand.players[0].cards = cards;
+  hand.players[1].cards = ['Qd','Qs','Tc','5h'];
+  hand.players[2].cards = ['Jd','Jh','Ts','5s'];
+  hand.deck = board;
+  for (let i = 0; i < 12; i++) act(table, table.hand.actor, {...cmd,kind:'call'}, i);
+  expect(table.hand.awards[0].seat).toBe(0);
+  expect(table.seats.map(s => s.stack)).toEqual([204 + bonus,198 - bonus / 2,198 - bonus / 2]);
+});
+
+it('skips 7–2 when its flush loses the first Omaha board and aces win the second', () => {
+  const table = seated();
+  const cmd = {id:'table',version:0};
+  act(table, 0, {...cmd,kind:'deal',variant:'omaha'}, 0);
+  if (!table.hand) throw new Error('No hand');
+  const hand = table.hand;
+  hand.players[0].cards = ['7c','2c','As','Ad'];
+  hand.players[1].cards = ['Qc','Jc','Ts','5h'];
+  hand.players[2].cards = ['Jd','Jh','Th','5s'];
+  hand.boards = [[],[]];
+  hand.deck = ['Kc','8c','4c', 'Ah','Kh','8d', 'Js','4s', '3h','3c'];
+  for (let i = 0; i < 12; i++) act(table, table.hand.actor, {...cmd,kind:'call'}, i);
+  expect(table.hand.awards.map(award => award.seat)).toEqual([1,0]);
+  expect(table.seats.map(s => s.stack)).toEqual([201,201,198]);
+});
+
 it('collects once for a double-board scoop and caps the payment at the remaining stack', () => {
   const table = seated();
   table.seats[1].stack = 12;

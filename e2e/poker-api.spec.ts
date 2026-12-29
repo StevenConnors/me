@@ -1,4 +1,47 @@
 import { test, expect, type APIRequestContext } from '@playwright/test';
+import { MongoClient } from 'mongodb';
+import type { Table, TableView } from '../lib/poker/table';
+
+for (const variant of ['holdem', 'omaha']) {
+  const outcome = variant === 'holdem' ? 'pays and shows' : 'skips and hides';
+  test(variant + ' ' + outcome + ' both bounty pairs after a fold', async ({page, playwright}) => {
+    const guest = await playwright.request.newContext({baseURL:test.info().project.use.baseURL});
+    const mongo = new MongoClient(process.env.E2E_MONGODB_URI ?? 'mongodb://127.0.0.1:27018/journey_editor_e2e');
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+    const post = async (client: APIRequestContext, data: object): Promise<TableView> => {
+      const response = await client.post('/api/poker', {data});
+      expect(response.ok()).toBe(true);
+      return response.json();
+    };
+    try {
+      await page.setViewportSize({width:390,height:844});
+      for (const {pair, chips} of [{pair:['7s','2h'],chips:10}, {pair:['6s','9h'],chips:6}]) {
+        const {id} = await post(page.request, {kind:'create', name:'Aya'});
+        const join = await post(guest, {kind:'join', id, name:'Ren'});
+        const dealt = await post(page.request, {kind:'deal', id, version:join.version, variant});
+        const cards = variant === 'holdem' ? pair : [...pair, 'Ac','Ad'];
+        const rooms = mongo.db().collection<Table>('poker_rooms');
+        await rooms.updateOne({_id:id}, {$set:{'hand.players.1.cards':cards}});
+        const done = await post(page.request, {kind:'fold', id, version:dealt.version});
+        const bonus = variant === 'holdem' ? chips : 0;
+        expect(done.seats.map(seat => seat.stack)).toEqual([199 - bonus,201 + bonus]);
+        expect(done.seats[1].cards).toEqual(bonus ? pair : []);
+        await page.goto('/poker?room=' + id);
+        await expect(page.getByText(/Uncontested/)).toBeVisible();
+        await expect(page.getByText(/· .* bounty$/)).toHaveCount(bonus ? 1 : 0);
+        const prefix = 'e2e-fixture-' + variant + '-' + pair.join('');
+        await test.info().attach(prefix + '.png', {body:await page.screenshot(),contentType:'image/png'});
+        await test.info().attach(prefix + '.json', {body:JSON.stringify(done.awards),contentType:'application/json'});
+      }
+      expect(errors).toEqual([]);
+    } finally {
+      await guest.dispose();
+      await mongo.close();
+    }
+  });
+}
 
 test('the next human can start the tournament when the host leaves a bot on their left', async ({request, playwright}) => {
   const guest = await playwright.request.newContext();

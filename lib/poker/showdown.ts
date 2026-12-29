@@ -59,6 +59,18 @@ function bestHand(hole: string[], board: string[], omaha: boolean) {
   return hands.map(score).reduce(stronger);
 }
 
+// Check every matching suit and accept a tie for the player's best five.
+export function omahaBountyCards(hole: string[], board: string[], pair: string) {
+  const best = bestHand(hole, board, true);
+  for (const cards of combinations(hole, 2)) {
+    const ranks = cards.map(card => card[0]);
+    if (!ranks.includes(pair[0]) || !ranks.includes(pair[2])) continue;
+    if (compare(bestHand(cards, board, true), best) === 0) {
+      return cards.map(card => hole.indexOf(card));
+    }
+  }
+}
+
 function winningSeats(eligible: number[], scores: number[][]) {
   const best = eligible.map(seat => scores[seat]).reduce(stronger);
   return eligible.filter(seat => compare(scores[seat], best) === 0);
