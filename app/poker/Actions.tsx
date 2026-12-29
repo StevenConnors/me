@@ -1,17 +1,9 @@
 import { useState } from 'react';
-import type { Variant } from '@/lib/poker/engine';
+import { games, gameName } from './games';
 import type { Queued } from '@/lib/poker/schemas';
 import type { TableView } from '@/lib/poker/table';
 import type { Send } from './Poker';
 import s from './poker.module.css';
-
-export const games: { id: Variant; name: string; hint: string }[] = [
-  { id: 'holdem', name: 'Hold’em', hint: 'No limit · 2 cards' },
-  { id: 'omaha', name: 'Omaha', hint: 'Pot limit · Use exactly 2 of 4 cards and 3 from the board' },
-  { id: 'bomb', name: 'Bomb pot', hint: 'Hold’em · 5 BB ante · Straight to the flop' },
-  { id: 'double', name: 'Double board', hint: 'Bomb pot · 5 BB ante · Half the pot per board' },
-  { id: 'pineapple', name: 'Pineapple', hint: '3 cards · Discard one before betting' },
-];
 
 type Props = { room: TableView; send: Send };
 
@@ -19,18 +11,20 @@ function Dealer({room, send, wait}: Props & { wait: number }) {
   const [choice, setChoice] = useState(games[0]);
   const [afterFlop, setAfterFlop] = useState(false);
   const pineapple = choice.id === 'pineapple';
-  const variant = pineapple && afterFlop ? 'pineappleFlop' : choice.id;
+  const variant = room.tournament ? room.variant : pineapple && afterFlop ? 'pineappleFlop' : choice.id;
   return (
     <>
-      <div className={s.games}>
-        {games.map(game => <button key={game.id} aria-pressed={game === choice}
-          onClick={() => setChoice(game)}>{game.name}</button>)}
-      </div>
-      {pineapple ? <div className={s.games} role="group" aria-label="Discard timing">
-        <span className={s.discardLabel}>Discard 1</span>
-        <button aria-pressed={!afterFlop} onClick={() => setAfterFlop(false)}>Before betting</button>
-        <button aria-pressed={afterFlop} onClick={() => setAfterFlop(true)}>After flop</button>
-      </div> : <small>{choice.hint}</small>}
+      {room.tournament ? <strong>{gameName(variant)} · Tournament</strong> : <>
+        <div className={s.games}>
+          {games.map(game => <button key={game.id} aria-pressed={game === choice}
+            onClick={() => setChoice(game)}>{game.name}</button>)}
+        </div>
+        {pineapple ? <div className={s.games} role="group" aria-label="Discard timing">
+          <span className={s.discardLabel}>Discard 1</span>
+          <button aria-pressed={!afterFlop} onClick={() => setAfterFlop(false)}>Before betting</button>
+          <button aria-pressed={afterFlop} onClick={() => setAfterFlop(true)}>After flop</button>
+        </div> : <small>{choice.hint}</small>}
+      </>}
       <button className={s.gold} disabled={wait > 0} onClick={() => send({kind:'deal', variant})}>
         Deal hand #{room.number + 1}{wait > 0 && ' · ' + wait + 's'}
       </button>
@@ -169,5 +163,6 @@ export function Actions({room, send, wait}: Props & {wait:number}) {
     <button onClick={() => send({kind:'bot'})} disabled={room.seats.length >= 6}>+ Add bot</button>
   </>;
   if (room.button === room.me) return <Dealer room={room} send={send} wait={wait} />;
+  if (room.tournament) return <p>{dealer?.name} will deal {gameName(room.variant)}</p>;
   return <p>{dealer?.name} {dealer?.bot ? 'will deal Hold’em' : 'is choosing the next game'}</p>;
 }

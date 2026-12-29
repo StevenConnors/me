@@ -1,5 +1,9 @@
 # Poker
 
+- A tournament creator cannot select the game at registration, or an invite describes a fixed tournament as dealer’s choice.
+- A rotating dealer switches games through the UI or API. A timer or bot resets Omaha or Pineapple discard timing to Hold’em. Existing tournaments lose the last game, or cash dealers lose their choice.
+- The game selector overflows a compact phone, hides the submit button, raises browser errors or slows the lobby.
+
 - Someone other than the first live player in showdown order can peel a river. A stale tap settles twice, interrupts the run vote or reveals a later hand.
 - A turn shove skips the peel. A missing player or bot stalls the hand. The river, payouts or private cards reach a seat before the peel or timeout.
 - On a phone the face-down card cannot be tapped or dragged, one board is skipped, or waiting seats lose the equity display.

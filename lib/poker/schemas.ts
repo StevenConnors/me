@@ -18,6 +18,7 @@ export const requestSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('create'), ...profile, buyIn: z.int().min(20).max(500).optional(),
     levelMinutes: z.int().min(1).max(60).optional(),
+    tournamentGame: variant.optional(),
   }),
   z.object({ kind: z.literal('join'), id, ...profile }),
   z.object({ kind: z.literal('read'), id }),

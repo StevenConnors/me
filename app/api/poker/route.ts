@@ -20,7 +20,7 @@ async function execute(command: Command, id: string, owner: string) {
   const now = Date.now();
   const expires = new Date(now + reconnectWindow);
   if (command.kind === 'create') {
-    const table = freshTable(id, command.buyIn, command.levelMinutes);
+    const table = freshTable(id, command.buyIn, command.levelMinutes, command.tournamentGame);
     join(table, owner, command.name, command.avatar);
     await rooms.insertOne({ ...table, expires });
     return view(table, 0);
