@@ -98,6 +98,25 @@ it('saves the three-bet burst for a full raise after a short all-in', () => {
   expect(view(table, 0).threeBet).toMatchObject({name:'C', to:11});
 });
 
+it.each(['omaha', 'bomb', 'double', 'pineapple', 'pineappleFlop'] as const)(
+  'keeps %s when the tournament dealer times out', variant => {
+    const table = freshTable('table', 200, 1, variant);
+    join(table, 'Aya', 'Aya');
+    join(table, null, 'Mochi');
+    const cmd = {id:'table',version:0,kind:'deal'} as const;
+    expect(() => act(table,0,{...cmd,variant:'holdem'},0)).toThrow(/locked/);
+    act(table,0,{...cmd,variant},1000);
+    while (table.hand?.street === 'discard') {
+      act(table,view(table,0).actor,{id:'table',version:0,kind:'discard',index:0},2000);
+    }
+    act(table,view(table,0).actor,{id:'table',version:0,kind:'fold'},3000);
+    if (!table.tournament) throw new Error('Missing tournament');
+    if (variant === 'bomb') delete table.tournament.game;
+    expect(tick(table,table.deadline)).toBe(true);
+    expect(view(table,0)).toMatchObject({number:2,variant});
+  }
+);
+
 it('keeps busted players watching while the tournament blinds rise', () => {
   const table = freshTable('table', undefined, 5);
   for (const name of ['June','Rei','Kai']) join(table, name, name);

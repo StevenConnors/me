@@ -4,7 +4,7 @@ test('the next human can start the tournament when the host leaves a bot on thei
   const guest = await playwright.request.newContext();
   const url = new URL('/api/poker', test.info().project.use.baseURL).href;
   try {
-    const created = await request.post(url, {data: {kind: 'create', name: 'Rei', levelMinutes: 1}});
+    const created = await request.post(url, {data: {kind: 'create', name: 'Rei', levelMinutes: 1, tournamentGame: 'omaha'}});
     const {id, version} = await created.json();
     await request.post(url, {data: {kind: 'bot', id, version}});
     const joined = await guest.post(url, {data: {kind: 'join', id, name: 'June'}});

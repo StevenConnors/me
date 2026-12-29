@@ -54,15 +54,15 @@ export type Table = {
   // Hand positions map to table seats. New arrivals wait for the next deal.
   positions: number[];
   runout: { shares: number[]; votes: number[] | null } | null;
-  tournament: { minutes: number; started: number | null; level: number } | null;
+  tournament: { minutes: number; started: number | null; level: number; game?: Variant } | null;
 };
 
-export function freshTable(id: string, buyIn?: number, levelMinutes?: number): Table {
+export function freshTable(id: string, buyIn?: number, levelMinutes?: number, game: Variant = 'holdem'): Table {
   return {
     _id: id, buyIn: buyIn ?? (levelMinutes ? 200 : 100),
     version: 0, seats: [], number: 0, button: 0, deadline: 0,
     runout: null,
-    tournament: levelMinutes ? {minutes: levelMinutes, started: null, level: 1} : null,
+    tournament: levelMinutes ? {minutes: levelMinutes, started: null, level: 1, game} : null,
     hand: null, aggressor: null, positions: [], expires: new Date(), revealUntil: 0,
     bounties: { '7-2': true, '6-9': true },
   };
@@ -206,7 +206,15 @@ function sync(table: Table, hand: Hand, now: number) {
   schedule(table, now);
 }
 
+// Tournaments created before game selection keep their most recent game.
+function tournamentGame(table: Table) {
+  return table.tournament?.game ?? table.hand?.variant ?? 'holdem';
+}
+
 function start(table: Table, variant: Variant, now: number) {
+  if (table.tournament && variant !== tournamentGame(table)) {
+    throw new TableError('The tournament game is locked.');
+  }
   table.positions = ready(table);
   if (table.positions.length < 2) throw new TableError('Invite a friend or add a bot first.');
   const stacks = table.positions.map(i => table.seats[i].stack);
@@ -333,7 +341,7 @@ export function tick(table: Table, now: number) {
     table.button = nextButton(table, table.button + 1);
     schedule(table, now);
   } else {
-    start(table, 'holdem', now);
+    start(table, table.tournament ? tournamentGame(table) : 'holdem', now);
   }
   return true;
 }
@@ -524,7 +532,7 @@ export function view(table: Table, me: number) {
       canVote: Boolean(votes && !votes.includes(me) && seats[me]?.equity != null),
     } : null,
     me, seats, button: table.button, deadline: table.deadline, actor: actor(table), revealUntil: table.revealUntil,
-    variant: hand?.variant ?? 'holdem', street: hand?.street ?? 'waiting',
+    variant: hand?.variant ?? tournamentGame(table), street: hand?.street ?? 'waiting',
     bounties: table.bounties,
     pot: hand?.players.reduce((sum, p) => sum + p.paid, 0) ?? 0,
     boards: hand?.boards ?? [], showdown: Boolean(showdown),

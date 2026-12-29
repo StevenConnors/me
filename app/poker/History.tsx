@@ -1,12 +1,12 @@
 import { Fragment, useEffect, useState } from 'react';
 import type { TableView } from '@/lib/poker/table';
 import type { HistoryView } from '@/lib/poker/history';
-import { games } from './Actions';
+import { gameName } from './games';
 import { Card } from './Cards';
 import s from './poker.module.css';
 
 function Details({hand}: {hand:HistoryView}) {
-  const game = hand.variant === 'pineappleFlop' ? 'Pineapple (flop)' : games.find(g => g.id === hand.variant)?.name;
+  const game = gameName(hand.variant);
   return <div className={s.record}>
     <strong>{game} · {hand.bigBlind / 2} / {hand.bigBlind}</strong>
     {hand.boards.map((board,i) => board.length > 0 && <div key={i} className={s.board}>

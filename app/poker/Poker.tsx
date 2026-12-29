@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import type { Action, Command } from '@/lib/poker/schemas';
 import type { TableView } from '@/lib/poker/table';
 import { Avatar, Card } from './Cards';
+import { gameName, tournamentGames } from './games';
 import s from './poker.module.css';
 
 const Game = dynamic(() => import('./Game').then(module => module.Game), {
@@ -37,6 +38,7 @@ function Lobby({ room, enter }: { room: TableView | null; enter: (entry: Entry) 
   const [buyIn, setBuyIn] = useState(100);
   const [tournament, setTournament] = useState(false);
   const [minutes, setMinutes] = useState(10);
+  const [game, setGame] = useState(tournamentGames[0]);
   const closed = room?.tournament && room.number > 0;
   return (
     <div className={s.lobby}>
@@ -48,9 +50,12 @@ function Lobby({ room, enter }: { room: TableView | null; enter: (entry: Entry) 
         event.preventDefault();
         const name = String(new FormData(event.currentTarget).get('name')).trim();
         enter(room ? { kind: 'join', name, avatar, id: room.id }
-          : { kind: 'create', name, avatar, buyIn, levelMinutes: tournament ? minutes : undefined });
+          : { kind: 'create', name, avatar, buyIn,
+              ...(tournament && {levelMinutes: minutes, tournamentGame: game.id}) });
       }}>
-        <div className={s.caption}>{room ? 'Table invitation' : 'Private table'} <span>Dealer’s choice</span></div>
+        <div className={s.caption}>{room ? 'Table invitation' : 'Private table'}
+          <span>{room?.tournament ? gameName(room.variant) : tournament ? 'Fixed game' : 'Dealer’s choice'}</span>
+        </div>
         <div className={s.avatars}>
           {['Shiba', 'Cat', 'Rabbit', 'Tanuki', 'Tiger', 'Fox'].map((name, i) =>
             <button key={name} type="button" aria-label={name} aria-pressed={i === avatar} onClick={() => setAvatar(i)}>
@@ -72,6 +77,16 @@ function Lobby({ room, enter }: { room: TableView | null; enter: (entry: Entry) 
               setBuyIn(200);
             }}>Tournament</button>
           </div>
+          {tournament && <label className={s.buy}>Game
+            <select aria-label="Tournament game" value={game.id} onChange={event => {
+              const selected = tournamentGames.find(option => option.id === event.target.value);
+              if (selected) setGame(selected);
+            }}>
+              {tournamentGames.map(option => <option key={option.id} value={option.id}>
+                {option.id === 'pineapple' ? 'Pineapple (preflop)' : option.name}
+              </option>)}
+            </select>
+          </label>}
           <label className={s.buy}>Buy-in
             <select value={buyIn} onChange={e => setBuyIn(Number(e.target.value))}>
               {[20, 50, 100, 200, 500].map(n => <option key={n} value={n}>{n} BB</option>)}

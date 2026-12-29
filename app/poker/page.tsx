@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   title: 'Nakano Poker',
   description: 'A private table for up to six friends. Play Texas Hold’em, Omaha, Pineapple and bomb pots.',
   robots: { index: false },
-  openGraph: { title: 'Nakano Poker', description: 'Take a seat at my table. Dealer’s choice.' },
+  openGraph: { title: 'Nakano Poker', description: 'Join my private poker table.' },
 };
 
 export default function PokerPage() {
