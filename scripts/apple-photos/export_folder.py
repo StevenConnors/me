@@ -120,10 +120,14 @@ def export_photos(db, uuids, out_dir, max_edge):
                 raise RuntimeError("Photos did not export a file; open Photos and let it download the original")
             target = out_dir / f"{photo.uuid}.jpg"
             to_capped_jpeg(Path(exported[0]), target, max_edge)
+            latitude, longitude = photo.location
             files.append({
                 "sourcePhotoId": photo.uuid,
                 "sourceVersion": source_version(photo),
                 "path": str(target),
+                # Cloudinary strips GPS from the stored JPEG, so the location travels beside it.
+                **({"location": {"latitude": latitude, "longitude": longitude}}
+                   if latitude is not None and longitude is not None else {}),
             })
         except Exception as error:  # report every failed photo, keep exporting the rest
             errors.append({"sourcePhotoId": photo.uuid, "message": str(error)})

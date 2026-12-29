@@ -111,7 +111,7 @@ describe('CloudinaryProvider', () => {
     const timestamp = Math.floor(new Date('2026-09-18T01:02:03.000Z').getTime() / 1000);
     const expectedSignature = createHash('sha256')
       .update(
-        `allowed_formats=jpg,jpeg,png,webp,heic,heif&folder=journal/uploads&overwrite=false&tags=upload-session-upload-key-123&timestamp=${timestamp}&unique_filename=true&use_filename=falseserver-only-secret`,
+        `allowed_formats=jpg,jpeg,png,webp,heic,heif&folder=journal/uploads&overwrite=false&tags=upload-session-upload-key-123&timestamp=${timestamp}&transformation=fl_force_strip&unique_filename=true&use_filename=falseserver-only-secret`,
       )
       .digest('hex');
 
@@ -128,6 +128,7 @@ describe('CloudinaryProvider', () => {
         timestamp,
         unique_filename: true,
         use_filename: false,
+        transformation: 'fl_force_strip',
         signature: expectedSignature,
       },
     });
@@ -165,6 +166,9 @@ describe('CloudinaryProvider', () => {
       uploadUrl: 'https://api.cloudinary.com/v1_1/travel-journal/video/upload',
       parameters: { allowed_formats: 'mp4,mov,webm' },
     });
+    await expect(provider.createUploadAuthorization({
+      filename: 'clip.mp4', mimeType: 'video/mp4', bytes: 1_500, idempotencyKey: 'video-upload-key-789', resourceType: 'video',
+    })).resolves.not.toHaveProperty('parameters.transformation');
     await expect(provider.createUploadAuthorization({
       filename: 'large.mp4', mimeType: 'video/mp4', bytes: 2_001, idempotencyKey: 'video-upload-key-456', resourceType: 'video',
     })).rejects.toMatchObject({ code: 'UPLOAD_TOO_LARGE' });

@@ -90,6 +90,7 @@ describe('server-side art image upload providers', () => {
     });
     expect(capturedForm?.get('api_key')).toBe('public-key');
     expect(capturedForm?.get('signature')).toEqual(expect.any(String));
+    expect(capturedForm?.get('transformation')).toBe('fl_force_strip');
     expect(capturedForm?.get('tags')).toBe('arts-inbox');
     expect(capturedForm?.get('file')).toBeInstanceOf(File);
     expect(capturedForm?.get('file')).not.toBeNull();
