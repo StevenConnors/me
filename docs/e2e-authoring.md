@@ -37,7 +37,7 @@ To use a differently named disposable database, set `E2E_MONGODB_URI`. To run ag
 
 ## Continuous integration
 
-GitHub Actions runs the typecheck, unit suite, and this Playwright flow on every pull request and push. The browser job starts an isolated `mongo:7` service, installs Chromium, and starts the same local Next.js deployment configured by `playwright.config.ts`. No third-party authoring, media, or production database credentials are used.
+GitHub Actions runs the typecheck, unit suite, and this Playwright flow on every pull request and on pushes to `master`. The browser job starts an isolated `mongo:7` service, installs Chromium, and starts the same local Next.js deployment configured by `playwright.config.ts`. No third-party authoring, media, or production database credentials are used.
 
 ## Isolation guarantees
 
