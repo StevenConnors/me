@@ -375,7 +375,10 @@
 .center p { font-size: 13.5px; color: #dfd4c2; }
 .center button { margin-top: 5px; }
 .center[data-double=true] { --card: min(12cqw, 9.8cqh, 66px); }
-.game:has(.chat) .center { top: 55%; }
+.game:has(.chat) .center {
+  top: 49%;
+  --card: min(11.5cqw, 10.5cqh, 64px);
+}
 .pot {
   display: flex;
   align-items: center;
@@ -539,7 +542,7 @@
     position: static;
     transform: none;
     justify-content: center;
-    --card: min(4.5cqh, 5cqw, 26px);
+    --card: min(4.2cqh, 4.8cqw, 24px);
   }
   &:has(.pocket[data-open=true]) .name { display: flex; justify-content: space-evenly; gap: 3px; }
   &:has(.pocket[data-open=true]) .name small { display: none; }
@@ -552,11 +555,19 @@
   & .name { margin: 0; font-size: 11px; padding-block: 1px; }
   & .status { padding-block: 1px; }
   & .player[data-active=true] .name { border-color: var(--gold-hi); }
-  &[data-position="2"] { top: 5%; }
-  &[data-position="6"] { top: 14%; }
-  &[data-position="3"] { top: 23%; }
-  &[data-position="7"] { top: 32%; }
-  &[data-position="4"] { top: 41%; }
+  &[data-position="2"] { top: 9%; }
+  &[data-position="3"] { top: 26%; }
+  &[data-position="4"] { top: 43%; }
+}
+.game:has(.chat) .stage:is([data-seats="7"], [data-seats="8"]) .opponent:is([data-position="2"],[data-position="3"],[data-position="4"],[data-position="6"],[data-position="7"]) {
+  & .pocket[data-open=true] { --card: min(3.2cqh, 3.8cqw, 19px); }
+  & .name { font-size: 9.5px; padding: 1px 2px; }
+  & .status { font-size: 9px; padding: 0 5px; }
+  &[data-position="2"] { top: 5.5%; }
+  &[data-position="6"] { top: 16.5%; }
+  &[data-position="3"] { top: 27.5%; }
+  &[data-position="7"] { top: 38.5%; }
+  &[data-position="4"] { top: 49.5%; }
 }
 
 .player { position: relative; display: grid; grid-template-columns: 100%; justify-items: center; width: clamp(78px, 25cqw, 122px); }
@@ -614,7 +625,13 @@
 .pocket { position: absolute; left: 77%; top: 18%; --card: min(4.5cqw, 4.4cqh, 26px); gap: 0; z-index: -1; }
 .opponent:is([data-position="4"],[data-position="5"],[data-position="7"]) .pocket[data-open=false] { left: auto; right: 77%; }
 .pocket .back + .back { margin-left: calc(-.55 * var(--card)); transform: rotate(9deg); }
-.pocket[data-open=true] { z-index: 1; left: 50%; transform: translateX(-50%); top: 2%; --card: min(6cqw, 6.5cqh, 36px); }
+.pocket[data-open=true] {
+  z-index: 1;
+  left: 50%;
+  transform: translateX(-50%);
+  top: -4px;
+  --card: min(6cqw, calc(var(--face) * .68), 34px);
+}
 
 .hero { top: 87%; left: 50%; display: flex; justify-content: center; align-items: center; gap: 2.5cqw; }
 .hand { --card: min(17.5cqw, 15cqh, 84px); }
