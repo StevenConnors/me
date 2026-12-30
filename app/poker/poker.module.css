@@ -549,11 +549,6 @@
 .record p { display: flex; align-items: center; gap: 4px; padding: 5px 0; --card: 24px; }
 .record p > span:first-child { margin-right: auto; color: var(--yellow); }
 .record .card { animation: none; }
-.voiceBets { display: flex; align-items: center; justify-content: center; gap: 10px; }
-.voiceBets button { padding: 6px 10px; min-height: 34px; font-size: 13px; white-space: nowrap; }
-.voiceBets button[aria-pressed=true] { background: #56ffda; color: #062823; }
-.voiceBets small { max-width: 195px; text-align: left; }
-.menu textarea { min-width: 0; width: 100%; font-size: 16px; }
 .requests {
   display: flex;
   align-items: center;
