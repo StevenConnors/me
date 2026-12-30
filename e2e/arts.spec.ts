@@ -1,5 +1,5 @@
 import { MongoClient, ObjectId } from 'mongodb';
-import { expect, test, type APIRequestContext } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Page, type Route } from '@playwright/test';
 import { z } from 'zod';
 
 const TOKEN = 'e2e-photos-import-token-0123456789abcdef';
@@ -561,6 +561,120 @@ test('the author can review, publish, and view verified artwork while unverified
     await mongo.close();
   }
 });
+
+type ReviewStatus = 'draft' | 'published' | 'rejected';
+
+const queueTitles: Record<ReviewStatus, string> = {
+  draft: 'Queued draft work',
+  published: 'Queued published work',
+  rejected: 'Queued rejected work',
+};
+
+function queueResponse(status: ReviewStatus) {
+  return {
+    json: {
+      artworks: [{
+        _id: `queue-${status}`,
+        slug: `queue-${status}`,
+        artistSlug: 'queue-artist',
+        title: queueTitles[status],
+        status,
+        photos: [],
+        evidence: { tier: 'label', sources: [] },
+        artist: { _id: 'queue-artist', name: 'Queue Artist', sortName: 'Queue Artist' },
+      }],
+    },
+  };
+}
+
+async function controlReviewQueue(page: Page, initiallyHeld: ReviewStatus[] = []) {
+  const holding = new Set<ReviewStatus>(initiallyHeld);
+  const held: { status: ReviewStatus; route: Route }[] = [];
+  const requested: ReviewStatus[] = [];
+  await page.route((url) => url.pathname === '/api/admin/arts/artworks', async (route) => {
+    const status = z.enum(['draft', 'published', 'rejected'])
+      .parse(new URL(route.request().url()).searchParams.get('status'));
+    requested.push(status);
+    if (holding.has(status)) held.push({ status, route });
+    else await route.fulfill(queueResponse(status));
+  });
+
+  return {
+    requested,
+    hold: (status: ReviewStatus) => holding.add(status),
+    async release(status: ReviewStatus, response: Parameters<Route['fulfill']>[0] = queueResponse(status)) {
+      await expect.poll(() => held.some((entry) => entry.status === status)).toBe(true);
+      holding.delete(status);
+      await Promise.all(held.filter((entry) => entry.status === status).map((entry) => entry.route.fulfill(response)));
+      // Give the page time to handle the late response before asserting that nothing changed.
+      await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 250))));
+    },
+  };
+}
+
+async function expectQueue(page: Page, status: ReviewStatus) {
+  await expect(page.getByRole('article', { name: queueTitles[status] })).toBeVisible();
+  await expect(page.getByRole('article')).toHaveCount(1);
+}
+
+test('a late draft list does not replace the selected published list or end its loading state', async ({ page }) => {
+  const queue = await controlReviewQueue(page, ['draft', 'published']);
+  await page.goto('/admin/arts');
+  await expect.poll(() => queue.requested).toContain('draft');
+  await page.getByRole('button', { name: 'Published' }).click();
+
+  await queue.release('draft');
+  await expect(page.getByText('Loading the review queue…')).toBeVisible();
+  await expect(page.getByRole('article')).toHaveCount(0);
+
+  await queue.release('published');
+  await expectQueue(page, 'published');
+});
+
+test('a late failure from a previous filter does not clear the selected list', async ({ page }) => {
+  const queue = await controlReviewQueue(page);
+  await page.goto('/admin/arts');
+  await expectQueue(page, 'draft');
+  queue.hold('rejected');
+  await page.getByRole('button', { name: 'Rejected' }).click();
+  await expect(page.getByRole('article')).toHaveCount(0);
+  await expect(page.getByText('Loading the review queue…')).toBeVisible();
+  await page.getByRole('button', { name: 'Published' }).click();
+  await expectQueue(page, 'published');
+
+  await queue.release('rejected', { status: 500, json: {} });
+  await expectQueue(page, 'published');
+  await expect(page.getByText('The Arts review queue could not be loaded.')).toHaveCount(0);
+});
+
+for (const save of [
+  { name: 'an artwork', path: '/api/admin/arts/artworks/queue-draft', button: 'Publish' },
+  { name: 'an artist', path: '/api/admin/arts/artists/queue-artist', button: 'Save artist' },
+]) {
+  test(`saving ${save.name} across a filter switch refreshes the selected list`, async ({ page }) => {
+    const queue = await controlReviewQueue(page);
+    let pendingSave: Route | undefined;
+    await page.route((url) => url.pathname === save.path, (route) => {
+      pendingSave = route;
+    });
+    await page.goto('/admin/arts');
+    await expectQueue(page, 'draft');
+    if (save.button === 'Save artist') {
+      await page.getByText('Edit details', { exact: true }).click();
+      await page.getByRole('textbox', { name: 'Artist name' }).fill('Renamed Queue Artist');
+    }
+    await page.getByRole('button', { name: save.button, exact: true }).click();
+    await expect.poll(() => pendingSave !== undefined).toBe(true);
+    await page.getByRole('button', { name: 'Published' }).click();
+    await expectQueue(page, 'published');
+
+    const requestsBeforeSave = queue.requested.length;
+    await pendingSave?.fulfill({ json: {} });
+    await expect.poll(() => queue.requested.slice(requestsBeforeSave)).toEqual(['published']);
+    await expectQueue(page, 'published');
+    await expect(page.getByRole('button', { name: 'Published' })).toHaveAttribute('aria-pressed', 'true');
+  });
+}
 
 test('publishing requires a ready image primary photo and leaves invalid drafts unchanged', async ({ page, request }) => {
   test.setTimeout(120_000);
