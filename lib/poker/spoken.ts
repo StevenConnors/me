@@ -4,6 +4,9 @@ const units = ['one','two','three','four','five','six','seven','eight','nine'];
 const small = [...units,'ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen'];
 const tens = ['twenty','thirty','forty','fifty','sixty','seventy','eighty','ninety'];
 
+const LEADING_FILLER = /^(?:(?:alright|all right|okay|ok|well|uh|um|yeah|yes|fine|sure|hmm|so|let'?s)[,\s]+)+/;
+const SUBJECT_PREFIX = /^(?:i'?ll|i will|i'?m going to|i am going to|i'?m gonna|gonna|i) /;
+
 function spokenAmount(text: string): number {
   if (/^\$?\s*(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.00)?$/.test(text)) {
     return Number(text.replace(/[$,]/g, ''));
@@ -29,14 +32,30 @@ function spokenAmount(text: string): number {
   return words.length === 2 && unit ? total + unit : 0;
 }
 
-type Bet = {kind:'call' | 'fold'} | {kind:'raise'; to:number};
+export type Bet = {kind:'call' | 'fold'} | {kind:'raise'; to:number};
 
 export function spokenBet(transcript: string, {call, min, max}: ReturnType<typeof limits>): Bet | string {
-  const text = transcript.toLowerCase().trim().replace(/[.!?]$/, '').replace(/\s+/g, ' ');
+  const raw = transcript.trim();
+  if (raw.includes('?')) return 'Try one command at a time';
+  const normalized = raw
+    .toLowerCase()
+    .replace(/\u2019/g, "'")
+    .replace(/[.!]+$/, '')
+    .replace(/\s+/g, ' ')
+    .replace(LEADING_FILLER, '');
+
+  if (/^(?:i'?m|i am) out$/.test(normalized)) return {kind:'fold'};
+  if (/^(?:(?:i'?m|i am) )?all[- ]in$/.test(normalized)) {
+    if (min > 0 && max >= min) return {kind:'raise', to: max};
+    if (call > 0) return {kind:'call'};
+    return 'Raising unavailable';
+  }
+
+  const text = normalized.replace(SUBJECT_PREFIX, '');
   if (text === 'fold') return {kind:'fold'};
   if (text === 'call') return {kind:'call'};
   if (text === 'check') return call ? 'Call ' + call + ' or fold' : {kind:'call'};
-  const match = /^(?:raise|bet) (?:to )?(.+?)(?: dollars?| chips?)?$/.exec(text);
+  const match = /^(?:raise|bet|make it) (?:to )?(.+?)(?: dollars?| chips?)?$/.exec(text);
   if (!match) return 'Try one command at a time';
   if (!min) return 'Raising unavailable';
   const to = spokenAmount(match[1]);

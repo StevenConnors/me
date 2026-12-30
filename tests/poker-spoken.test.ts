@@ -19,8 +19,32 @@ it('uses the whole amount and respects check and pot-limit restrictions', () => 
 });
 
 it.each(['check','do not fold','fold or call','raise','raise three','raise $10.50','raise by five',
-  'raise 50 60','raise twenty zero','raise five hundred','call me','raise one and two'])(
+  'raise 50 60','raise twenty zero','raise five hundred','call me','raise one and two',
+  'I might call','maybe I call','should I call?','call?','alright maybe fold','I would call'])(
   'rejects "%s" without substituting another bet', text => {
     expect(spokenBet(text, facingBet)).toBeTypeOf('string');
   },
 );
+
+it.each([
+  ['alright I call', {kind:'call'}],
+  ['Okay, I\'ll call!', {kind:'call'}],
+  ['um yeah call', {kind:'call'}],
+  ['alright, fold', {kind:'fold'}],
+  ['okay I\'m out', {kind:'fold'}],
+  ['fine I\'m going to fold', {kind:'fold'}],
+  ['alright raise 50', {kind:'raise', to:50}],
+  ['let\'s make it fifty', {kind:'raise', to:50}],
+  ['okay, make it $50.', {kind:'raise', to:50}],
+  ['all in', {kind:'raise', to:200}],
+  ['alright I\'m all-in!', {kind:'raise', to:200}],
+] as const)('accepts conversational "%s"', (text, expected) => {
+  expect(spokenBet(text, facingBet)).toEqual(expected);
+});
+
+it('handles conversational check and short-stack all-in', () => {
+  expect(spokenBet('alright I\'ll check', {...facingBet, call:0})).toEqual({kind:'call'});
+  expect(spokenBet('alright I\'ll check', facingBet)).toBeTypeOf('string');
+  expect(spokenBet('all in', {call:20, min:0, max:0})).toEqual({kind:'call'});
+  expect(spokenBet('all in', {call:0, min:0, max:0})).toBeTypeOf('string');
+});
