@@ -15,7 +15,7 @@ three critical vulnerable packages: `next`, `fast-xml-parser`, and `tar`.
 - A framework update adds a repeatable mobile page-load regression; compare
   production builds using the same local database, fixtures, and routes.
 - The PR accidentally includes the separate agent-workflow patch or the
-  uncommitted voice-memo work; review its complete diff against `master`.
+  uncommitted voice-memo work; review its complete diff against `main`.
 
 Repeatable evidence: save the before/after audit JSON, Playwright JSON report
 and fixture screenshot/JSON attachments, production image-check result, and

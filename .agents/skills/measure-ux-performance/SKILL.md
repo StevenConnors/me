@@ -1,11 +1,11 @@
 ---
 name: measure-ux-performance
-description: Measure user-experience performance (LCP, CLS, TBT, FCP, TTFB, JS and total bytes) of public pages on a production build, compare the branch against master, and block regressions. Use for any change that can affect what visitors load or see.
+description: Measure user-experience performance (LCP, CLS, TBT, FCP, TTFB, JS and total bytes) of public pages on a production build, compare the branch against main, and block regressions. Use for any change that can affect what visitors load or see.
 ---
 
 # Measure and protect user-experience performance
 
-Lab measurements answer "did this PR make pages slower?" They must compare **master vs branch on the same machine, same data, production build**. `next dev` numbers are meaningless; never report them.
+Lab measurements answer "did this PR make pages slower?" They must compare **main vs branch on the same machine, same data, production build**. `next dev` numbers are meaningless; never report them.
 
 ## Metrics and budgets
 `scripts/perf/perf-check.mjs` loads each route with a cold cache under a Lighthouse-like mobile profile (412×823, 4× CPU, 150 ms RTT, 1.6 Mbps) and reports the median of N runs.
@@ -26,9 +26,9 @@ The script exits 1 on regression or on any HTTP ≥ 400 / page error.
 ## Procedure
 1. Start a disposable DB and seed deterministic fixtures (same data for both builds):
    `npm run e2e:db:up`, then seed with the same approach the E2E specs use (insert `media_assets`, a published `photos_pages` doc, a published journey and a `travel` doc into `journey_editor_e2e`). Keep fixture image URLs identical across runs.
-2. Build and serve **master** in a worktree:
+2. Build and serve **main** in a worktree:
    ```bash
-   git worktree add ../me-base origin/master && (cd ../me-base && npm ci)
+   git worktree add ../me-base origin/main && (cd ../me-base && npm ci)
    (cd ../me-base && MONGODB_URI=$URI npm run build && MONGODB_URI=$URI npx next start -p 3200 -H 127.0.0.1) &
    node scripts/perf/perf-check.mjs --base-url http://127.0.0.1:3200 --routes /,/photos,/travel --runs 5 --out .perf/baseline.json
    ```
@@ -52,6 +52,6 @@ Adapted from pstack's `benchmark-checklist` (MIT). Answer each with evidence fro
 Report the verdict first (faster, slower, no measurable difference, inconclusive), then the number with unit, run count, range and limiter. Call it inconclusive when you can't name the limiter or couldn't confirm the work happened.
 
 ## Also check
-- The `next build` "First Load JS" column for every changed route; compare with master's build output.
+- The `next build` "First Load JS" column for every changed route; compare with main's build output.
 - Interactions that the lab load does not cover (opening the photo viewer, switching travel tabs): record a Playwright trace with CPU throttling and confirm no long task > 200 ms is added.
 - Field data: Vercel Web Analytics is already installed (`@vercel/analytics`). Adding `@vercel/speed-insights` gives real-user LCP/INP/CLS per route; after deploy, compare p75 with the previous week.
