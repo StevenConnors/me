@@ -55,6 +55,7 @@ export type MoonshineSession = {
 };
 
 export async function startMoonshineSession(callbacks: {
+  signal?: AbortSignal;
   onStatus: (status: string) => void;
   onPartial: (text: string) => void;
   onCommit: (text: string, latencyMs: number | null) => void;
@@ -62,6 +63,9 @@ export async function startMoonshineSession(callbacks: {
 }): Promise<MoonshineSession> {
   if (!navigator.mediaDevices?.getUserMedia) {
     throw new Error('Microphone capture is not supported in this browser.');
+  }
+  if (callbacks.signal?.aborted) {
+    return { stop() {} };
   }
 
   callbacks.onStatus('Requesting microphone…');
@@ -87,11 +91,29 @@ export async function startMoonshineSession(callbacks: {
     for (const track of stream.getTracks()) track.stop();
   };
 
+  const teardown = () => {
+    if (stopped) return;
+    stopped = true;
+    callbacks.signal?.removeEventListener('abort', teardown);
+    try {
+      transcriber?.stop();
+    } catch {
+      // Ignore teardown errors when audio graph is already closed.
+    }
+    stopTracks();
+  };
+
+  if (callbacks.signal?.aborted) {
+    teardown();
+    return { stop() {} };
+  }
+  callbacks.signal?.addEventListener('abort', teardown, { once: true });
+
   try {
     callbacks.onStatus('Downloading Moonshine Tiny (~30 MB first time)…');
     const { Transcriber } = await loadMoonshine();
     if (stopped) {
-      stopTracks();
+      teardown();
       return { stop() {} };
     }
 
@@ -142,27 +164,19 @@ export async function startMoonshineSession(callbacks: {
       'quantized',
     );
 
+    if (stopped) {
+      teardown();
+      return { stop() {} };
+    }
     transcriber.attachStream(stream);
     await transcriber.start();
     if (stopped) {
-      transcriber.stop();
-      stopTracks();
+      teardown();
     }
   } catch (error) {
-    stopTracks();
+    teardown();
     throw error instanceof Error ? error : new Error('Failed to start Moonshine Tiny.');
   }
 
-  return {
-    stop() {
-      if (stopped) return;
-      stopped = true;
-      try {
-        transcriber?.stop();
-      } catch {
-        // Ignore teardown errors when audio graph is already closed.
-      }
-      stopTracks();
-    },
-  };
+  return { stop: teardown };
 }

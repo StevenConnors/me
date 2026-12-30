@@ -220,40 +220,42 @@ export default function VoiceTest() {
   }, [recordTranscript]);
 
   const startMoonshineEngine = useCallback(async (runId: number) => {
+    const controller = new AbortController();
     let session: MoonshineSession | undefined;
-    let cancelled = false;
     stopRef.current = () => {
-      cancelled = true;
+      controller.abort();
       session?.stop();
     };
 
     try {
       session = await startMoonshineSession({
+        signal: controller.signal,
         onStatus: next => {
-          if (!cancelled && runIdRef.current === runId) setStatus(next);
+          if (!controller.signal.aborted && runIdRef.current === runId) setStatus(next);
         },
         onPartial: text => {
-          if (!cancelled && runIdRef.current === runId) setPartial(text);
+          if (!controller.signal.aborted && runIdRef.current === runId) setPartial(text);
         },
         onCommit: (text, latencyMs) => {
-          if (!cancelled && runIdRef.current === runId) {
+          if (!controller.signal.aborted && runIdRef.current === runId) {
             recordTranscript(text, 'Moonshine Tiny', latencyMs);
           }
         },
         onError: message => {
-          if (cancelled || runIdRef.current !== runId) return;
+          if (controller.signal.aborted || runIdRef.current !== runId) return;
           setError(message);
+          controller.abort();
           session?.stop();
           stopRef.current = null;
           setListening(false);
           setStatus('Idle');
         },
       });
-      if (cancelled || runIdRef.current !== runId) {
+      if (controller.signal.aborted || runIdRef.current !== runId) {
         session.stop();
       }
     } catch (err) {
-      if (cancelled || runIdRef.current !== runId) return;
+      if (controller.signal.aborted || runIdRef.current !== runId) return;
       stopRef.current = null;
       setListening(false);
       setStatus('Idle');
