@@ -14,6 +14,7 @@ export type MoonshineCallbacks = {
 
 type MoonshineTranscriberInstance = {
   sttModel?: { getLatency?: () => number };
+  audioContext?: { state?: string; close?: () => Promise<void> };
   attachStream(stream: MediaStream): void;
   start(): Promise<void>;
   stop(): void;
@@ -99,6 +100,10 @@ export async function startMoonshineSession(callbacks: {
       transcriber?.stop();
     } catch {
       // Ignore teardown errors when audio graph is already closed.
+    }
+    const audioContext = transcriber?.audioContext;
+    if (audioContext?.close && audioContext.state !== 'closed') {
+      void audioContext.close().catch(() => {});
     }
     stopTracks();
   };
