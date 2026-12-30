@@ -1,3 +1,5 @@
+import { readCaptureMetadata } from '@/lib/arts/photo-file';
+
 export type MediaUploadPhase = 'authorizing' | 'uploading' | 'finalizing';
 
 type CloudinaryAuthorization = {
@@ -110,6 +112,18 @@ async function sendToProvider(
   return result;
 }
 
+function readBytes(file: Blob): Promise<Uint8Array> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (reader.result instanceof ArrayBuffer) resolve(new Uint8Array(reader.result));
+      else reject(new Error('The file could not be read'));
+    };
+    reader.onerror = () => reject(reader.error ?? new Error('The file could not be read'));
+    reader.readAsArrayBuffer(file);
+  });
+}
+
 export async function uploadMedia(
   file: File,
   options: {
@@ -138,11 +152,20 @@ export async function uploadMedia(
   }
   const authorization = authorizationPayload.authorization as CloudinaryAuthorization;
 
+  // The provider strips image metadata on upload, so read GPS for enrichment first.
+  const { location } = resourceType === 'image'
+    ? readCaptureMetadata(await readBytes(file))
+    : {};
+
   options.onPhase?.('uploading');
   const providerPayload = await sendToProvider(file, authorization, idempotencyKey, resourceType);
 
   options.onPhase?.('finalizing');
-  const body = JSON.stringify({ idempotencyKey, result: toProviderResult(providerPayload) });
+  const body = JSON.stringify({
+    idempotencyKey,
+    result: toProviderResult(providerPayload),
+    ...(location ? { captureLocation: location } : {}),
+  });
   const maxAttempts = 3;
   let message = 'The upload needs finalizing again';
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {

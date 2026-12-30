@@ -36,6 +36,16 @@ describe('photo capture metadata', () => {
     expect(metadata.location?.latitude).toBeCloseTo(-33.86, 6);
   });
 
+  it.each([
+    ['PNG eXIf', (tiff: Buffer) => Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR', 'latin1'), Buffer.alloc(17), Buffer.from([0, 0, 0, tiff.length]), Buffer.from('eXIf'), tiff])],
+    ['WebP EXIF', (tiff: Buffer) => Buffer.concat([Buffer.from('RIFF\0\0\0\0WEBPEXIF', 'latin1'), Buffer.from([tiff.length, 0, 0, 0]), tiff])],
+  ])('reads GPS from a %s chunk holding the bare TIFF block', (_format, wrap) => {
+    const tiff = exifBlock({ gps }).subarray('Exif\0\0'.length);
+    const metadata = readCaptureMetadata(wrap(tiff));
+    expect(metadata.location?.latitude).toBeCloseTo(-33.86, 6);
+    expect(metadata.location?.longitude).toBeCloseTo(151.2, 6);
+  });
+
   it('leaves out a date without a time zone and unusable coordinates', () => {
     const zero: [number, number][] = [[0, 0], [0, 0], [0, 0]];
     expect(readCaptureMetadata(exifBlock({

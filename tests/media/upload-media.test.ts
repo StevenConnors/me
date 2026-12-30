@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { uploadMedia } from '@/lib/client/upload-media';
 
+import { exifBlock, withExif } from '../support/exif-fixture';
+
 describe('uploadMedia', () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -47,10 +49,28 @@ describe('uploadMedia', () => {
   it.each([400, 401, 403, 404, 409, 422])('does not retry a %s rejection, even without JSON', async (status) => {
     const { fetchMock } = prepareUpload();
     fetchMock.mockResolvedValueOnce(new Response('Rejected', { status }));
-    await expect(uploadMedia(new File(['photo'], 'photo.png', { type: 'image/png' })))
+    const result = expect(uploadMedia(new File(['photo'], 'photo.png', { type: 'image/png' })))
       .rejects.toThrow('The upload needs finalizing again');
+    await Promise.all([result, vi.runAllTimersAsync()]);
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('sends the photo GPS to finalization because the provider strips it from the stored file', async () => {
+    const { fetchMock, success } = prepareUpload();
+    fetchMock.mockImplementation(success);
+    const gps = {
+      latitude: [[33, 1], [51, 1], [3600, 100]] as [number, number][],
+      latitudeRef: 'S',
+      longitude: [[151, 1], [12, 1], [0, 1]] as [number, number][],
+      longitudeRef: 'E',
+    };
+    const jpeg = withExif(Buffer.from([0xff, 0xd8, 0xff, 0xd9]), exifBlock({ gps }));
+    const result = uploadMedia(new File([jpeg], 'photo.jpg', { type: 'image/jpeg' }));
+    await Promise.all([result, vi.runAllTimersAsync()]);
+    const finalization = JSON.parse(fetchMock.mock.calls[2][1].body);
+    expect(finalization.captureLocation.latitude).toBeCloseTo(-33.86, 6);
+    expect(finalization.captureLocation.longitude).toBeCloseTo(151.2, 6);
   });
 
   it('stops after three attempts and explains that the file already uploaded', async () => {

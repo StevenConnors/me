@@ -108,7 +108,9 @@ export function parseExportedPayload(raw) {
     const sourceVersion = typeof entry.sourceVersion === 'string' && entry.sourceVersion.trim()
       ? entry.sourceVersion.trim()
       : 'original';
-    return { sourcePhotoId: entry.sourcePhotoId, sourceVersion, path: entry.path };
+    const { latitude, longitude } = entry.location ?? {};
+    const location = Number.isFinite(latitude) && Number.isFinite(longitude) ? { latitude, longitude } : undefined;
+    return { sourcePhotoId: entry.sourcePhotoId, sourceVersion, path: entry.path, ...(location ? { location } : {}) };
   });
   const errors = Array.isArray(payload.errors) ? payload.errors : [];
   return { files, errors };
@@ -153,7 +155,7 @@ function createApi(siteUrl, token) {
   };
 }
 
-async function uploadJpeg(api, path) {
+async function uploadJpeg(api, path, location) {
   const bytes = await readFile(path);
   const filename = basename(path);
   const idempotencyKey = crypto.randomUUID().replace(/-/g, '');
@@ -186,6 +188,7 @@ async function uploadJpeg(api, path) {
         tags: Array.isArray(result.tags) ? result.tags : String(result.tags ?? '').split(',').filter(Boolean),
         signature: result.signature,
       },
+      ...(location ? { captureLocation: location } : {}),
     }),
   });
   return media._id;
@@ -251,7 +254,7 @@ async function uploadExportedFromStdin(api, apply) {
 
   for (const file of pending) {
     try {
-      const mediaAssetId = await uploadJpeg(api, file.path);
+      const mediaAssetId = await uploadJpeg(api, file.path, file.location);
       const key = sourceKey(file);
       journal[key] = mediaAssetId;
       if (file.sourceVersion === 'original') delete journal[`pick:${file.sourcePhotoId}`];
@@ -315,7 +318,7 @@ async function main() {
       const versions = new Map(uploads.map((photo) => [photo.sourcePhotoId, photo]));
       for (const file of exported.files) {
         try {
-          const mediaAssetId = await uploadJpeg(api, file.path);
+          const mediaAssetId = await uploadJpeg(api, file.path, file.location);
           const key = sourceKey(versions.get(file.sourcePhotoId));
           known.set(key, mediaAssetId);
           journal[key] = mediaAssetId;

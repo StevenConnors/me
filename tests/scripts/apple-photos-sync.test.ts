@@ -69,13 +69,15 @@ describe('Apple Photos sync script', () => {
     const parsed = parseExportedPayload(JSON.stringify({
       files: [
         { sourcePhotoId: 'UUID-1', sourceVersion: 'edited-2026', path: '/tmp/UUID-1.jpg' },
-        { sourcePhotoId: 'UUID-3', path: '/tmp/UUID-3.jpg' },
+        { sourcePhotoId: 'UUID-3', path: '/tmp/UUID-3.jpg', location: { latitude: 34.69, longitude: 135.5 } },
+        { sourcePhotoId: 'UUID-4', path: '/tmp/UUID-4.jpg', location: { latitude: null, longitude: null } },
       ],
       errors: [{ sourcePhotoId: 'UUID-2', message: 'missing' }],
     }));
     expect(parsed.files).toEqual([
       { sourcePhotoId: 'UUID-1', sourceVersion: 'edited-2026', path: '/tmp/UUID-1.jpg' },
-      { sourcePhotoId: 'UUID-3', sourceVersion: 'original', path: '/tmp/UUID-3.jpg' },
+      { sourcePhotoId: 'UUID-3', sourceVersion: 'original', path: '/tmp/UUID-3.jpg', location: { latitude: 34.69, longitude: 135.5 } },
+      { sourcePhotoId: 'UUID-4', sourceVersion: 'original', path: '/tmp/UUID-4.jpg' },
     ]);
     expect(parsed.errors).toHaveLength(1);
     expect(() => parseExportedPayload('{}')).toThrow(/files/);

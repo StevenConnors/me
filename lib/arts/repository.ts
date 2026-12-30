@@ -1,8 +1,8 @@
 import 'server-only';
 
-import { ObjectId, type Collection } from 'mongodb';
+import { ObjectId, type Collection, type Db, type MongoClient } from 'mongodb';
 
-import { getArtsCollections } from '@/lib/db/collections';
+import { getArtsCollections, getDatabase } from '@/lib/db/collections';
 import { MediaAssetSchema, type MediaAsset } from '@/lib/media/schemas';
 import {
   ArtPhotoSchema,
@@ -19,6 +19,8 @@ import {
   type Artwork,
   type ArtworkDraftInput,
 } from '@/lib/arts/schemas';
+
+const indexReadyByClient = new WeakMap<MongoClient, Map<string, Promise<void>>>();
 
 function isDuplicateKeyError(error: unknown): boolean {
   return typeof error === 'object'
@@ -57,19 +59,32 @@ export class ArtsRepository {
     readonly mediaAssets: Collection<MediaAsset>,
   ) {}
 
-  static async connect(): Promise<ArtsRepository> {
-    const collections = await getArtsCollections();
+  static async connect(db?: Db): Promise<ArtsRepository> {
+    const database = db ?? (await getDatabase());
+    const collections = await getArtsCollections(database);
     const repository = new ArtsRepository(
       collections.artPhotos,
       collections.artists,
       collections.artworks,
       collections.mediaAssets,
     );
-    await repository.ensureIndexes();
+    const indexReadyByDatabase = indexReadyByClient.get(database.client)
+      ?? new Map<string, Promise<void>>();
+    const databaseName = database.databaseName;
+    let indexReady = indexReadyByDatabase.get(databaseName);
+    if (!indexReady) {
+      indexReady = repository.ensureIndexes().catch((error: unknown) => {
+        indexReadyByDatabase.delete(databaseName);
+        throw error;
+      });
+      indexReadyByDatabase.set(databaseName, indexReady);
+      indexReadyByClient.set(database.client, indexReadyByDatabase);
+    }
+    await indexReady;
     return repository;
   }
 
-  async ensureIndexes(): Promise<void> {
+  private async ensureIndexes(): Promise<void> {
     await Promise.all([
       this.artPhotos.createIndex({ checksum: 1 }, { unique: true }),
       this.artworks.createIndex({ slug: 1 }, { unique: true }),

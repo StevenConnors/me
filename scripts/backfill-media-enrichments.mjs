@@ -322,7 +322,8 @@ try {
     let countryCode;
     try {
       const metadata = await getMetadata(asset.providerAssetId);
-      countryCode = getCountry(metadata);
+      // Uploads strip GPS from Cloudinary, so keep the country finalization derived from the photo itself.
+      countryCode = getCountry(metadata) ?? asset.enrichment?.countryCode;
       let vision = null;
       if (asset.resourceType === 'image' && openAiKey) {
         const publicId = String(asset.providerPublicId).split('/').map(encodeURIComponent).join('/');
