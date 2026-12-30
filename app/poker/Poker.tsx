@@ -237,7 +237,7 @@ export default function Poker() {
     <>
       <fieldset disabled={busy || offline} aria-busy={busy} className={s.shell}>
         {id && !room ? <div className={s.loading}>Opening table… <a href="/poker">Back to lobby</a></div> :
-          seated ? <Game room={room} clockOffset={room.clockOffset} paused={busy || offline}
+          seated ? <Game room={room} clockOffset={room.clockOffset}
             postMessage={async message => {
               accept(await request({...message, id:room.id}));
             }}

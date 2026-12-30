@@ -7,12 +7,6 @@
 - A long hand spans two level changes and the next deal charges more than the preview showed.
 - Odd big blinds create half chips or an incorrect Omaha pot limit. The lobby, table or history displays the wrong stakes.
 
-- A private voice log records before opt-in, sends transcripts with bets, omits recognition failures, or retains text after the player stops logging.
-- Speech ends without a matching transcript and the log gives no indication that the browser heard anything.
-
-- One temporary speech error turns voice bets off. Retries duplicate a move, replay an old turn, or keep requesting microphone access after denial.
-- An installed English speech pack goes unused. A blocked capability check prevents voice betting, or a local recognition error silently sends audio elsewhere.
-
 - Chip taps sound the same as buttons or fire twice. Disabled controls play a sound, mute resets on reload, or a missing audio device blocks a bet.
 - Turning sound back on leaves the next turn silent until another button is pressed.
 
@@ -58,10 +52,6 @@
 - A folded seat blocks the discard round, a blind all-in skips it, the board changes on discard or a discarded card appears in showdown. A second run loses the shared flop.
 - On a phone the dealer's timing options push the deal button off screen, or flop action starts before every remaining player has two cards.
 - After a heads-up Pineapple shove, passing through flop discards exposes the losing caller before the bettor.
-
-- A spoken fold, call or raise fails to place the same bet as a tap. “Raise fifty” adds fifty to the current price or gets rounded to a different legal amount.
-- Conversation, interim transcripts, repeated results, a free check facing a bet or a result from a previous turn sends a move.
-- The microphone listens without opt-in, during another seat’s turn or after disabling commands. Denied permissions prevent manual betting, or the controls overflow on a phone.
 
 - Show requests expose a card during play, after an exact tie, or when the same seat votes twice. Late joiners, bots or self-votes change the result.
 - Concurrent votes overwrite each other, target the wrong seat, or carry over to a later hand. A partial reveal leaks the second card early.
