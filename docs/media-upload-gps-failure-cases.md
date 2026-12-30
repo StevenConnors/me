@@ -11,3 +11,5 @@ Vitest covers the signed parameters, the client reading GPS before upload, and t
 Follow-up cases:
 - The enrichment backfill erases a country saved from `captureLocation` because Cloudinary no longer returns GPS.
 - A PNG (`eXIf`) or WebP (`EXIF`) photo with GPS loses its country because the client reader only finds JPEG and HEIC Exif.
+- A failed Cloudinary metadata lookup during finalization drops the country from `captureLocation`, and backfill cannot recover it from the stripped image.
+- A failed Cloudinary metadata lookup during the OpenAI backfill erases the saved country.

@@ -182,6 +182,9 @@ export class E2EMediaProvider implements MediaProvider {
     if (filename === 'gps-us-fixture.png') {
       return { GPSLatitude: 37.7749, GPSLatitudeRef: 'N', GPSLongitude: '122.4194', GPSLongitudeRef: 'W' };
     }
+    if (filename === 'metadata-failure-fixture.png') {
+      throw new Error('E2E asset metadata lookup failed');
+    }
     return {};
   }
 
