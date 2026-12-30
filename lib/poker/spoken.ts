@@ -46,9 +46,7 @@ export function spokenBet(transcript: string, {call, min, max}: ReturnType<typeo
 
   if (/^(?:i'?m|i am) out$/.test(normalized)) return {kind:'fold'};
   if (/^(?:(?:i'?m|i am) )?all[- ]in$/.test(normalized)) {
-    if (min > 0 && max >= min) return {kind:'raise', to: max};
-    if (call > 0) return {kind:'call'};
-    return 'Raising unavailable';
+    return 'Say an exact total or tap All-in';
   }
 
   const text = normalized.replace(SUBJECT_PREFIX, '');

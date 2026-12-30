@@ -36,15 +36,14 @@ it.each([
   ['alright raise 50', {kind:'raise', to:50}],
   ['let\'s make it fifty', {kind:'raise', to:50}],
   ['okay, make it $50.', {kind:'raise', to:50}],
-  ['all in', {kind:'raise', to:200}],
-  ['alright I\'m all-in!', {kind:'raise', to:200}],
 ] as const)('accepts conversational "%s"', (text, expected) => {
   expect(spokenBet(text, facingBet)).toEqual(expected);
 });
 
-it('handles conversational check and short-stack all-in', () => {
+it('handles conversational check and rejects ambiguous all-in without substituting a partial bet', () => {
   expect(spokenBet('alright I\'ll check', {...facingBet, call:0})).toEqual({kind:'call'});
   expect(spokenBet('alright I\'ll check', facingBet)).toBeTypeOf('string');
-  expect(spokenBet('all in', {call:20, min:0, max:0})).toEqual({kind:'call'});
-  expect(spokenBet('all in', {call:0, min:0, max:0})).toBeTypeOf('string');
+  expect(spokenBet('all in', facingBet)).toBeTypeOf('string');
+  expect(spokenBet('alright I\'m all-in!', facingBet)).toBeTypeOf('string');
+  expect(spokenBet('all in', {call:20, min:0, max:0})).toBeTypeOf('string');
 });

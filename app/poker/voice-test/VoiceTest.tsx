@@ -27,7 +27,7 @@ const PRESETS: readonly LimitsPreset[] = [
 const SAMPLE_PHRASES = [
   'alright I call',
   'okay make it 50',
-  "alright I'm all in",
+  "okay I'm out",
   'I might call',
   'should I call?',
 ];
@@ -386,7 +386,7 @@ export default function VoiceTest() {
             )}
           </div>
         ) : (
-          <p className={s.empty}>Say “alright I call”, “okay make it 50”, or “all in”.</p>
+          <p className={s.empty}>Say “alright I call”, “okay make it 50”, or “okay I’m out”.</p>
         )}
       </section>
 
