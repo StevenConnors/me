@@ -160,7 +160,7 @@ export function Actions({room, send, wait}: Props & {wait:number}) {
   }
   if (ready < 2) return <>
     <strong>Waiting for a second player</strong>
-    <button onClick={() => send({kind:'bot'})} disabled={room.seats.length >= 6}>+ Add bot</button>
+    <button onClick={() => send({kind:'bot'})} disabled={room.seats.length >= 8}>+ Add bot</button>
   </>;
   if (room.button === room.me) return <Dealer room={room} send={send} wait={wait} />;
   if (room.tournament) return <p>{dealer?.name} will deal {gameName(room.variant)}</p>;

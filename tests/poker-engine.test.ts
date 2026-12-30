@@ -11,7 +11,7 @@ function raise(hand: Hand, to: number) {
 }
 
 function checkThrough(hand: Hand, target: Hand['street'] = 'done') {
-  for (let i = 0; i < 24 && hand.street !== target; i++) hand = call(hand);
+  for (let i = 0; i < 40 && hand.street !== target; i++) hand = call(hand);
   expect(hand.street).toBe(target);
   return hand;
 }
@@ -25,7 +25,7 @@ function river(variant: Variant, holes: string[], ...boards: string[]) {
 
 describe('dealing and turns', () => {
   it('rejects invalid tables and chip amounts', () => {
-    for (const stacks of [[1], Array(7).fill(10), [0, 2], [-1, 3], [1.5, 3], [NaN, 2], [Number.MAX_SAFE_INTEGER, 1]]) {
+    for (const stacks of [[1], Array(9).fill(10), [0, 2], [-1, 3], [1.5, 3], [NaN, 2], [Number.MAX_SAFE_INTEGER, 1]]) {
       expect(() => deal(stacks, 0, 'holdem')).toThrow();
     }
     for (const dealer of [-1, 0.5, 2]) expect(() => deal([10, 10], dealer, 'holdem')).toThrow();
@@ -34,16 +34,16 @@ describe('dealing and turns', () => {
   });
 
   it.each(['holdem', 'omaha', 'bomb', 'double', 'pineapple'] as const)('deals one deck and survives JSON for %s', variant => {
-    let hand = deal([20, 20, 20, 20, 20, 20], 4, variant);
+    let hand = deal([20, 20, 20, 20, 20, 20, 20, 20], 6, variant);
     const dealt = hand.players.flatMap(player => player.cards);
-    expect(dealt).toHaveLength(6 * (variant === 'omaha' ? 4 : variant === 'pineapple' ? 3 : 2));
+    expect(dealt).toHaveLength(8 * (variant === 'omaha' ? 4 : variant === 'pineapple' ? 3 : 2));
     while (hand.street === 'discard') hand = play(hand, hand.actor, { kind: 'discard', index: 0 });
     const done = checkThrough(JSON.parse(JSON.stringify(hand)));
     const cards = [...dealt, ...done.boards.flat()];
     expect(new Set(cards).size).toBe(cards.length);
     for (const card of cards) expect(card).toMatch(/^[2-9TJQKA][cdhs]$/);
     expect(done.actor).toBe(-1);
-    expect(done.players.reduce((sum, p) => sum + p.stack, 0)).toBe(120);
+    expect(done.players.reduce((sum, p) => sum + p.stack, 0)).toBe(160);
     expect(limits(done)).toEqual({ call: 0, min: 0, max: 0 });
     expect(() => call(done)).toThrow();
   });

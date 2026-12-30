@@ -56,7 +56,17 @@ function Player({room, index}: {room: TableView; index:number}) {
   );
 }
 
-const positions = [[], [], [3], [2,4], [2,3,4], [1,2,4,5], [1,2,3,4,5]];
+const positions = [
+  [],
+  [],
+  [3],
+  [2, 4],
+  [2, 3, 4],
+  [1, 2, 4, 5],
+  [1, 2, 3, 4, 5],
+  [1, 2, 6, 7, 4, 5],
+  [1, 2, 6, 3, 7, 4, 5],
+];
 
 function Opponents({room}: {room:TableView}) {
   return positions[room.seats.length].map((position, i) => {
@@ -152,7 +162,7 @@ function Center({room, send, invite, dealing}: Props & {invite:()=>void; dealing
   if (room.street === 'waiting') {
     return <div className={s.center}>
       <Logo />
-      <p>{room.seats.length} / 6 seated · {room.buyIn} BB</p>
+      <p>{room.seats.length} / 8 seated · {room.buyIn} BB</p>
       <button onClick={invite}>Copy invite link</button>
     </div>;
   }
@@ -289,7 +299,7 @@ export function Game({room:latest, send, clockOffset, postMessage}: Props & {
       <header>
         <Logo />
         {!locked && <button onClick={invite}>{copied ? 'Copied!' : '+ Invite'}</button>}
-        {!active && !locked && !observer && room.seats.length > 1 && room.seats.length < 6 &&
+        {!active && !locked && !observer && room.seats.length > 1 && room.seats.length < 8 &&
           <button onClick={() => send({kind:'bot'})}>+ Bot</button>}
         <Chat room={room} open={chat} postMessage={postMessage} toggle={() => {
           setChat(!chat);
@@ -357,7 +367,7 @@ export function Game({room:latest, send, clockOffset, postMessage}: Props & {
         {room.bounties['6-9'] && <span>6–9 <b>3 BB</b></span>}
         {!tournament && Object.values(room.bounties).some(Boolean) && <span>Bounties · auto-show</span>}
       </div>
-      <div className={s.stage}>
+      <div className={s.stage} data-seats={room.seats.length}>
         <Felt won={won} />
         <Opponents room={room} />
         <Center room={room} send={send} invite={invite} dealing={dealing} />

@@ -31,6 +31,18 @@ function seated() {
   return table;
 }
 
+it('seats up to eight players with wrapped avatars and rejects a ninth', () => {
+  const table = freshTable('eight', 100);
+  join(table, 'host', 'Host');
+  for (let i = 0; i < 7; i++) {
+    act(table, 0, { id: 'eight', version: table.version, kind: 'bot' }, 1000 + i);
+  }
+  expect(table.seats).toHaveLength(8);
+  expect(table.seats.map(s => s.avatar)).toEqual([0, 1, 2, 3, 4, 5, 0, 1]);
+  expect(new Set(table.seats.map(s => s.name)).size).toBe(8);
+  expect(() => join(table, 'extra', 'Ninth')).toThrow('All eight seats are taken.');
+});
+
 it('keeps a turn shove private through the vote and automatically deals if the first player skips the peel', () => {
   const table = seated();
   const cmd = {id:'table',version:0};

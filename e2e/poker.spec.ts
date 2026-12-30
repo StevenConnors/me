@@ -177,15 +177,15 @@ test('friends play a hand and pass the button on mobile', async ({ page, browser
   }
 });
 
-test('six seats can play Pineapple and discard on a compact phone', async ({page}) => {
+test('eight seats can play Pineapple and discard on a compact phone', async ({page}) => {
   test.setTimeout(60_000);
   await page.setViewportSize({width: 375, height: 667});
   await page.goto('/poker');
   await page.getByLabel('Your name').fill('Satoshi');
   await page.getByRole('button', {name: 'Create table'}).click();
   await page.getByRole('button', {name: '+ Add bot'}).click();
-  for (let i = 0; i < 4; i++) await page.getByRole('button', {name: '+ Bot'}).click();
-  await expect(page.getByText('6 / 6 seated', {exact:false})).toBeVisible();
+  for (let i = 0; i < 6; i++) await page.getByRole('button', {name: '+ Bot'}).click();
+  await expect(page.getByText('8 / 8 seated', {exact:false})).toBeVisible();
   await page.getByRole('button', {name: 'Pineapple'}).click();
   await page.getByRole('button', {name: /Deal hand/}).click();
   const choices = page.getByRole('button', {name: /^Discard /});
