@@ -9,6 +9,7 @@ type Microphone = {
   lang: string;
   processLocally?: boolean;
   onstart: () => void;
+  onspeechend?: () => void;
   onnomatch: () => void;
   onresult: (event: {resultIndex:number; results:SpeechRecognitionResultList}) => void;
   onerror: (event: {error:string}) => void;

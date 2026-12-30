@@ -124,7 +124,7 @@ export default function VoiceTest() {
     let local = false;
     let timer = 0;
     let current: InstanceType<typeof Recognize> | undefined;
-    let startedAt = 0;
+    let speechEndedAt = 0;
 
     const cleanup = () => {
       stopped = true;
@@ -147,8 +147,12 @@ export default function VoiceTest() {
         if (local) mic.processLocally = true;
         mic.onstart = () => {
           if (stopped || current !== mic) return;
-          startedAt = performance.now();
+          speechEndedAt = 0;
           setStatus(local ? 'Listening (Browser · on device)' : 'Listening (Browser)');
+        };
+        mic.onspeechend = () => {
+          if (stopped || current !== mic) return;
+          speechEndedAt = performance.now();
         };
         mic.onresult = event => {
           if (stopped || current !== mic) return;
@@ -160,9 +164,9 @@ export default function VoiceTest() {
             return;
           }
           setPartial('');
-          const latencyMs = startedAt > 0 ? Math.round(performance.now() - startedAt) : null;
+          const latencyMs = speechEndedAt > 0 ? Math.round(performance.now() - speechEndedAt) : null;
+          speechEndedAt = 0;
           recordTranscript(text, local ? 'Browser (on device)' : 'Browser', latencyMs);
-          startedAt = performance.now();
         };
         mic.onnomatch = () => {
           if (!stopped && current === mic) setStatus('Listening · No match');
