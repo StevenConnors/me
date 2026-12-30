@@ -6,6 +6,9 @@
 - When the host approves a pending player, the friend's browser session does not update live via SSE to show their seated status and starting bankroll.
 - Room state (players, bankrolls, bets, settings, point) is lost on page reload.
 
+- A room stream starts another database read while the previous poll read is still pending, or stops polling after one failed read.
+- A room stream that the client aborted or cancelled, or whose enqueue failed, keeps its room listener, poll timer or keepalive timer.
+
 ## Host Controls and Permissions
 - A non-host player can approve pending players, kick players, or mutate table settings (`minBet`, bet toggles, shooter/house rotation mode) instead of being rejected with `403`.
 - Disabling a bet category (such as Bonuses) does not hide/block bets in that category; a bet placed on a disabled category or below `minBet` is accepted instead of rejected.
