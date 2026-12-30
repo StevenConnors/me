@@ -379,6 +379,19 @@
   top: 49%;
   --card: min(11.5cqw, 10.5cqh, 64px);
 }
+.game:has(.chat) .center[data-double=true] {
+  top: 53%;
+  --card: min(9.5cqw, 8.2cqh, 52px);
+}
+.game:has(.chat) .stage:is([data-seats="7"], [data-seats="8"]) .center {
+  left: 60%;
+  --card: min(10.5cqw, 10cqh, 58px);
+}
+.game:has(.chat) .stage:is([data-seats="7"], [data-seats="8"]) .center[data-double=true] {
+  left: 60%;
+  top: 53%;
+  --card: min(9cqw, 8.2cqh, 50px);
+}
 .pot {
   display: flex;
   align-items: center;
