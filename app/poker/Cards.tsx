@@ -17,7 +17,8 @@ export function Card({ card, flip = false }: { card: string; flip?: boolean }) {
 }
 
 export function Avatar({ index }: { index: number }) {
-  const backgroundPosition = (index % 3) * 50 + '% ' + Math.floor(index / 3) * 100 + '%';
+  const slot = ((index % 6) + 6) % 6;
+  const backgroundPosition = (slot % 3) * 50 + '% ' + Math.floor(slot / 3) * 100 + '%';
   return <span aria-hidden="true" className={s.avatar} style={{ backgroundPosition }} />;
 }
 

@@ -7,7 +7,7 @@ const vertex = `
 `;
 
 // Signed distance to a stadium, in physical pixels. A common contour keeps
-// the felt, stitching, illuminated rail and shadow aligned at any aspect.
+// the emerald baize, brass inlay, walnut rail and shadow aligned at any aspect.
 const fragment = `
   precision highp float;
   uniform vec2 size;
@@ -25,21 +25,25 @@ const fragment = `
     float d = (length(max(q, 0.)) + min(max(q.x, q.y), 0.) - radius) / unit;
     vec2 uv = p / size;
     float angle = atan(uv.y, uv.x);
-    float light = pow(.5 + .5 * cos(angle * 3. + win), 9.);
-    // Alternate cool arcade lights and red lantern reflections on the rail.
-    float lantern = pow(.5 + .5 * cos(angle * 8.), 4.);
-    vec3 arcade = mix(vec3(.13,.72,1.), vec3(1.,.08,.16), lantern);
-    vec3 neon = mix(arcade, vec3(1.,.65,.13), win);
-    vec3 cloth = mix(vec3(.026,.095,.32), vec3(.105,.32,.78),
-                     smoothstep(.0,.37,-d));
-    cloth += .04 * sin(uv.y * 6. + 1.) + .065 * (grain(gl_FragCoord.xy) - .5);
-    cloth += neon * .22 * exp(-abs(d + .037) * 290.);
-    vec3 rail = vec3(.018,.037,.093) + (.22 + .25 * uv.y) * exp(-abs(d - .016) * 155.);
-    rail += neon * (.58 + light) * exp(-abs(d - .003) * 380.);
-    rail += vec3(.5,.67,.9) * exp(-abs(d - .029) * 480.);
-    vec3 col = mix(cloth, rail, smoothstep(-.002, 0., d));
-    col += neon * (.33 + light) * exp(-abs(d) * 65.);
-    float alpha = 1. - smoothstep(.032,.037,d);
+    float sheen = pow(.5 + .5 * cos(angle * 2. - .6), 4.);
+    vec3 brass = mix(vec3(.83, .69, .45), vec3(.98, .86, .58), win);
+    // Deep Kyoto emerald baize with subtle woven felt grain.
+    vec3 cloth = mix(vec3(.052, .165, .122), vec3(.129, .349, .263),
+                     smoothstep(.0, .38, -d));
+    cloth += .022 * sin(uv.y * 5. + .8) + .042 * (grain(gl_FragCoord.xy) - .5);
+    // Inner brass betting line & subtle inset shadow along the rail lip.
+    cloth += brass * (.22 + .18 * win) * exp(-abs(d + .044) * 340.);
+    cloth *= 1. - .34 * exp(-max(-d, 0.) * 52.);
+    // Warm walnut wood rail with top highlight and outer bevel.
+    float wood = .04 * sin(angle * 18. + uv.x * 14.) + .02 * (grain(gl_FragCoord.xy * .5) - .5);
+    vec3 rail = mix(vec3(.14, .086, .05), vec3(.34, .225, .145),
+                    smoothstep(-.002, .018, d) * (1. - .55 * smoothstep(.018, .036, d)));
+    rail += wood + vec3(.22, .15, .09) * (.35 + .45 * uv.y) * exp(-abs(d - .015) * 165.);
+    rail += brass * (.46 + .32 * sheen + .35 * win) * exp(-abs(d - .002) * 390.);
+    rail += brass * .24 * exp(-abs(d - .031) * 460.);
+    vec3 col = mix(cloth, rail, smoothstep(-.002, .001, d));
+    col += brass * (.12 + .22 * win) * exp(-abs(d) * 70.);
+    float alpha = 1. - smoothstep(.032, .037, d);
     gl_FragColor = vec4(col, alpha);
   }
 `;

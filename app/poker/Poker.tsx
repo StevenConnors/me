@@ -93,7 +93,7 @@ function Lobby({ room, enter }: { room: TableView | null; enter: (entry: Entry) 
         </div>
         <input name="name" required maxLength={14} pattern=".*\S.*" placeholder="Your name" aria-label="Your name" autoComplete="nickname" />
         {room ? <>
-          <p>{room.seats.length} / 6 seated · {room.buyIn} BB buy-in</p>
+          <p>{room.seats.length} / 8 seated · {room.buyIn} BB buy-in</p>
           {room.tournament && <p>Tournament · {room.tournament.minutes} min levels</p>}
         </> : <>
           <div className={s.games}>

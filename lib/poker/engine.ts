@@ -58,7 +58,7 @@ function blindSeats(hand: Hand) {
 export function deal(stacks: number[], dealer: number, variant: Variant,
   {bigBlind = 2, pauseAllIn = false} = {}): Hand {
   if (!Number.isSafeInteger(bigBlind) || bigBlind < 2) throw new Error('Invalid blinds');
-  if (stacks.length < 2 || stacks.length > 6 || !Number.isInteger(dealer) || dealer < 0 || dealer >= stacks.length) {
+  if (stacks.length < 2 || stacks.length > 8 || !Number.isInteger(dealer) || dealer < 0 || dealer >= stacks.length) {
     throw new Error('Invalid player count or dealer');
   }
   if (!variants.includes(variant)) throw new Error('Invalid variant');

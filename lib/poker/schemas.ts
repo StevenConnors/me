@@ -15,9 +15,9 @@ const queued = z.discriminatedUnion('kind', [
 export type Queued = z.infer<typeof queued>;
 
 const readValidator = z.object({
-  id, version, me:z.int().min(-1).max(5), queueRevision:version,
-  chatCount:version, chatRevision:version, offline:z.array(z.boolean()).max(6),
-  departures:z.int().min(0).max(6),
+  id, version, me:z.int().min(-1).max(7), queueRevision:version,
+  chatCount:version, chatRevision:version, offline:z.array(z.boolean()).max(8),
+  departures:z.int().min(0).max(8),
 });
 export type ReadValidator = z.infer<typeof readValidator>;
 
@@ -40,7 +40,7 @@ export const requestSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('queue'), move: queued.nullable(), revision: version, id, version }),
   z.object({ kind: z.literal('run'), twice: z.boolean(), handNumber: z.int().positive(), id, version }),
   z.object({ kind: z.literal('show'), id, version, index: z.int().min(0).max(3).optional() }),
-  z.object({ kind: z.literal('requestShow'), id, version, handNumber: z.int().positive(), target: z.int().min(0).max(5) }),
+  z.object({ kind: z.literal('requestShow'), id, version, handNumber: z.int().positive(), target: z.int().min(0).max(7) }),
   z.object({ kind: z.literal('bounty'), id, version, pair: z.enum(['7-2', '6-9']), enabled: z.boolean() }),
   z.object({ kind: z.literal('raise'), to: z.int().positive(), id, version }),
   z.object({ kind: z.literal('discard'), index: z.int().min(0).max(2), id, version }),

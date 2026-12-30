@@ -9,8 +9,8 @@ export const voiceRequest = z.discriminatedUnion('kind', [
   z.object({...session, kind: z.literal('join')}),
   z.object({...session, kind: z.literal('leave')}),
   z.object({...session, kind: z.literal('sync'),
-    signals: z.array(z.object({to: peer, description})).max(5).optional(),
-    received: z.array(z.object({from: peer, generation})).max(5),
+    signals: z.array(z.object({to: peer, description})).max(7).optional(),
+    received: z.array(z.object({from: peer, generation})).max(7),
   }),
 ]);
 

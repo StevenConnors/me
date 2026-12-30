@@ -110,12 +110,12 @@ function schedule(table: Table, now: number) {
 
 export function join(table: Table, owner: string | null, name: string, avatar?: number) {
   if (table.tournament && table.number) throw new TableError('Tournament registration has closed.');
-  if (table.seats.length >= 6) throw new TableError('All six seats are taken.');
+  if (table.seats.length >= 8) throw new TableError('All eight seats are taken.');
   if (table.seats.some(s => s.name.toLowerCase() === name.toLowerCase())) {
     throw new TableError('That name is taken. Pick another.');
   }
   table.seats.push({
-    name, owner, avatar: avatar ?? table.seats.length, stack: table.buyIn * 2, away: false, shown: [],
+    name, owner, avatar: avatar ?? table.seats.length % 6, stack: table.buyIn * 2, away: false, shown: [],
   });
   if (owner) {
     table.lastSeen ??= {};
@@ -462,7 +462,7 @@ export function act(table: Table, me: number, action: Action, now: number) {
       if (table.button !== me) throw new TableError('Only the button can deal.', 403);
       return start(table, action.variant, now);
     case 'bot': {
-      const names = ['Mochi', 'Nori', 'Sora', 'Kuma', 'Tora', 'Yuzu', 'Hana'];
+      const names = ['Mochi', 'Nori', 'Sora', 'Kuma', 'Tora', 'Yuzu', 'Hana', 'Koi'];
       const name = names.find(n => !table.seats.some(s => s.name.toLowerCase() === n.toLowerCase()));
       return join(table, null, name ?? 'Bot');
     }
@@ -478,7 +478,7 @@ export function act(table: Table, me: number, action: Action, now: number) {
       if (index < 0) throw new TableError('No bots or absent players.');
       const [departed] = table.seats.splice(index, 1);
       const departure = {name:departed.name,version:table.version + 1,at:now};
-      table.departures = [...(table.departures ?? []),departure].slice(-6);
+      table.departures = [...(table.departures ?? []),departure].slice(-8);
       if (index < table.button) table.button--;
       table.hand = null;
       table.positions = [];
