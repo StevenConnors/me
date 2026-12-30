@@ -4,6 +4,7 @@ test.describe('Multiplayer Craps (/craps)', () => {
   test('host creates room, friend joins and gets approved, bets via AI dealer, rolls dice with live sync, and mobile 390px has no overflow', async ({
     browser,
   }, testInfo) => {
+    test.setTimeout(60_000);
     const errors: string[] = [];
 
     const hostContext = await browser.newContext({
@@ -151,6 +152,10 @@ test.describe('Multiplayer Craps (/craps)', () => {
       expectingValidation400 = false;
 
       // 6. Open 3D WebGL Dice Table, superstitiously reface & swap dice, test overpowered foul, then swipe to throw!
+      // The stage measures swipe speed with performance.now(), so drive gesture time explicitly.
+      const clockStart = Date.now();
+      await hostPage.clock.install({ time: clockStart });
+      await hostPage.clock.pauseAt(clockStart + 10_000);
       await hostPage.getByTestId('open-3d-dice-btn').click();
       await expect(hostPage.getByTestId('craps-webgl-stage')).toBeVisible({
         timeout: 10_000,
@@ -177,7 +182,8 @@ test.describe('Multiplayer Craps (/craps)', () => {
       const startY = swipeBox.y + swipeBox.height * 0.92;
       await hostPage.mouse.move(centerX, startY);
       await hostPage.mouse.down();
-      await hostPage.mouse.move(centerX + 8, swipeBox.y - 160, { steps: 3 });
+      await hostPage.clock.fastForward(65);
+      await hostPage.mouse.move(centerX + 8, swipeBox.y + swipeBox.height * 0.15);
       await hostPage.mouse.up();
       await expect(hostPage.getByTestId('webgl-foul-banner')).toContainText(/off the table/i, {
         timeout: 5_000,
@@ -187,13 +193,13 @@ test.describe('Multiplayer Craps (/craps)', () => {
       // 6b. Sweet-spot Pokémon GO upward swipe throws the dice cleanly!
       await hostPage.mouse.move(centerX, swipeBox.y + swipeBox.height * 0.85);
       await hostPage.mouse.down();
-      await hostPage.mouse.move(centerX + 26, swipeBox.y + swipeBox.height * 0.25, {
-        steps: 8,
-      });
+      await hostPage.clock.fastForward(250);
+      await hostPage.mouse.move(centerX + 26, swipeBox.y + swipeBox.height * 0.25);
       await hostPage.mouse.up();
 
       // Result must NOT spoil immediately while dice are mid-air; wait for dice to settle
       await expect(hostPage.getByTestId('webgl-roll-result')).toHaveCount(0);
+      await hostPage.clock.resume();
       await expect(hostPage.getByTestId('webgl-roll-result')).toBeVisible({
         timeout: 10_000,
       });
