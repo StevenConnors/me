@@ -18,6 +18,11 @@ export const runtime = 'nodejs';
 const FinalizeRequestSchema = z.object({
   idempotencyKey: z.string().trim().min(8).max(128),
   result: ProviderUploadResultSchema,
+  // Cloudinary strips GPS from stored images, so uploaders read it locally and send it here.
+  captureLocation: z.object({
+    latitude: z.number().min(-90).max(90),
+    longitude: z.number().min(-180).max(180),
+  }).strict().optional(),
 }).strict();
 
 export async function POST(request: NextRequest) {
@@ -25,7 +30,7 @@ export async function POST(request: NextRequest) {
   if (authorization.response) return authorization.response;
 
   try {
-    const { idempotencyKey, result } = FinalizeRequestSchema.parse(await request.json());
+    const { idempotencyKey, result, captureLocation } = FinalizeRequestSchema.parse(await request.json());
     const provider: MediaProvider = getCloudinaryMediaProvider();
     if (!provider.verifyUploadResult(result)) {
       return apiError('INVALID_UPLOAD_SIGNATURE', 'The uploaded asset could not be verified', 400);
@@ -47,12 +52,15 @@ export async function POST(request: NextRequest) {
       try {
         const worker = enrichment ?? await MediaEnrichmentService.connect();
         if (await worker.isCurrent(media._id)) return;
-        const [metadata, imageUrl] = await Promise.all([
+        const [providerMetadata, imageUrl] = await Promise.all([
           provider.getAssetMetadata?.(providerAsset.providerAssetId) ?? Promise.resolve({}),
           media.resourceType === 'image' && !isE2ETestMode()
             ? Promise.resolve(provider.buildAnalysisImageUrl?.(providerAsset) ?? '')
             : Promise.resolve(''),
         ]);
+        const metadata = captureLocation
+          ? { ...providerMetadata, GPSLatitude: captureLocation.latitude, GPSLongitude: captureLocation.longitude }
+          : providerMetadata;
         await worker.enrich({
           mediaAssetId: media._id,
           providerAsset,

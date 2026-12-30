@@ -16,6 +16,7 @@ import {
   ProviderUploadResult,
   ProviderUploadResultSchema,
   ServerMediaUploadInput,
+  STRIP_METADATA_TRANSFORMATION,
   UploadAuthorization,
   UploadAuthorizationSchema,
   UploadIntent,
@@ -245,6 +246,7 @@ export class CloudinaryProvider implements MediaProvider {
       timestamp,
       unique_filename: true,
       use_filename: false,
+      ...(parsedIntent.resourceType === 'image' ? { transformation: STRIP_METADATA_TRANSFORMATION } : {}),
     };
 
     return UploadAuthorizationSchema.parse({
@@ -274,6 +276,7 @@ export class CloudinaryProvider implements MediaProvider {
       overwrite: false,
       tags: input.tags.join(','),
       timestamp,
+      transformation: STRIP_METADATA_TRANSFORMATION,
       unique_filename: true,
       use_filename: false,
     };

@@ -7,6 +7,7 @@ import {
   ProviderAssetPageSchema,
   ProviderAssetSchema,
   ProviderUploadResultSchema,
+  STRIP_METADATA_TRANSFORMATION,
   UploadAuthorizationSchema,
   UploadIntentSchema,
   VideoDeliveryInputSchema,
@@ -113,6 +114,7 @@ export class E2EMediaProvider implements MediaProvider {
         overwrite: false,
         unique_filename: true,
         use_filename: false,
+        ...(intent.resourceType === 'image' ? { transformation: STRIP_METADATA_TRANSFORMATION } : {}),
       },
     });
   }

@@ -43,6 +43,9 @@ export const UploadIntentSchema = z
 export type UploadIntent = z.input<typeof UploadIntentSchema>;
 export type ValidatedUploadIntent = z.output<typeof UploadIntentSchema>;
 
+/** Incoming transformation that drops Exif (including GPS), IPTC and XMP before Cloudinary stores an image. */
+export const STRIP_METADATA_TRANSFORMATION = 'fl_force_strip';
+
 export const UploadAuthorizationSchema = z
   .object({
     provider: z.literal('cloudinary'),
@@ -59,6 +62,7 @@ export const UploadAuthorizationSchema = z
         overwrite: z.literal(false),
         unique_filename: z.literal(true),
         use_filename: z.literal(false),
+        transformation: z.literal(STRIP_METADATA_TRANSFORMATION).optional(),
       })
       .strict(),
   })

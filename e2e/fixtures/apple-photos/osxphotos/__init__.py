@@ -27,6 +27,7 @@ class _Photo:
         self.ismissing = False
         self.description = data.get("description")
         self.keywords = data.get("keywords", [])
+        self.location = tuple(data.get("location", (None, None)))
         stamp = datetime.datetime.fromisoformat(data["editedAt"]) if self.hasadjustments else None
         self.adjustments = SimpleNamespace(timestamp=stamp) if stamp else None
         self.date_modified = stamp
