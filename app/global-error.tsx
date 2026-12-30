@@ -12,7 +12,10 @@ export default function GlobalErrorBoundary({ error, reset }: { error: Error & {
   return (
     <html lang="en">
       <body>
-        <ErrorFallback reset={reset} />
+        <ErrorFallback reset={() => {
+          reset();
+          window.location.reload();
+        }} />
       </body>
     </html>
   );
