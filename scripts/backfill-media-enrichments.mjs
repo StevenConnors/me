@@ -306,7 +306,7 @@ try {
     { 'enrichment.schemaVersion': { $ne: 1 } },
   ] };
   const cursor = assets.aggregate([
-    { $match: { status: 'ready' } },
+    { $match: { status: 'ready', ...(onlyMediaId ? { _id: onlyMediaId } : {}) } },
     { $lookup: { from: 'media_enrichments', localField: '_id', foreignField: 'mediaAssetId', as: 'enrichment' } },
     { $unwind: { path: '$enrichment', preserveNullAndEmptyArrays: true } },
     { $match: needsEnrichment },
@@ -319,11 +319,11 @@ try {
   for await (const asset of cursor) {
     scanned += 1;
     const now = new Date();
-    let countryCode;
+    // Uploads strip GPS from Cloudinary, so keep the country finalization derived from the photo itself.
+    let countryCode = asset.enrichment?.countryCode;
     try {
       const metadata = await getMetadata(asset.providerAssetId);
-      // Uploads strip GPS from Cloudinary, so keep the country finalization derived from the photo itself.
-      countryCode = getCountry(metadata) ?? asset.enrichment?.countryCode;
+      countryCode = getCountry(metadata) ?? countryCode;
       let vision = null;
       if (asset.resourceType === 'image' && openAiKey) {
         const publicId = String(asset.providerPublicId).split('/').map(encodeURIComponent).join('/');

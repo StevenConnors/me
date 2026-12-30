@@ -53,13 +53,16 @@ export async function POST(request: NextRequest) {
         const worker = enrichment ?? await MediaEnrichmentService.connect();
         if (await worker.isCurrent(media._id)) return;
         const [providerMetadata, imageUrl] = await Promise.all([
-          provider.getAssetMetadata?.(providerAsset.providerAssetId) ?? Promise.resolve({}),
+          // Uploads strip GPS from Cloudinary, so the supplied location is the only source and needs no lookup.
+          captureLocation
+            ? Promise.resolve({})
+            : provider.getAssetMetadata?.(providerAsset.providerAssetId) ?? Promise.resolve({}),
           media.resourceType === 'image' && !isE2ETestMode()
             ? Promise.resolve(provider.buildAnalysisImageUrl?.(providerAsset) ?? '')
             : Promise.resolve(''),
         ]);
         const metadata = captureLocation
-          ? { ...providerMetadata, GPSLatitude: captureLocation.latitude, GPSLongitude: captureLocation.longitude }
+          ? { GPSLatitude: captureLocation.latitude, GPSLongitude: captureLocation.longitude }
           : providerMetadata;
         await worker.enrich({
           mediaAssetId: media._id,
