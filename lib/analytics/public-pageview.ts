@@ -4,6 +4,7 @@ const PARSE_BASE = 'https://analytics.invalid';
 const SHARE_LINK_PATHS = [
   { prefix: '/trips/', placeholder: '/trips/[tripId]' },
   { prefix: '/bets/', placeholder: '/bets/[groupId]' },
+  { prefix: '/poker/schedule/', placeholder: '/poker/schedule/[id]' },
 ];
 
 /**

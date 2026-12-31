@@ -29,6 +29,12 @@ describe('allowPublicProductionPageview', () => {
     expect(allowPublicProductionPageview(event('https://yujitanaka.com/betsy'))).toEqual(event('https://yujitanaka.com/betsy'));
   });
 
+  it('hides poker schedule ids, which grant edit access', () => {
+    expect(allowPublicProductionPageview(event('https://yujitanaka.com/poker/schedule/abc12345?created=1'))).toEqual(event('https://yujitanaka.com/poker/schedule/[id]'));
+    expect(allowPublicProductionPageview(event('/poker/schedule/abc12345'))).toEqual(event('/poker/schedule/[id]'));
+    expect(allowPublicProductionPageview(event('https://yujitanaka.com/poker/schedule'))).toEqual(event('https://yujitanaka.com/poker/schedule'));
+  });
+
   it('keeps events whose URL cannot be parsed', () => {
     expect(allowPublicProductionPageview(event('http://['))).toEqual(event('http://['));
   });
