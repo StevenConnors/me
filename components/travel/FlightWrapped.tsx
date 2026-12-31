@@ -238,7 +238,9 @@ export function FlightWrapped({
 
   const cadenceData = cadenceMode === 'month' ? wrapped.byMonth : wrapped.byWeekday;
   const maxCadenceCount = Math.max(1, ...cadenceData.map((d) => d.count));
-  const cadenceMidpoint = Math.ceil(maxCadenceCount / 2);
+  const cadenceMidpoint = Math.round(maxCadenceCount / 2);
+  const hasCadenceMidpoint = maxCadenceCount > 1 && cadenceMidpoint > 0 && cadenceMidpoint < maxCadenceCount;
+  const cadenceMidpointTop = ((maxCadenceCount - cadenceMidpoint) / maxCadenceCount) * 100;
 
   const rankedAirlines = airlineMetric === 'flights' ? wrapped.topAirlinesByFlights : wrapped.topAirlinesByDistance;
   const maxAirlineValue = Math.max(
@@ -313,7 +315,7 @@ export function FlightWrapped({
           <div className={styles.chartPlot}>
             <div className={styles.chartScale} aria-hidden="true">
               <span>{maxCadenceCount}</span>
-              <span>{cadenceMidpoint}</span>
+              {hasCadenceMidpoint ? <span>{cadenceMidpoint}</span> : null}
               <span>0</span>
             </div>
             <div
@@ -324,7 +326,9 @@ export function FlightWrapped({
             >
               <div className={styles.chartGridlines} aria-hidden="true">
                 <span />
-                <span />
+                {hasCadenceMidpoint ? (
+                  <span className={styles.chartGridlineMidpoint} style={{ top: `${cadenceMidpointTop}%` }} />
+                ) : null}
                 <span />
               </div>
               {cadenceData.map((bucket) => {

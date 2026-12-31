@@ -232,6 +232,12 @@
   background: #dedee2;
 }
 
+.chartGridlineMidpoint {
+  position: absolute;
+  right: 0;
+  left: 0;
+}
+
 .barCol {
   position: relative;
   z-index: 1;
