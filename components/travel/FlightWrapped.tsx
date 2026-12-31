@@ -458,24 +458,31 @@ export function FlightWrapped({
 
             {wrapped.mainAirport.topDestinations.length > 0 ? (
               <div className={styles.hubDestinations}>
-                {wrapped.mainAirport.topDestinations.map((dest) => (
-                  <button
-                    key={dest.iata}
-                    type="button"
-                    className={styles.hubDestButton}
-                    onClick={
-                      onSelectRoute
-                        ? () => onSelectRoute(wrapped.mainAirport!.airport.iata, dest.iata)
-                        : undefined
-                    }
-                  >
-                    <span className={styles.hubDestCount}>
-                      {dest.count} {dest.count === 1 ? 'flight' : 'flights'}
-                    </span>
-                    <strong className={styles.hubDestIata}>{dest.iata}</strong>
-                    <span className={styles.hubDestCity}>{dest.city}</span>
-                  </button>
-                ))}
+                {wrapped.mainAirport.topDestinations.map((dest) => {
+                  const content = (
+                    <>
+                      <span className={styles.hubDestCount}>
+                        {dest.count} {dest.count === 1 ? 'flight' : 'flights'}
+                      </span>
+                      <strong className={styles.hubDestIata}>{dest.iata}</strong>
+                      <span className={styles.hubDestCity}>{dest.city}</span>
+                    </>
+                  );
+                  return onSelectRoute ? (
+                    <button
+                      key={dest.iata}
+                      type="button"
+                      className={styles.hubDestButton}
+                      onClick={() => onSelectRoute(wrapped.mainAirport!.airport.iata, dest.iata)}
+                    >
+                      {content}
+                    </button>
+                  ) : (
+                    <div key={dest.iata} className={styles.hubDestCard}>
+                      {content}
+                    </div>
+                  );
+                })}
               </div>
             ) : null}
           </article>
@@ -560,20 +567,29 @@ export function FlightWrapped({
           <ol className={styles.rankList}>
             {wrapped.topAirports.map((airport) => {
               const pct = Math.max(8, Math.round((airport.flights / maxAirportFlights) * 100));
+              const content = (
+                <>
+                  <span className={styles.rankCode}>{airport.iata}</span>
+                  <span className={styles.rankName}>{airport.city}</span>
+                  <div className={styles.rankBarTrack}>
+                    <div className={styles.rankBarFill} style={{ width: `${pct}%` }} />
+                  </div>
+                  <span className={styles.rankValue}>{NUMBER_FORMAT.format(airport.flights)}</span>
+                </>
+              );
               return (
                 <li key={airport.iata}>
-                  <button
-                    type="button"
-                    className={styles.rankRowButton}
-                    onClick={onSelectAirport ? () => onSelectAirport(airport.iata) : undefined}
-                  >
-                    <span className={styles.rankCode}>{airport.iata}</span>
-                    <span className={styles.rankName}>{airport.city}</span>
-                    <div className={styles.rankBarTrack}>
-                      <div className={styles.rankBarFill} style={{ width: `${pct}%` }} />
-                    </div>
-                    <span className={styles.rankValue}>{NUMBER_FORMAT.format(airport.flights)}</span>
-                  </button>
+                  {onSelectAirport ? (
+                    <button
+                      type="button"
+                      className={styles.rankRowButton}
+                      onClick={() => onSelectAirport(airport.iata)}
+                    >
+                      {content}
+                    </button>
+                  ) : (
+                    <div className={styles.rankRow}>{content}</div>
+                  )}
                 </li>
               );
             })}
