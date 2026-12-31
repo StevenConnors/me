@@ -133,13 +133,27 @@ function MainAirportCompassSvg({
         const isRight = dest.bearingDeg > 15 && dest.bearingDeg < 165;
         const isLeft = dest.bearingDeg > 195 && dest.bearingDeg < 345;
         const textAnchor = isRight ? 'start' : isLeft ? 'end' : 'middle';
+        const wedgeLabel = `${compass.airport.iata} ↔ ${dest.iata} (${dest.city}): ${dest.count} ${dest.count === 1 ? 'flight' : 'flights'}, ${NUMBER_FORMAT.format(dest.distanceKm)} km`;
         return (
           <g
             key={dest.iata}
+            aria-label={onSelectRoute ? `Filter flights on ${wedgeLabel}` : undefined}
             className={onSelectRoute ? styles.compassWedgeInteractive : undefined}
+            role={onSelectRoute ? 'button' : undefined}
+            tabIndex={onSelectRoute ? 0 : undefined}
             onClick={onSelectRoute ? () => onSelectRoute(compass.airport.iata, dest.iata) : undefined}
+            onKeyDown={
+              onSelectRoute
+                ? (event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      onSelectRoute(compass.airport.iata, dest.iata);
+                    }
+                  }
+                : undefined
+            }
           >
-            <title>{`${compass.airport.iata} ↔ ${dest.iata} (${dest.city}): ${dest.count} ${dest.count === 1 ? 'flight' : 'flights'}, ${NUMBER_FORMAT.format(dest.distanceKm)} km`}</title>
+            <title>{wedgeLabel}</title>
             <path
               className={styles.compassWedge}
               d={wedgePath(cx, cy, 17, outerR, dest.bearingDeg, halfAngle)}

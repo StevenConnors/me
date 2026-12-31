@@ -367,8 +367,13 @@
   cursor: pointer;
 }
 
-.compassWedgeInteractive:hover .compassWedge {
+.compassWedgeInteractive:hover .compassWedge,
+.compassWedgeInteractive:focus-visible .compassWedge {
   fill: #7c2e20;
+}
+
+.compassWedgeInteractive:focus-visible {
+  outline: none;
 }
 
 .compassDestLabel {
