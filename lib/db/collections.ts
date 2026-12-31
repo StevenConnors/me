@@ -22,6 +22,7 @@ export const COLLECTION_NAMES = {
   betGroups: 'bet_groups',
   bets: 'bets',
   crapsRooms: 'craps_rooms',
+  pokerSchedules: 'poker_schedules',
   artPhotos: 'art_photos',
   artists: 'artists',
   artworks: 'artworks',

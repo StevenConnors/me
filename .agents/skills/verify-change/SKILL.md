@@ -38,6 +38,7 @@ Start the disposable DB once: `npm run e2e:db:up`. Run the narrowest specs first
 | `app/glass/**`, `lib/glass/**` | `e2e/glass-collection.spec.ts` |
 | `app/arts/**`, `app/admin/(protected)/arts/**`, `app/api/admin/arts/**`, `components/arts/**`, `lib/arts/**` | `e2e/arts.spec.ts`, `e2e/arts-uploader.spec.ts`, `e2e/arts-inbox.spec.ts` |
 | `app/stories/**`, `content/stories/**`, `components/Story.tsx`, `components/Step.tsx` | `e2e/legacy-story.spec.ts`, `e2e/authoring-flow.spec.ts`, `e2e/journey-public-url.spec.ts` |
+| `app/poker/schedule/**`, `app/api/poker/schedule/**`, `lib/poker-schedule/**` | `e2e/poker-schedule.spec.ts` |
 | collections / suggestions | `e2e/collection*.spec.ts`, `e2e/media-enrichment*.spec.ts` |
 | auth, `middleware`, `next.config.js`, `package.json`, shared layout | full suite |
 

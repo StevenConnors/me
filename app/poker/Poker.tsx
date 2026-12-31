@@ -131,7 +131,7 @@ function Lobby({ room, enter }: { room: TableView | null; enter: (entry: Entry) 
         {(room ? room.tournament : tournament) && !closed && <small>Seats lock on the first deal. Last player standing wins.</small>}
         <small>{(room ? room.tournament : tournament) ? '1/2 → 2/3 → 2/4 → 3/5' : 'Play chips · 1 / 2 blinds'} · {(room?.buyIn ?? buyIn) * 2} chips per seat</small>
       </form>
-      {room && <a href="/poker">Start a new table</a>}
+      {room ? <a href="/poker">Start a new table</a> : <a href="/poker/schedule">Schedule a game</a>}
     </div>
   );
 }
