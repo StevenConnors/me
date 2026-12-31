@@ -1,6 +1,8 @@
 .wrapped {
   padding: 28px 0 30px;
-  border-bottom: 1px solid #c9c6be;
+  border-bottom: 1px solid #e7e7e9;
+  color: #111;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
 }
 
 .sectionHeader {
@@ -14,14 +16,15 @@
 
 .sectionHeader h2 {
   margin: 0;
-  font: 400 32px/1 Georgia, 'Times New Roman', serif;
+  color: #111;
+  font: 700 32px/1.1 -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
   letter-spacing: -.035em;
-  color: #161510;
 }
 
 .sectionScope {
-  color: #77736b;
-  font: 12px/1.3 Arial, Helvetica, sans-serif;
+  color: #8e8e93;
+  font-size: 13px;
+  line-height: 1.3;
 }
 
 .grid {
@@ -33,12 +36,13 @@
 .card {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  padding: 22px 22px 20px;
-  background: #f5f2ea;
-  border: 1px solid #dedbd4;
-  border-radius: 4px;
+  gap: 20px;
   min-width: 0;
+  padding: 28px;
+  border: 1px solid #f0f0f2;
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 8px 26px rgb(0 0 0 / 5%);
 }
 
 .cardTop {
@@ -48,160 +52,222 @@
   gap: 16px;
 }
 
+.cardHeading {
+  min-width: 0;
+  flex: 1;
+}
+
+.appBadge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: #000;
+}
+
+.appBadge svg {
+  width: 28px;
+  height: 28px;
+  fill: #fff;
+}
+
 .cardKicker {
-  margin: 0 0 6px;
-  color: #615f58;
-  font: 11px/1.2 Arial, Helvetica, sans-serif;
-  letter-spacing: .1em;
-  text-transform: uppercase;
+  margin: 0 0 8px;
+  color: #111;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -.025em;
 }
 
 .cardHero {
   margin: 0;
-  color: #161510;
-  font: 400 38px/.98 Georgia, 'Times New Roman', serif;
-  letter-spacing: -.04em;
+  color: #050505;
+  font-size: 64px;
+  font-weight: 800;
+  line-height: .98;
+  letter-spacing: -.055em;
   font-variant-numeric: tabular-nums;
 }
 
 .cardUnit {
-  color: #77736b;
-  font: 400 18px/1 Georgia, 'Times New Roman', serif;
-  letter-spacing: -.01em;
+  color: #8e8e93;
+  font-size: 40px;
+  font-weight: 400;
+  letter-spacing: -.035em;
 }
 
 .cardSub {
-  margin: 6px 0 0;
-  color: #615f58;
-  font: 12px/1.4 Arial, Helvetica, sans-serif;
+  margin: 8px 0 0;
+  color: #8e8e93;
+  font-size: 16px;
+  line-height: 1.4;
 }
 
 .yoyDelta {
-  margin: 5px 0 0;
-  color: #9b493b;
-  font: 600 11px/1.3 Arial, Helvetica, sans-serif;
-  letter-spacing: .04em;
-  text-transform: uppercase;
+  margin: 8px 0 0;
+  color: #6b2bd9;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
 }
 
 .splitStats {
   display: grid;
-  gap: 6px;
-  margin: 0;
+  gap: 4px;
+  margin: -6px 0 0;
   padding: 0;
-  text-align: right;
-  flex-shrink: 0;
 }
 
 .splitStats div {
   display: flex;
   align-items: baseline;
-  justify-content: flex-end;
   gap: 8px;
 }
 
 .splitStats dt {
-  color: #77736b;
-  font: 12px/1.2 Arial, Helvetica, sans-serif;
+  order: 1;
+  color: #8e8e93;
+  font-size: 20px;
+  line-height: 1.3;
 }
 
 .splitStats dd {
+  order: 0;
   margin: 0;
-  color: #161510;
-  font: 600 14px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #111;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
   font-variant-numeric: tabular-nums;
 }
 
 .toggleRow {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 16px;
 }
 
 .toggleLabel {
-  color: #615f58;
-  font: 11px/1.2 Arial, Helvetica, sans-serif;
-  letter-spacing: .08em;
+  color: #111;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: .04em;
   text-transform: uppercase;
 }
 
 .segmented {
   display: inline-flex;
-  padding: 2px;
-  border: 1px solid #d2cec4;
-  border-radius: 4px;
-  background: #fbf9f4;
+  align-items: center;
+  gap: 4px;
   flex-shrink: 0;
 }
 
 .segButton {
   border: 0;
-  border-radius: 3px;
-  padding: 5px 10px;
+  border-radius: 999px;
+  padding: 10px 16px;
   background: transparent;
-  color: #615f58;
-  font: 12px/1 Arial, Helvetica, sans-serif;
+  color: #8e8e93;
+  font: 500 15px/1.2 -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
   cursor: pointer;
 }
 
 .segButton[aria-pressed='true'] {
-  background: #9b493b;
-  color: #fbf9f4;
+  background: #efeff4;
+  color: #111;
 }
 
 .segButton:focus-visible {
-  outline: 2px solid #9b493b;
-  outline-offset: 1px;
+  outline: 2px solid #6b2bd9;
+  outline-offset: 2px;
+}
+
+.chartPlot {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+}
+
+.chartScale {
+  display: flex;
+  height: 152px;
+  flex-direction: column;
+  justify-content: space-between;
+  color: #8e8e93;
+  font-size: 12px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 .barChart {
+  position: relative;
   display: grid;
+  height: 172px;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
   gap: 6px;
-  align-items: end;
-  padding-top: 8px;
-}
-
-.barCol {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
+  align-items: stretch;
   min-width: 0;
 }
 
-.barValue {
-  min-height: 14px;
-  color: #615f58;
-  font: 10px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-variant-numeric: tabular-nums;
+.chartGridlines {
+  position: absolute;
+  z-index: 0;
+  inset: 0 0 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.chartGridlines span {
+  height: 1px;
+  background: #dedee2;
+}
+
+.barCol {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
 }
 
 .barTrack {
   display: flex;
-  align-items: flex-end;
   width: 100%;
-  height: 104px;
-  border-bottom: 1px solid #d2cec4;
+  height: 152px;
+  flex: 0 0 152px;
+  align-items: flex-end;
 }
 
 .barFill {
   width: 100%;
-  border-radius: 2px 2px 0 0;
-  background: #a94f3e;
+  border-radius: 6px 6px 0 0;
+  background: #6b2bd9;
   transition: height 160ms ease;
 }
 
 .barLabel {
-  color: #615f58;
-  font: 10px/1.2 Arial, Helvetica, sans-serif;
+  color: #333;
+  font-size: 12px;
+  line-height: 14px;
+  white-space: nowrap;
 }
 
 .cosmicList {
   display: grid;
-  gap: 8px;
+  gap: 10px;
 }
 
 .cosmicRow {
@@ -211,49 +277,51 @@
 .cosmicBar {
   position: relative;
   display: flex;
+  height: 42px;
   align-items: center;
-  height: 30px;
-  padding: 0 12px;
-  border-radius: 3px;
-  background: #ebe6da;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: #efeff4;
   overflow: hidden;
 }
 
 .cosmicFill {
   position: absolute;
   inset: 0 auto 0 0;
-  background: rgba(169, 79, 62, .22);
-  border-right: 2px solid #9b493b;
+  border-radius: inherit;
+  background: #6b2bd9;
 }
 
 .cosmicText {
   position: relative;
   z-index: 1;
-  color: #26251f;
-  font: 12px/1.2 Arial, Helvetica, sans-serif;
+  color: #111;
+  font-size: 14px;
+  line-height: 1.2;
 }
 
 .cosmicText strong {
-  color: #161510;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: inherit;
+  font-weight: 700;
 }
 
 .extremesSection {
   display: grid;
-  gap: 10px;
-  padding-top: 14px;
-  border-top: 1px solid #dedbd4;
+  gap: 12px;
+  padding-top: 18px;
+  border-top: 1px solid #e2e2e5;
 }
 
 .ratioLine {
   margin: 0;
-  color: #4a4840;
-  font: 13px/1.4 Georgia, 'Times New Roman', serif;
+  color: #111;
+  font-size: 16px;
+  line-height: 1.4;
 }
 
 .ratioLine strong {
-  color: #9b493b;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #6b2bd9;
+  font-weight: 700;
 }
 
 .extremeRow {
@@ -265,54 +333,59 @@
 
 .extremeMeta {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
   min-width: 0;
+  flex-direction: column;
+  gap: 3px;
 }
 
 .extremeLabel {
-  color: #77736b;
-  font: 10px/1.2 Arial, Helvetica, sans-serif;
-  letter-spacing: .08em;
-  text-transform: uppercase;
+  color: #8e8e93;
+  font-size: 12px;
+  line-height: 1.2;
 }
 
 .extremeRoute {
-  color: #161510;
-  font: 14px/1.3 Georgia, 'Times New Roman', serif;
+  color: #111;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
 }
 
 .extremeSub {
-  color: #77736b;
-  font: 11px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #8e8e93;
+  font-size: 12px;
+  line-height: 1.3;
 }
 
 .extremeMetric {
   flex-shrink: 0;
-  color: #161510;
-  font: 600 14px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #111;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
   font-variant-numeric: tabular-nums;
 }
 
 .timeGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 20px;
+  gap: 16px 20px;
   margin: 0;
   padding: 0;
 }
 
 .timeGrid dt {
-  color: #77736b;
-  font: 11px/1.2 Arial, Helvetica, sans-serif;
-  letter-spacing: .06em;
-  text-transform: uppercase;
+  color: #8e8e93;
+  font-size: 14px;
+  line-height: 1.2;
 }
 
 .timeGrid dd {
-  margin: 4px 0 0;
-  color: #161510;
-  font: 400 24px/1.1 Georgia, 'Times New Roman', serif;
+  margin: 5px 0 0;
+  color: #111;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
 
@@ -328,37 +401,37 @@
 }
 
 .compassOuterRing {
-  fill: #fbf9f4;
-  stroke: #c9c6be;
+  fill: #fff;
+  stroke: #d9d9de;
   stroke-width: 1;
 }
 
 .compassRing {
   fill: none;
-  stroke: #dedbd4;
+  stroke: #dedee2;
   stroke-width: .75;
   stroke-dasharray: 2 2;
 }
 
 .compassRingLabel {
-  fill: #8d8981;
-  font: 7.5px/1 Arial, Helvetica, sans-serif;
+  fill: #8e8e93;
+  font: 7.5px/1 -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
   text-anchor: middle;
 }
 
 .compassTick {
-  stroke: #b5b0a5;
+  stroke: #c7c7cc;
   stroke-width: .75;
 }
 
 .compassCardinal {
-  fill: #615f58;
-  font: 600 9px/1 Arial, Helvetica, sans-serif;
+  fill: #555;
+  font: 600 9px/1 -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
 }
 
 .compassWedge {
-  fill: rgba(169, 79, 62, .72);
-  stroke: #fbf9f4;
+  fill: #6b2bd9;
+  stroke: #fff;
   stroke-width: .6;
   transition: fill 120ms ease;
 }
@@ -369,7 +442,7 @@
 
 .compassWedgeInteractive:hover .compassWedge,
 .compassWedgeInteractive:focus-visible .compassWedge {
-  fill: #7c2e20;
+  fill: #4e1ca9;
 }
 
 .compassWedgeInteractive:focus-visible {
@@ -377,39 +450,40 @@
 }
 
 .compassDestLabel {
-  fill: #26251f;
-  font: 600 8px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  fill: #111;
+  font: 600 8px/1 -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
 }
 
 .compassHub {
-  fill: #9b493b;
-  stroke: #fbf9f4;
+  fill: #000;
+  stroke: #fff;
   stroke-width: 1.5;
 }
 
 .compassHubLabel {
-  fill: #fbf9f4;
-  font: 600 9px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  fill: #fff;
+  font: 700 9px/1 -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
 }
 
 .hubDestinations {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
-  padding-top: 12px;
-  border-top: 1px solid #dedbd4;
+  padding-top: 14px;
+  border-top: 1px solid #e2e2e5;
 }
 
 .hubDestButton,
 .hubDestCard {
   display: flex;
+  min-width: 0;
   flex-direction: column;
   align-items: flex-start;
-  gap: 2px;
-  padding: 8px 10px;
-  border: 1px solid #dedbd4;
-  border-radius: 3px;
-  background: #fbf9f4;
+  gap: 3px;
+  padding: 10px;
+  border: 1px solid #e7e7eb;
+  border-radius: 12px;
+  background: #fff;
   text-align: left;
 }
 
@@ -418,38 +492,45 @@
 }
 
 .hubDestButton:hover {
-  border-color: #9b493b;
+  border-color: #6b2bd9;
 }
 
 .hubDestButton:focus-visible {
-  outline: 2px solid #9b493b;
+  outline: 2px solid #6b2bd9;
   outline-offset: 2px;
 }
 
 .hubDestCount {
-  color: #77736b;
-  font: 10px/1.2 Arial, Helvetica, sans-serif;
-  text-transform: uppercase;
-  letter-spacing: .04em;
+  color: #8e8e93;
+  font-size: 11px;
+  line-height: 1.2;
 }
 
 .hubDestIata {
-  color: #161510;
-  font: 600 16px/1.15 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #111;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.15;
 }
 
 .hubDestCity {
-  color: #615f58;
-  font: 11px/1.25 Georgia, 'Times New Roman', serif;
+  max-width: 100%;
   overflow: hidden;
+  color: #8e8e93;
+  font-size: 12px;
+  line-height: 1.25;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 100%;
+}
+
+.rankToggle {
+  display: flex;
+  align-items: center;
 }
 
 .rankList {
   display: grid;
-  gap: 8px;
+  gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -458,61 +539,66 @@
 .rankRow,
 .rankRowButton {
   display: grid;
-  grid-template-columns: 36px minmax(72px, 1.15fr) minmax(60px, 1.3fr) auto;
+  grid-template-columns: 40px minmax(64px, .85fr) minmax(32px, 1.25fr) auto;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
   min-width: 0;
 }
 
 .rankRowButton {
-  padding: 4px 6px;
-  margin: -4px -6px;
+  margin: -3px -5px;
+  padding: 3px 5px;
   border: 0;
-  border-radius: 3px;
+  border-radius: 8px;
   background: transparent;
   text-align: left;
   cursor: pointer;
 }
 
 .rankRowButton:hover {
-  background: #ebe6da;
+  background: #f5f5f7;
 }
 
 .rankRowButton:focus-visible {
-  outline: 2px solid #9b493b;
-  outline-offset: 1px;
+  outline: 2px solid #6b2bd9;
+  outline-offset: 2px;
 }
 
 .rankCode {
-  color: #161510;
-  font: 600 13px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #111;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
 }
 
 .rankName {
-  color: #615f58;
-  font: 12px/1.25 Georgia, 'Times New Roman', serif;
   overflow: hidden;
+  color: #8e8e93;
+  font-size: 12px;
+  line-height: 1.25;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .rankBarTrack {
-  height: 10px;
-  border-radius: 2px;
-  background: #e6e1d5;
+  height: 28px;
+  border-radius: 6px;
+  background: transparent;
   overflow: hidden;
 }
 
 .rankBarFill {
   height: 100%;
-  border-radius: 2px;
-  background: #a94f3e;
+  border-radius: 6px;
+  background: #6b2bd9;
 }
 
 .rankValue {
-  color: #26251f;
-  font: 600 12px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #8e8e93;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
   font-variant-numeric: tabular-nums;
   text-align: right;
   white-space: nowrap;
@@ -525,18 +611,35 @@
 }
 
 @media (max-width: 480px) {
+  .sectionHeader h2 {
+    font-size: 28px;
+  }
+
   .card {
-    padding: 18px 16px;
+    gap: 18px;
+    padding: 20px;
   }
 
   .cardHero {
+    font-size: 52px;
+  }
+
+  .cardUnit {
     font-size: 32px;
   }
 
   .rankRow,
   .rankRowButton {
-    grid-template-columns: 32px minmax(56px, 1fr) minmax(44px, 1fr) auto;
-    gap: 8px;
+    grid-template-columns: 34px minmax(48px, .8fr) minmax(32px, 1fr) auto;
+    gap: 7px;
+  }
+
+  .rankName {
+    font-size: 11px;
+  }
+
+  .rankValue {
+    font-size: 12px;
   }
 }
 

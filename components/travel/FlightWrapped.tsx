@@ -31,6 +31,16 @@ function formatDelta(delta: number, unit: string, previousYear: string): string 
   return `${abs}${suffix} ${delta > 0 ? 'more' : 'fewer'} than ${previousYear}`;
 }
 
+function FlightWrappedBadge() {
+  return (
+    <span className={styles.appBadge} aria-hidden="true">
+      <svg viewBox="0 0 24 24" focusable="false">
+        <path d="M21.2 3.7c-1.2-1.2-3.1-.7-4.1.3l-5.2 5.2L5.5 6.7a1.2 1.2 0 0 0-1.6.5 1.2 1.2 0 0 0 .4 1.6l5.1 3.5-4.2 4.2-2.4-.8a1.1 1.1 0 0 0-1.3.5 1.1 1.1 0 0 0 .3 1.4l3 2 2 3a1.1 1.1 0 0 0 1.4.3 1.1 1.1 0 0 0 .5-1.3l-.8-2.4 4.2-4.2 3.5 5.1a1.2 1.2 0 0 0 1.6.4 1.2 1.2 0 0 0 .5-1.6l-2.5-6.4 5.2-5.2c1-1 1.5-2.9.3-4.1Z" />
+      </svg>
+    </span>
+  );
+}
+
 function distanceToCompassRadius(distanceKm: number): number {
   const minR = 26;
   const maxR = 88;
@@ -228,6 +238,7 @@ export function FlightWrapped({
 
   const cadenceData = cadenceMode === 'month' ? wrapped.byMonth : wrapped.byWeekday;
   const maxCadenceCount = Math.max(1, ...cadenceData.map((d) => d.count));
+  const cadenceMidpoint = Math.ceil(maxCadenceCount / 2);
 
   const rankedAirlines = airlineMetric === 'flights' ? wrapped.topAirlinesByFlights : wrapped.topAirlinesByDistance;
   const maxAirlineValue = Math.max(
@@ -251,7 +262,7 @@ export function FlightWrapped({
         {/* 1. Flights breakdown + Monthly / Weekday cadence */}
         <article className={styles.card} data-wrapped-card="cadence">
           <div className={styles.cardTop}>
-            <div>
+            <div className={styles.cardHeading}>
               <p className={styles.cardKicker}>Flights</p>
               <p className={styles.cardHero}>{NUMBER_FORMAT.format(wrapped.totalFlights)}</p>
               {wrapped.yoyDelta ? (
@@ -260,21 +271,22 @@ export function FlightWrapped({
                 </p>
               ) : null}
             </div>
-            <dl className={styles.splitStats}>
-              <div>
-                <dt>Domestic</dt>
-                <dd data-wrapped-stat="domestic">{NUMBER_FORMAT.format(wrapped.domesticFlights)}</dd>
-              </div>
-              <div>
-                <dt>International</dt>
-                <dd data-wrapped-stat="international">{NUMBER_FORMAT.format(wrapped.internationalFlights)}</dd>
-              </div>
-              <div>
-                <dt>Long haul</dt>
-                <dd data-wrapped-stat="long-haul">{NUMBER_FORMAT.format(wrapped.longHaulFlights)}</dd>
-              </div>
-            </dl>
+            <FlightWrappedBadge />
           </div>
+          <dl className={styles.splitStats}>
+            <div>
+              <dt>Domestic</dt>
+              <dd data-wrapped-stat="domestic">{NUMBER_FORMAT.format(wrapped.domesticFlights)}</dd>
+            </div>
+            <div>
+              <dt>International</dt>
+              <dd data-wrapped-stat="international">{NUMBER_FORMAT.format(wrapped.internationalFlights)}</dd>
+            </div>
+            <div>
+              <dt>Long haul</dt>
+              <dd data-wrapped-stat="long-haul">{NUMBER_FORMAT.format(wrapped.longHaulFlights)}</dd>
+            </div>
+          </dl>
 
           <div className={styles.toggleRow}>
             <span className={styles.toggleLabel}>Flights per</span>
@@ -298,35 +310,51 @@ export function FlightWrapped({
             </div>
           </div>
 
-          <div
-            className={styles.barChart}
-            data-cadence-mode={cadenceMode}
-            role="list"
-            aria-label={`Flights per ${cadenceMode}`}
-          >
-            {cadenceData.map((bucket) => {
-              const pct = bucket.count > 0 ? Math.max(6, Math.round((bucket.count / maxCadenceCount) * 100)) : 0;
-              return (
-                <div key={bucket.label} className={styles.barCol} role="listitem">
-                  <span className={styles.barValue}>{bucket.count > 0 ? bucket.count : ''}</span>
-                  <div className={styles.barTrack}>
-                    <div
-                      className={styles.barFill}
-                      style={{ height: `${pct}%` }}
-                      title={`${bucket.label}: ${bucket.count}`}
-                    />
+          <div className={styles.chartPlot}>
+            <div className={styles.chartScale} aria-hidden="true">
+              <span>{maxCadenceCount}</span>
+              <span>{cadenceMidpoint}</span>
+              <span>0</span>
+            </div>
+            <div
+              className={styles.barChart}
+              data-cadence-mode={cadenceMode}
+              role="list"
+              aria-label={`Flights per ${cadenceMode}`}
+            >
+              <div className={styles.chartGridlines} aria-hidden="true">
+                <span />
+                <span />
+                <span />
+              </div>
+              {cadenceData.map((bucket) => {
+                const pct = bucket.count > 0 ? Math.max(6, Math.round((bucket.count / maxCadenceCount) * 100)) : 0;
+                return (
+                  <div
+                    key={bucket.label}
+                    className={styles.barCol}
+                    role="listitem"
+                    aria-label={`${bucket.label}: ${bucket.count} ${bucket.count === 1 ? 'flight' : 'flights'}`}
+                  >
+                    <div className={styles.barTrack}>
+                      <div
+                        className={styles.barFill}
+                        style={{ height: `${pct}%` }}
+                        title={`${bucket.label}: ${bucket.count}`}
+                      />
+                    </div>
+                    <span className={styles.barLabel}>{bucket.label}</span>
                   </div>
-                  <span className={styles.barLabel}>{bucket.label}</span>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
         </article>
 
         {/* 2. Flight Distance + Cosmic scale + Longest vs Shortest */}
         <article className={styles.card} data-wrapped-card="distance">
           <div className={styles.cardTop}>
-            <div>
+            <div className={styles.cardHeading}>
               <p className={styles.cardKicker}>Flight Distance</p>
               <p className={styles.cardHero}>
                 {NUMBER_FORMAT.format(wrapped.totalDistanceKm)}
@@ -341,6 +369,7 @@ export function FlightWrapped({
                 </p>
               ) : null}
             </div>
+            <FlightWrappedBadge />
           </div>
 
           <div className={styles.cosmicList}>
@@ -401,7 +430,7 @@ export function FlightWrapped({
         {/* 3. Flight Time */}
         <article className={styles.card} data-wrapped-card="time">
           <div className={styles.cardTop}>
-            <div>
+            <div className={styles.cardHeading}>
               <p className={styles.cardKicker}>Flight Time</p>
               <p className={styles.cardHero}>{formatDuration(wrapped.totalDurationMinutes)}</p>
               <p className={styles.cardSub}>
@@ -411,6 +440,7 @@ export function FlightWrapped({
                   : ''}
               </p>
             </div>
+            <FlightWrappedBadge />
           </div>
 
           <dl className={styles.timeGrid}>
@@ -452,7 +482,7 @@ export function FlightWrapped({
         {wrapped.mainAirport ? (
           <article className={styles.card} data-wrapped-card="compass">
             <div className={styles.cardTop}>
-              <div>
+              <div className={styles.cardHeading}>
                 <p className={styles.cardKicker}>Your Main Airport</p>
                 <p className={styles.cardHero} data-main-airport={wrapped.mainAirport.airport.iata}>
                   {wrapped.mainAirport.airport.iata}
@@ -461,6 +491,7 @@ export function FlightWrapped({
                   {wrapped.mainAirport.airport.city} · {NUMBER_FORMAT.format(wrapped.mainAirport.totalFlights)} flights started or ended here
                 </p>
               </div>
+              <FlightWrappedBadge />
             </div>
 
             <div className={styles.compassWrap}>
@@ -505,7 +536,7 @@ export function FlightWrapped({
         {/* 5. Top Airlines */}
         <article className={styles.card} data-wrapped-card="airlines">
           <div className={styles.cardTop}>
-            <div>
+            <div className={styles.cardHeading}>
               <p className={styles.cardKicker}>Top Airlines</p>
               <p className={styles.cardHero}>
                 {NUMBER_FORMAT.format(wrapped.uniqueAirlines)}
@@ -517,6 +548,9 @@ export function FlightWrapped({
                 </p>
               ) : null}
             </div>
+            <FlightWrappedBadge />
+          </div>
+          <div className={styles.rankToggle}>
             <div className={styles.segmented} role="group" aria-label="Rank airlines by">
               <button
                 type="button"
@@ -564,7 +598,7 @@ export function FlightWrapped({
         {/* 6. Top Visited Airports */}
         <article className={styles.card} data-wrapped-card="airports">
           <div className={styles.cardTop}>
-            <div>
+            <div className={styles.cardHeading}>
               <p className={styles.cardKicker}>Top Visited Airports</p>
               <p className={styles.cardHero}>
                 {NUMBER_FORMAT.format(wrapped.uniqueAirports)}
@@ -576,6 +610,7 @@ export function FlightWrapped({
                 </p>
               ) : null}
             </div>
+            <FlightWrappedBadge />
           </div>
 
           <ol className={styles.rankList}>
