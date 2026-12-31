@@ -1,0 +1,544 @@
+.scene {
+  min-height: 100dvh;
+  background: radial-gradient(ellipse 95% 75% at 50% 24%, #241d17 0%, #14110e 64%, #0d0b09 100%);
+  color: #f3ece1;
+  font: 500 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  color-scheme: dark;
+  padding: 28px 16px 56px;
+  --brass: #d4b072;
+  --gold-hi: #f2d08b;
+  --sage: #8be8b6;
+  --sage-bg: rgba(139, 232, 182, 0.14);
+  --muted: #bfb39f;
+  --edge: 1px solid rgba(214, 184, 132, 0.28);
+  --serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
+}
+
+.scene *,
+.scene *::before,
+.scene *::after {
+  box-sizing: border-box;
+}
+
+.container {
+  width: 100%;
+  max-width: 660px;
+  margin: 0 auto;
+  display: grid;
+  gap: 18px;
+}
+
+.topBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.topLink {
+  color: var(--brass);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.topLink:hover {
+  color: var(--gold-hi);
+  text-decoration: underline;
+}
+
+.header {
+  text-align: center;
+  display: grid;
+  gap: 8px;
+}
+
+.suits {
+  letter-spacing: 0.35em;
+  font-size: 13px;
+  color: var(--brass);
+  opacity: 0.85;
+}
+
+.title {
+  margin: 0;
+  font: 700 clamp(28px, 7vw, 42px)/1.05 var(--serif);
+  letter-spacing: 0.04em;
+  color: #f6efe4;
+}
+
+.titleAccent {
+  color: var(--brass);
+  font-style: italic;
+}
+
+.subtitle {
+  margin: 0 auto;
+  max-width: 48ch;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.panel {
+  background: linear-gradient(180deg, rgba(34, 28, 23, 0.96), rgba(20, 16, 13, 0.99));
+  border: 1px solid rgba(212, 176, 114, 0.34);
+  border-radius: 20px;
+  box-shadow: inset 0 1px rgba(255, 240, 214, 0.1), 0 18px 46px rgba(0, 0, 0, 0.55);
+  padding: clamp(16px, 4vw, 24px);
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.resultsPanel {
+  background: linear-gradient(180deg, rgba(32, 42, 34, 0.96), rgba(18, 22, 18, 0.99));
+  border: 1px solid rgba(139, 232, 182, 0.45);
+  border-radius: 20px;
+  box-shadow: inset 0 1px rgba(139, 232, 182, 0.15), 0 18px 46px rgba(0, 0, 0, 0.55);
+  padding: clamp(18px, 4vw, 26px);
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.resultsPanelPartial {
+  background: linear-gradient(180deg, rgba(42, 34, 23, 0.96), rgba(22, 18, 13, 0.99));
+  border: 1px solid rgba(242, 208, 139, 0.48);
+}
+
+.sectionHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sectionLabel {
+  margin: 0;
+  font: 700 13px/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--brass);
+}
+
+.resultsHeading {
+  margin: 0;
+  font: 700 clamp(20px, 5vw, 26px)/1.2 var(--serif);
+  color: #f6efe4;
+}
+
+.resultsSubtext {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.fieldGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 560px) {
+  .fieldGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  text-align: left;
+}
+
+.fieldLabel {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.input {
+  width: 100%;
+  min-width: 0;
+  border: var(--edge);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: rgba(243, 236, 225, 0.06);
+  color: #f3ece1;
+  font: 600 15px/1.2 inherit;
+}
+
+.input:focus-visible,
+.button:focus-visible,
+.goldButton:focus-visible,
+.dayButton:focus-visible,
+.chipButton:focus-visible {
+  outline: 2.5px solid var(--gold-hi);
+  outline-offset: 2px;
+}
+
+.button,
+.goldButton,
+.chipButton {
+  cursor: pointer;
+  touch-action: manipulation;
+  border-radius: 12px;
+  font: 700 14px/1.1 inherit;
+  transition: filter 0.15s, transform 0.15s;
+}
+
+.button {
+  border: var(--edge);
+  padding: 10px 14px;
+  background: linear-gradient(180deg, #2b241d, #1d1712);
+  color: #f3ece1;
+  box-shadow: inset 0 1px rgba(255, 240, 214, 0.1), 0 3px 8px rgba(0, 0, 0, 0.35);
+}
+
+.button:enabled:hover,
+.goldButton:enabled:hover,
+.chipButton:enabled:hover {
+  filter: brightness(1.12);
+}
+
+.button:enabled:active,
+.goldButton:enabled:active {
+  transform: translateY(1px);
+}
+
+.button:disabled,
+.goldButton:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.goldButton {
+  border: 1px solid #f6e0ae;
+  padding: 13px 18px;
+  background: linear-gradient(180deg, #e7c580, #be9147);
+  box-shadow: inset 0 1px #fbf0cf, 0 4px 16px rgba(212, 176, 114, 0.28);
+  color: #1d150c;
+  font-size: 16px;
+  letter-spacing: 0.02em;
+}
+
+.chipButton {
+  border: var(--edge);
+  padding: 6px 10px;
+  background: rgba(243, 236, 225, 0.06);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 999px;
+}
+
+.quickRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.quickActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.selectedCount {
+  font-size: 13px;
+  color: var(--sage);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.months {
+  display: grid;
+  gap: 16px;
+}
+
+.monthBlock {
+  display: grid;
+  gap: 8px;
+}
+
+.monthTitle {
+  margin: 0;
+  font: 700 14px/1.2 var(--serif);
+  color: #f3ece1;
+  text-align: left;
+}
+
+.calendarGrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.weekdayHeader {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding-bottom: 2px;
+}
+
+.padCell {
+  min-height: 44px;
+}
+
+.dayButton {
+  position: relative;
+  min-height: 46px;
+  min-width: 0;
+  padding: 6px 2px;
+  border: 1px solid rgba(214, 184, 132, 0.22);
+  border-radius: 10px;
+  background: rgba(243, 236, 225, 0.04);
+  color: #f3ece1;
+  cursor: pointer;
+  touch-action: manipulation;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font: 700 14px/1 inherit;
+  font-variant-numeric: tabular-nums;
+  transition: background 0.12s, border-color 0.12s, transform 0.12s;
+}
+
+.dayButton:hover {
+  border-color: rgba(242, 208, 139, 0.6);
+  background: rgba(212, 176, 114, 0.12);
+}
+
+.dayButton[aria-pressed='true'] {
+  background: var(--sage-bg);
+  border-color: var(--sage);
+  color: #f6fff9;
+  box-shadow: inset 0 0 0 1px rgba(139, 232, 182, 0.35);
+}
+
+.dayTallyBadge {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--brass);
+  line-height: 1;
+}
+
+.dayButton[aria-pressed='true'] .dayTallyBadge {
+  color: var(--sage);
+}
+
+.metaRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: rgba(212, 176, 114, 0.14);
+  border: 1px solid rgba(212, 176, 114, 0.36);
+  color: var(--gold-hi);
+}
+
+.pillComplete {
+  background: var(--sage-bg);
+  border-color: rgba(139, 232, 182, 0.5);
+  color: var(--sage);
+}
+
+.playerList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+}
+
+.playerChip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: rgba(243, 236, 225, 0.08);
+  border: 1px solid rgba(214, 184, 132, 0.22);
+  color: #f3ece1;
+}
+
+.shareBox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.shareInput {
+  flex: 1 1 220px;
+  min-width: 0;
+  border: var(--edge);
+  border-radius: 10px;
+  padding: 9px 12px;
+  background: rgba(0, 0, 0, 0.28);
+  color: var(--muted);
+  font: 500 13px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.optionCards {
+  display: grid;
+  gap: 10px;
+}
+
+.optionCard {
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(139, 232, 182, 0.1);
+  border: 1px solid rgba(139, 232, 182, 0.4);
+  text-align: left;
+}
+
+.optionCardPartial {
+  background: rgba(212, 176, 114, 0.1);
+  border-color: rgba(212, 176, 114, 0.42);
+}
+
+.optionTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.optionDate {
+  font: 700 18px/1.2 var(--serif);
+  color: #f6efe4;
+}
+
+.optionCount {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--sage);
+  font-variant-numeric: tabular-nums;
+}
+
+.optionCardPartial .optionCount {
+  color: var(--gold-hi);
+}
+
+.optionNames {
+  font-size: 13px;
+  color: #e6ddd0;
+}
+
+.optionMissing {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.actionsRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.linkButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.breakdownList {
+  display: grid;
+  gap: 8px;
+}
+
+.breakdownRow {
+  display: grid;
+  grid-template-columns: minmax(96px, auto) 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(243, 236, 225, 0.03);
+  border: 1px solid rgba(214, 184, 132, 0.16);
+  text-align: left;
+}
+
+.breakdownRowBest {
+  background: rgba(139, 232, 182, 0.08);
+  border-color: rgba(139, 232, 182, 0.35);
+}
+
+.breakdownDate {
+  font-weight: 700;
+  font-size: 13px;
+  color: #f3ece1;
+  white-space: nowrap;
+}
+
+.breakdownNames {
+  font-size: 12px;
+  color: var(--muted);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.breakdownCount {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--brass);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.breakdownRowBest .breakdownCount {
+  color: var(--sage);
+}
+
+.errorBox {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(196, 67, 67, 0.18);
+  border: 1px solid rgba(235, 110, 110, 0.45);
+  color: #ffd4d4;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.savedBanner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.savedText {
+  margin: 0;
+  font-size: 14px;
+  color: #f3ece1;
+  text-align: left;
+}
