@@ -226,6 +226,39 @@ test('travel page Flights tab switches with keyboard/click, renders stats, arcs,
     await expect(page.getByRole('heading', { name: 'Flight log' })).toBeVisible();
     await expect(page.getByRole('list', { name: 'Flight log' }).getByRole('listitem')).toHaveCount(3);
 
+    // Wrapped insights cards render and support cadence/metric toggles, airport filtering, and year switching.
+    const wrapped = page.locator('[data-flight-wrapped]');
+    await expect(wrapped).toBeVisible();
+    await expect(wrapped.getByRole('heading', { name: 'Flight Insights' })).toBeVisible();
+    await expect(wrapped.locator('[data-wrapped-stat="domestic"]')).toHaveText('2');
+    await expect(wrapped.locator('[data-wrapped-stat="international"]')).toHaveText('1');
+    await expect(wrapped.locator('[data-wrapped-stat="long-haul"]')).toHaveText('2');
+
+    // Toggle Flights per Month -> Weekday.
+    await expect(wrapped.locator('[data-cadence-mode="month"]')).toBeVisible();
+    await wrapped.getByRole('button', { name: 'Weekday' }).click();
+    await expect(wrapped.locator('[data-cadence-mode="weekday"]')).toBeVisible();
+
+    // Toggle Top Airlines Flights -> Distance.
+    await expect(wrapped.locator('[data-airline-metric="flights"]')).toBeVisible();
+    await wrapped.getByRole('button', { name: 'Distance' }).click();
+    await expect(wrapped.locator('[data-airline-metric="distance"]')).toBeVisible();
+
+    // Distance cosmic comparisons + Main airport compass rose.
+    await expect(wrapped.locator('[data-wrapped-card="distance"]')).toContainText('Around Earth');
+    await expect(wrapped.locator('[data-wrapped-card="distance"]')).toContainText('To the Moon');
+    await expect(wrapped.locator('[data-wrapped-card="distance"]')).toContainText('Around the Sun');
+    await expect(wrapped.locator('[data-main-airport="SFO"]')).toBeVisible();
+
+    // Year switcher filters top summary header, Wrapped heading, and flight log.
+    await page.locator('[data-flight-year="2025"]').click();
+    await expect(page.locator('[data-flight-stat="total-flights"]')).toHaveText('1');
+    await expect(wrapped.getByRole('heading', { name: '2025 Wrapped' })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Flight log' }).getByRole('listitem')).toHaveCount(1);
+    await page.getByRole('button', { name: 'All time' }).click();
+    await expect(page.locator('[data-flight-stat="total-flights"]')).toHaveText('3');
+    await expect(wrapped.getByRole('heading', { name: 'Flight Insights' })).toBeVisible();
+
     // Flight list is sorted newest-first.
     const items = page.getByRole('list', { name: 'Flight log' }).getByRole('listitem');
     await expect(items).toHaveCount(3);
@@ -302,6 +335,9 @@ test('share the 2026 flight passport from Travel on a phone', async ({ page, con
     await expect(card).toHaveAccessibleName(/Japan, United States/);
     const routes = page.getByRole('list', { name: 'Mapped routes' });
     await expect(routes.getByRole('listitem')).toHaveText(['Tokyo (NRT) and San Francisco (SFO)']);
+    await expect(page.locator('[data-flight-wrapped]')).toBeVisible();
+    await expect(page.locator('[data-flight-wrapped]').getByRole('heading', { name: '2026 Wrapped' })).toBeVisible();
+    await expect(page.locator('[data-wrapped-card="compass"]')).toBeVisible();
     await expect(page.locator('main')).not.toContainText(/Smooth Pacific crossing|12A/);
     await expect(card).toHaveAttribute('width', '1080');
     await expect(card).toHaveAttribute('height', '1350');

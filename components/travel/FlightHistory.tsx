@@ -5,6 +5,8 @@ import { useMemo, useState } from 'react';
 import { buildFlightMapData, flightRouteKey } from '@/lib/flights/arcs';
 import type { Flight, FlightEndpoint } from '@/lib/flights/schema';
 import { formatDuration, sortFlightsNewestFirst } from '@/lib/flights/stats';
+import { computeFlightWrapped } from '@/lib/flights/wrapped';
+import { FlightWrapped } from './FlightWrapped';
 import { MapViewport } from './MapViewport';
 import styles from './FlightHistory.module.css';
 
@@ -89,10 +91,26 @@ function EndpointDetails({
   );
 }
 
-export function FlightHistory({ flights }: { flights: Flight[] }) {
+export function FlightHistory({
+  flights,
+  allFlights = flights,
+  years = [],
+  selectedYear = null,
+  onSelectYear,
+}: {
+  flights: Flight[];
+  allFlights?: Flight[];
+  years?: string[];
+  selectedYear?: string | null;
+  onSelectYear?: (year: string | null) => void;
+}) {
   const [filter, setFilter] = useState<FlightFilter | null>(null);
   const sorted = useMemo(() => sortFlightsNewestFirst(flights), [flights]);
   const mapData = useMemo(() => buildFlightMapData(flights), [flights]);
+  const wrapped = useMemo(
+    () => computeFlightWrapped(flights, { selectedYear, allFlights }),
+    [flights, selectedYear, allFlights],
+  );
 
   const airportNearestDistance = useMemo(() => {
     const distances = new Map<string, number>();
@@ -177,6 +195,11 @@ export function FlightHistory({ flights }: { flights: Flight[] }) {
     );
   };
 
+  const handleYearChange = (year: string | null) => {
+    setFilter(null);
+    onSelectYear?.(year);
+  };
+
   if (flights.length === 0) {
     return (
       <div className={styles.panel}>
@@ -189,6 +212,31 @@ export function FlightHistory({ flights }: { flights: Flight[] }) {
 
   return (
     <div className={styles.panel}>
+      {years.length > 1 && onSelectYear ? (
+        <div className={styles.yearBar} role="group" aria-label="Filter flights by year" data-flight-year-bar>
+          <button
+            type="button"
+            aria-pressed={selectedYear === null}
+            className={styles.yearButton}
+            onClick={() => handleYearChange(null)}
+          >
+            All time
+          </button>
+          {years.map((year) => (
+            <button
+              key={year}
+              type="button"
+              aria-pressed={selectedYear === year}
+              className={styles.yearButton}
+              data-flight-year={year}
+              onClick={() => handleYearChange(year)}
+            >
+              {year}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
       {mapData.routes.length > 0 ? (
         <figure className={styles.mapFigure} data-flight-map>
           <div className={styles.mapWrap}>
@@ -353,6 +401,13 @@ export function FlightHistory({ flights }: { flights: Flight[] }) {
           </figcaption>
         </figure>
       ) : null}
+
+      <FlightWrapped
+        wrapped={wrapped}
+        selectedYear={selectedYear}
+        onSelectAirport={(iata) => toggleAirport(iata)}
+        onSelectRoute={(originIata, destIata) => toggleRoute(flightRouteKey(originIata, destIata))}
+      />
 
       <section className={styles.listSection} aria-labelledby="flight-log-heading">
         <div className={styles.listHeading}>

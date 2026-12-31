@@ -1,0 +1,539 @@
+.wrapped {
+  padding: 28px 0 30px;
+  border-bottom: 1px solid #c9c6be;
+}
+
+.sectionHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-bottom: 20px;
+}
+
+.sectionHeader h2 {
+  margin: 0;
+  font: 400 32px/1 Georgia, 'Times New Roman', serif;
+  letter-spacing: -.035em;
+  color: #161510;
+}
+
+.sectionScope {
+  color: #77736b;
+  font: 12px/1.3 Arial, Helvetica, sans-serif;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 22px 22px 20px;
+  background: #f5f2ea;
+  border: 1px solid #dedbd4;
+  border-radius: 4px;
+  min-width: 0;
+}
+
+.cardTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.cardKicker {
+  margin: 0 0 6px;
+  color: #615f58;
+  font: 11px/1.2 Arial, Helvetica, sans-serif;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.cardHero {
+  margin: 0;
+  color: #161510;
+  font: 400 38px/.98 Georgia, 'Times New Roman', serif;
+  letter-spacing: -.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.cardUnit {
+  color: #77736b;
+  font: 400 18px/1 Georgia, 'Times New Roman', serif;
+  letter-spacing: -.01em;
+}
+
+.cardSub {
+  margin: 6px 0 0;
+  color: #615f58;
+  font: 12px/1.4 Arial, Helvetica, sans-serif;
+}
+
+.yoyDelta {
+  margin: 5px 0 0;
+  color: #9b493b;
+  font: 600 11px/1.3 Arial, Helvetica, sans-serif;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.splitStats {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.splitStats div {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.splitStats dt {
+  color: #77736b;
+  font: 12px/1.2 Arial, Helvetica, sans-serif;
+}
+
+.splitStats dd {
+  margin: 0;
+  color: #161510;
+  font: 600 14px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.toggleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.toggleLabel {
+  color: #615f58;
+  font: 11px/1.2 Arial, Helvetica, sans-serif;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.segmented {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid #d2cec4;
+  border-radius: 4px;
+  background: #fbf9f4;
+  flex-shrink: 0;
+}
+
+.segButton {
+  border: 0;
+  border-radius: 3px;
+  padding: 5px 10px;
+  background: transparent;
+  color: #615f58;
+  font: 12px/1 Arial, Helvetica, sans-serif;
+  cursor: pointer;
+}
+
+.segButton[aria-pressed='true'] {
+  background: #9b493b;
+  color: #fbf9f4;
+}
+
+.segButton:focus-visible {
+  outline: 2px solid #9b493b;
+  outline-offset: 1px;
+}
+
+.barChart {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+  align-items: end;
+  padding-top: 8px;
+}
+
+.barCol {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.barValue {
+  min-height: 14px;
+  color: #615f58;
+  font: 10px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.barTrack {
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  height: 104px;
+  border-bottom: 1px solid #d2cec4;
+}
+
+.barFill {
+  width: 100%;
+  border-radius: 2px 2px 0 0;
+  background: #a94f3e;
+  transition: height 160ms ease;
+}
+
+.barLabel {
+  color: #615f58;
+  font: 10px/1.2 Arial, Helvetica, sans-serif;
+}
+
+.cosmicList {
+  display: grid;
+  gap: 8px;
+}
+
+.cosmicRow {
+  min-width: 0;
+}
+
+.cosmicBar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 3px;
+  background: #ebe6da;
+  overflow: hidden;
+}
+
+.cosmicFill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: rgba(169, 79, 62, .22);
+  border-right: 2px solid #9b493b;
+}
+
+.cosmicText {
+  position: relative;
+  z-index: 1;
+  color: #26251f;
+  font: 12px/1.2 Arial, Helvetica, sans-serif;
+}
+
+.cosmicText strong {
+  color: #161510;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.extremesSection {
+  display: grid;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid #dedbd4;
+}
+
+.ratioLine {
+  margin: 0;
+  color: #4a4840;
+  font: 13px/1.4 Georgia, 'Times New Roman', serif;
+}
+
+.ratioLine strong {
+  color: #9b493b;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.extremeRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.extremeMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.extremeLabel {
+  color: #77736b;
+  font: 10px/1.2 Arial, Helvetica, sans-serif;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.extremeRoute {
+  color: #161510;
+  font: 14px/1.3 Georgia, 'Times New Roman', serif;
+}
+
+.extremeSub {
+  color: #77736b;
+  font: 11px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.extremeMetric {
+  flex-shrink: 0;
+  color: #161510;
+  font: 600 14px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 20px;
+  margin: 0;
+  padding: 0;
+}
+
+.timeGrid dt {
+  color: #77736b;
+  font: 11px/1.2 Arial, Helvetica, sans-serif;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.timeGrid dd {
+  margin: 4px 0 0;
+  color: #161510;
+  font: 400 24px/1.1 Georgia, 'Times New Roman', serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.compassWrap {
+  display: flex;
+  justify-content: center;
+}
+
+.compassSvg {
+  width: min(100%, 260px);
+  height: auto;
+  overflow: visible;
+}
+
+.compassOuterRing {
+  fill: #fbf9f4;
+  stroke: #c9c6be;
+  stroke-width: 1;
+}
+
+.compassRing {
+  fill: none;
+  stroke: #dedbd4;
+  stroke-width: .75;
+  stroke-dasharray: 2 2;
+}
+
+.compassRingLabel {
+  fill: #8d8981;
+  font: 7.5px/1 Arial, Helvetica, sans-serif;
+  text-anchor: middle;
+}
+
+.compassTick {
+  stroke: #b5b0a5;
+  stroke-width: .75;
+}
+
+.compassCardinal {
+  fill: #615f58;
+  font: 600 9px/1 Arial, Helvetica, sans-serif;
+}
+
+.compassWedge {
+  fill: rgba(169, 79, 62, .72);
+  stroke: #fbf9f4;
+  stroke-width: .6;
+  transition: fill 120ms ease;
+}
+
+.compassWedgeInteractive {
+  cursor: pointer;
+}
+
+.compassWedgeInteractive:hover .compassWedge {
+  fill: #7c2e20;
+}
+
+.compassDestLabel {
+  fill: #26251f;
+  font: 600 8px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.compassHub {
+  fill: #9b493b;
+  stroke: #fbf9f4;
+  stroke-width: 1.5;
+}
+
+.compassHubLabel {
+  fill: #fbf9f4;
+  font: 600 9px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.hubDestinations {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid #dedbd4;
+}
+
+.hubDestButton {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid #dedbd4;
+  border-radius: 3px;
+  background: #fbf9f4;
+  text-align: left;
+  cursor: pointer;
+}
+
+.hubDestButton:hover {
+  border-color: #9b493b;
+}
+
+.hubDestButton:focus-visible {
+  outline: 2px solid #9b493b;
+  outline-offset: 2px;
+}
+
+.hubDestCount {
+  color: #77736b;
+  font: 10px/1.2 Arial, Helvetica, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+
+.hubDestIata {
+  color: #161510;
+  font: 600 16px/1.15 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.hubDestCity {
+  color: #615f58;
+  font: 11px/1.25 Georgia, 'Times New Roman', serif;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.rankList {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rankRow,
+.rankRowButton {
+  display: grid;
+  grid-template-columns: 36px minmax(72px, 1.15fr) minmax(60px, 1.3fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+
+.rankRowButton {
+  padding: 4px 6px;
+  margin: -4px -6px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rankRowButton:hover {
+  background: #ebe6da;
+}
+
+.rankRowButton:focus-visible {
+  outline: 2px solid #9b493b;
+  outline-offset: 1px;
+}
+
+.rankCode {
+  color: #161510;
+  font: 600 13px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.rankName {
+  color: #615f58;
+  font: 12px/1.25 Georgia, 'Times New Roman', serif;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rankBarTrack {
+  height: 10px;
+  border-radius: 2px;
+  background: #e6e1d5;
+  overflow: hidden;
+}
+
+.rankBarFill {
+  height: 100%;
+  border-radius: 2px;
+  background: #a94f3e;
+}
+
+.rankValue {
+  color: #26251f;
+  font: 600 12px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+@media (max-width: 820px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .card {
+    padding: 18px 16px;
+  }
+
+  .cardHero {
+    font-size: 32px;
+  }
+
+  .rankRow,
+  .rankRowButton {
+    grid-template-columns: 32px minmax(56px, 1fr) minmax(44px, 1fr) auto;
+    gap: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .barFill,
+  .compassWedge {
+    transition: none;
+  }
+}

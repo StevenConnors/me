@@ -1,5 +1,39 @@
 .panel {
-  padding-top: 30px;
+  padding-top: 24px;
+}
+
+.yearBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 22px;
+}
+
+.yearButton {
+  padding: 6px 12px;
+  border: 1px solid #d2cec4;
+  border-radius: 999px;
+  background: transparent;
+  color: #615f58;
+  font: 12px/1.1 Arial, Helvetica, sans-serif;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.yearButton:hover {
+  border-color: #9b493b;
+  color: #161510;
+}
+
+.yearButton[aria-pressed='true'] {
+  background: #9b493b;
+  border-color: #9b493b;
+  color: #fbf9f4;
+}
+
+.yearButton:focus-visible {
+  outline: 2px solid #9b493b;
+  outline-offset: 2px;
 }
 
 .empty {

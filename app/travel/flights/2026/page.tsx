@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 
 import { HeldPlacesHeader } from '@/components/held-places/HeldPlaces';
 import site from '@/components/held-places/held-places.module.css';
+import { FlightWrapped } from '@/components/travel/FlightWrapped';
 import { CopyLink } from './CopyLink';
 import { loadPassport } from './passport';
 import styles from './passport.module.css';
@@ -46,6 +47,9 @@ export default async function FlightPassport() {
             </li>
           ))}
         </ul>
+      </div>
+      <div className={styles.wrappedSection}>
+        <FlightWrapped wrapped={passport.wrapped} selectedYear="2026" />
       </div>
     </main>
   );
