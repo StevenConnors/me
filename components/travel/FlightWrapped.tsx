@@ -392,6 +392,9 @@ export function FlightWrapped({
               <p className={styles.cardHero}>{formatDuration(wrapped.totalDurationMinutes)}</p>
               <p className={styles.cardSub}>
                 Avg. flight time {formatDuration(wrapped.averageDurationMinutes)}
+                {wrapped.timedFlightsCount < wrapped.totalFlights
+                  ? ` · ${NUMBER_FORMAT.format(wrapped.timedFlightsCount)} of ${NUMBER_FORMAT.format(wrapped.totalFlights)} flights timed`
+                  : ''}
               </p>
             </div>
           </div>

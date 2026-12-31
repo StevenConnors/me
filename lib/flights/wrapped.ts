@@ -82,6 +82,7 @@ export type FlightWrappedStats = {
   longestByDistance: FlightExtremeSummary | null;
   longestToShortestRatio: number | null;
   totalDurationMinutes: number;
+  timedFlightsCount: number;
   averageDurationMinutes: number;
   daysInAir: number;
   weeksInAir: number;
@@ -358,6 +359,7 @@ export function computeFlightWrapped(
     longestByDistance: toExtremeSummary(longestByDistance),
     longestToShortestRatio,
     totalDurationMinutes,
+    timedFlightsCount,
     averageDurationMinutes,
     daysInAir: Number((totalDurationMinutes / 1440).toFixed(1)),
     weeksInAir: Number((totalDurationMinutes / 10080).toFixed(1)),

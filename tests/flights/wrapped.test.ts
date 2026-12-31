@@ -163,6 +163,7 @@ describe('lib/flights/wrapped', () => {
 
     // Timed flights only: 660 + 85 = 745 min, avg = 373
     expect(stats.totalDurationMinutes).toBe(745);
+    expect(stats.timedFlightsCount).toBe(2);
     expect(stats.averageDurationMinutes).toBe(373);
     expect(stats.shortestByDuration?.id).toBe('2026-03-16-SFO-LAX-UA2');
     expect(stats.longestByDuration?.id).toBe('2026-03-15-SFO-NRT-NH7');
