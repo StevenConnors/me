@@ -91,6 +91,7 @@ export const createScheduleInputSchema = z
 
 export const respondScheduleInputSchema = z.object({
   name: participantNameSchema,
+  previousName: participantNameSchema.optional(),
   availableDates: z.array(isoDateSchema),
 });
 

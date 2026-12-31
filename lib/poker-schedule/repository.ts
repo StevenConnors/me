@@ -113,9 +113,32 @@ export async function upsertScheduleResponse(
       updatedAt: now,
     };
 
-    const existingIndex = doc.responses.findIndex(
+    const previousNormalized = input.previousName
+      ? normalizeParticipantName(input.previousName)
+      : null;
+    const matchByNewName = doc.responses.findIndex(
       (entry) => entry.normalizedName === normalized,
     );
+    const matchByPrevious =
+      previousNormalized !== null
+        ? doc.responses.findIndex(
+            (entry) => entry.normalizedName === previousNormalized,
+          )
+        : -1;
+
+    if (
+      matchByPrevious >= 0 &&
+      matchByNewName >= 0 &&
+      matchByPrevious !== matchByNewName
+    ) {
+      throw new ScheduleError(
+        'That name is already used by another player.',
+        400,
+      );
+    }
+
+    const existingIndex =
+      matchByPrevious >= 0 ? matchByPrevious : matchByNewName;
     const nextResponses =
       existingIndex >= 0
         ? doc.responses.map((entry, idx) => (idx === existingIndex ? nextEntry : entry))

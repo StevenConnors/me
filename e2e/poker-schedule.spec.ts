@@ -102,12 +102,13 @@ test('first, middle, and last participant flow with auto-revealed results and 39
     await expect(middlePage.getByText(/2 of 3 responded/i)).toBeVisible();
     await expect(middlePage.getByText(/Everyone’s in|Everyone's in/i)).toHaveCount(0);
 
-    // Re-submitting with same name (different case) updates instead of double-counting
+    // Re-submitting with a corrected name replaces the existing vote instead of double-counting
     await middlePage.getByRole('button', { name: /Update my dates/i }).click();
-    await middlePage.getByLabel(/Your name/i).fill('kenji');
+    await middlePage.getByLabel(/Your name/i).fill('Kenji T');
     await middlePage.getByRole('button', { name: /January 11, 2027/i }).click();
     await middlePage.getByRole('button', { name: /Save availability/i }).click();
     await expect(middlePage.getByText(/2 of 3 responded/i)).toBeVisible();
+    await expect(middlePage.getByLabel('Responded players').getByText('Kenji T')).toBeVisible();
     await expect(middlePage.getByText(/Everyone’s in|Everyone's in/i)).toHaveCount(0);
 
     await testInfo.attach('e2e-fixture-middle-person.png', {
@@ -146,10 +147,20 @@ test('first, middle, and last participant flow with auto-revealed results and 39
     );
     expect(resultsOverflow).toBe(false);
 
-    // Reload persists completed state
+    // Reload persists completed state; reopening editor loads saved dates instead of wiping them
     await lastPage.reload();
     await expect(lastPage.getByText(/Everyone’s in|Everyone's in/i)).toBeVisible();
     await expect(resultsRegion.getByText(/Jan 10/i)).toBeVisible();
+
+    await lastPage.getByRole('button', { name: /Update dates/i }).click();
+    await lastPage.getByLabel(/Your name/i).fill('Mika');
+    await expect(
+      lastPage.getByRole('button', { name: /January 10, 2027/i }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(
+      lastPage.getByRole('button', { name: /January 12, 2027/i }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await lastPage.getByRole('button', { name: /Cancel/i }).click();
 
     await testInfo.attach('e2e-fixture-last-person-results.png', {
       body: await lastPage.screenshot({ fullPage: true }),

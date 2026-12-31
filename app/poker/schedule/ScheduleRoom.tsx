@@ -29,6 +29,8 @@ export function ScheduleRoom({ initialSchedule }: ScheduleRoomProps) {
   );
 
   const [name, setName] = useState('');
+  const [editingOriginalName, setEditingOriginalName] = useState<string | null>(null);
+  const [datesTouched, setDatesTouched] = useState(false);
   const [selectedDates, setSelectedDates] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -58,9 +60,31 @@ export function ScheduleRoom({ initialSchedule }: ScheduleRoomProps) {
   }, [schedule.results]);
 
   function toggleDate(date: string) {
+    setDatesTouched(true);
     setSelectedDates((prev) =>
       prev.includes(date) ? prev.filter((d) => d !== date) : [...prev, date],
     );
+  }
+
+  function replaceDates(dates: string[]) {
+    setDatesTouched(true);
+    setSelectedDates(dates);
+  }
+
+  function handleNameChange(nextName: string) {
+    setName(nextName);
+    if (editingOriginalName === null && !datesTouched) {
+      const normalized = normalizeParticipantName(nextName);
+      if (normalized) {
+        const existing = schedule.responses.find(
+          (entry) => normalizeParticipantName(entry.name) === normalized,
+        );
+        if (existing) {
+          setSelectedDates(existing.availableDates);
+          setEditingOriginalName(existing.name);
+        }
+      }
+    }
   }
 
   function openEditFor(targetName: string | null) {
@@ -70,11 +94,14 @@ export function ScheduleRoom({ initialSchedule }: ScheduleRoomProps) {
         (entry) => normalizeParticipantName(entry.name) === normalized,
       );
       setName(existing?.name ?? targetName);
+      setEditingOriginalName(existing?.name ?? null);
       setSelectedDates(existing?.availableDates ?? []);
     } else {
       setName('');
+      setEditingOriginalName(null);
       setSelectedDates([]);
     }
+    setDatesTouched(false);
     setError('');
     setShowForm(true);
   }
@@ -118,6 +145,7 @@ export function ScheduleRoom({ initialSchedule }: ScheduleRoomProps) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: trimmedName,
+          previousName: editingOriginalName ?? undefined,
           availableDates: selectedDates.slice().sort(),
         }),
       });
@@ -128,6 +156,8 @@ export function ScheduleRoom({ initialSchedule }: ScheduleRoomProps) {
       }
       setSchedule(payload);
       setSubmittedName(trimmedName);
+      setEditingOriginalName(null);
+      setDatesTouched(false);
       setShowForm(false);
     } catch {
       setError('Network error while saving availability.');
@@ -312,7 +342,9 @@ export function ScheduleRoom({ initialSchedule }: ScheduleRoomProps) {
       {showForm ? (
         <form className={s.panel} onSubmit={handleSubmit}>
           <div className={s.sectionHeader}>
-            <h2 className={s.sectionLabel}>Add your availability</h2>
+            <h2 className={s.sectionLabel}>
+              {editingOriginalName ? `Update ${editingOriginalName}’s availability` : 'Add your availability'}
+            </h2>
             {schedule.isComplete && (
               <button
                 type="button"
@@ -324,6 +356,24 @@ export function ScheduleRoom({ initialSchedule }: ScheduleRoomProps) {
             )}
           </div>
 
+          {schedule.responses.length > 0 && schedule.isComplete && (
+            <div className={s.field}>
+              <span className={s.fieldLabel}>Load saved dates for</span>
+              <div className={s.quickActions}>
+                {schedule.responses.map((entry) => (
+                  <button
+                    key={entry.name}
+                    type="button"
+                    className={s.chipButton}
+                    onClick={() => openEditFor(entry.name)}
+                  >
+                    {entry.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           <label className={s.field}>
             <span className={s.fieldLabel}>Your name</span>
             <input
@@ -333,7 +383,7 @@ export function ScheduleRoom({ initialSchedule }: ScheduleRoomProps) {
               placeholder="Your name"
               autoComplete="nickname"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => handleNameChange(e.target.value)}
               required
             />
           </label>
@@ -344,7 +394,7 @@ export function ScheduleRoom({ initialSchedule }: ScheduleRoomProps) {
               dates={schedule.dates}
               selected={selectedSet}
               onToggle={toggleDate}
-              onReplace={setSelectedDates}
+              onReplace={replaceDates}
               tallyByDate={tallyByDate}
             />
           </div>
