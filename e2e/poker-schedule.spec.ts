@@ -160,6 +160,11 @@ test('first, middle, and last participant flow with auto-revealed results and 39
     await expect(
       lastPage.getByRole('button', { name: /January 12, 2027/i }),
     ).toHaveAttribute('aria-pressed', 'true');
+    // Continuing to type a longer new name clears the preloaded dates instead of editing Mika
+    await lastPage.getByLabel(/Your name/i).fill('Mikaela');
+    await expect(
+      lastPage.getByRole('button', { name: /January 10, 2027/i }),
+    ).toHaveAttribute('aria-pressed', 'false');
     await lastPage.getByRole('button', { name: /Cancel/i }).click();
 
     await testInfo.attach('e2e-fixture-last-person-results.png', {

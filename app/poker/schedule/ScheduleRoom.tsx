@@ -30,6 +30,7 @@ export function ScheduleRoom({ initialSchedule }: ScheduleRoomProps) {
 
   const [name, setName] = useState('');
   const [editingOriginalName, setEditingOriginalName] = useState<string | null>(null);
+  const [autoLoadedFor, setAutoLoadedFor] = useState<string | null>(null);
   const [datesTouched, setDatesTouched] = useState(false);
   const [selectedDates, setSelectedDates] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -75,14 +76,17 @@ export function ScheduleRoom({ initialSchedule }: ScheduleRoomProps) {
     setName(nextName);
     if (editingOriginalName === null && !datesTouched) {
       const normalized = normalizeParticipantName(nextName);
-      if (normalized) {
-        const existing = schedule.responses.find(
-          (entry) => normalizeParticipantName(entry.name) === normalized,
-        );
-        if (existing) {
-          setSelectedDates(existing.availableDates);
-          setEditingOriginalName(existing.name);
-        }
+      const existing = normalized
+        ? schedule.responses.find(
+            (entry) => normalizeParticipantName(entry.name) === normalized,
+          )
+        : undefined;
+      if (existing) {
+        setSelectedDates(existing.availableDates);
+        setAutoLoadedFor(existing.name);
+      } else if (autoLoadedFor !== null) {
+        setSelectedDates([]);
+        setAutoLoadedFor(null);
       }
     }
   }
@@ -101,6 +105,7 @@ export function ScheduleRoom({ initialSchedule }: ScheduleRoomProps) {
       setEditingOriginalName(null);
       setSelectedDates([]);
     }
+    setAutoLoadedFor(null);
     setDatesTouched(false);
     setError('');
     setShowForm(true);
@@ -157,6 +162,7 @@ export function ScheduleRoom({ initialSchedule }: ScheduleRoomProps) {
       setSchedule(payload);
       setSubmittedName(trimmedName);
       setEditingOriginalName(null);
+      setAutoLoadedFor(null);
       setDatesTouched(false);
       setShowForm(false);
     } catch {
