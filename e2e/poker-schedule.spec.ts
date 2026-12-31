@@ -258,11 +258,12 @@ test('partial overlap results, validation errors, concurrent writes, and 404 sta
   });
   await expect(page.getByText(/2 \/ 3 free/i).first()).toBeVisible();
 
-  // Unknown schedule ID -> 404 API and not-found UI
+  // Unknown schedule ID -> 404 API and 404 not-found UI
   const missingApi = await request.get('/api/poker/schedule/does-not-exist-999');
   expect(missingApi.status()).toBe(404);
 
-  await page.goto('/poker/schedule/does-not-exist-999');
+  const missingPage = await page.goto('/poker/schedule/does-not-exist-999');
+  expect(missingPage?.status()).toBe(404);
   await expect(page.getByText(/Schedule not found/i)).toBeVisible({
     timeout: 15_000,
   });
