@@ -341,6 +341,11 @@ export function FlightWrapped({
                     aria-label={`${bucket.label}: ${bucket.count} ${bucket.count === 1 ? 'flight' : 'flights'}`}
                   >
                     <div className={styles.barTrack}>
+                      {bucket.count > 0 ? (
+                        <span className={styles.barValue} style={{ bottom: `calc(${pct}% + 4px)` }}>
+                          {bucket.count}
+                        </span>
+                      ) : null}
                       <div
                         className={styles.barFill}
                         style={{ height: `${pct}%` }}
