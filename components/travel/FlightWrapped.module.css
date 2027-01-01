@@ -1,0 +1,670 @@
+.wrapped {
+  padding: 28px 0 30px;
+  border-bottom: 1px solid #e7e7e9;
+  color: #111;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+}
+
+.sectionHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-bottom: 20px;
+}
+
+.sectionHeader h2 {
+  margin: 0;
+  color: #111;
+  font: 700 32px/1.1 -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+  letter-spacing: -.035em;
+}
+
+.sectionScope {
+  color: #8e8e93;
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+  padding: 28px;
+  border: 1px solid #f0f0f2;
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 8px 26px rgb(0 0 0 / 5%);
+}
+
+.cardTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.cardHeading {
+  min-width: 0;
+  flex: 1;
+}
+
+.appBadge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: #000;
+}
+
+.appBadge svg {
+  width: 28px;
+  height: 28px;
+  fill: #fff;
+}
+
+.cardKicker {
+  margin: 0 0 8px;
+  color: #111;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -.025em;
+}
+
+.cardHero {
+  margin: 0;
+  color: #050505;
+  font-size: 64px;
+  font-weight: 800;
+  line-height: .98;
+  letter-spacing: -.055em;
+  font-variant-numeric: tabular-nums;
+}
+
+.cardUnit {
+  color: #8e8e93;
+  font-size: 40px;
+  font-weight: 400;
+  letter-spacing: -.035em;
+}
+
+.cardSub {
+  margin: 8px 0 0;
+  color: #8e8e93;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.yoyDelta {
+  margin: 8px 0 0;
+  color: #6b2bd9;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.splitStats {
+  display: grid;
+  gap: 4px;
+  margin: -6px 0 0;
+  padding: 0;
+}
+
+.splitStats div {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.splitStats dt {
+  order: 1;
+  color: #8e8e93;
+  font-size: 20px;
+  line-height: 1.3;
+}
+
+.splitStats dd {
+  order: 0;
+  margin: 0;
+  color: #111;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+.toggleRow {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.toggleLabel {
+  color: #111;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.segButton {
+  border: 0;
+  border-radius: 999px;
+  padding: 10px 16px;
+  background: transparent;
+  color: #8e8e93;
+  font: 500 15px/1.2 -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+  cursor: pointer;
+}
+
+.segButton[aria-pressed='true'] {
+  background: #efeff4;
+  color: #111;
+}
+
+.segButton:focus-visible {
+  outline: 2px solid #6b2bd9;
+  outline-offset: 2px;
+}
+
+.chartPlot {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+}
+
+.chartScale {
+  display: flex;
+  height: 152px;
+  flex-direction: column;
+  justify-content: space-between;
+  color: #8e8e93;
+  font-size: 12px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.barChart {
+  position: relative;
+  display: grid;
+  height: 172px;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.chartGridlines {
+  position: absolute;
+  z-index: 0;
+  inset: 0 0 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.chartGridlines span {
+  height: 1px;
+  background: #dedee2;
+}
+
+.chartGridlineMidpoint {
+  position: absolute;
+  right: 0;
+  left: 0;
+}
+
+.barCol {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.barTrack {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 152px;
+  flex: 0 0 152px;
+  align-items: flex-end;
+}
+
+.barValue {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  color: #8e8e93;
+  font-size: 11px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.barFill {
+  width: 100%;
+  border-radius: 6px 6px 0 0;
+  background: #6b2bd9;
+  transition: height 160ms ease;
+}
+
+.barLabel {
+  color: #333;
+  font-size: 12px;
+  line-height: 14px;
+  white-space: nowrap;
+}
+
+.cosmicList {
+  display: grid;
+  gap: 10px;
+}
+
+.cosmicRow {
+  min-width: 0;
+}
+
+.cosmicBar {
+  position: relative;
+  display: flex;
+  height: 42px;
+  align-items: center;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: #efeff4;
+  overflow: hidden;
+}
+
+.cosmicFill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: #6b2bd9;
+}
+
+.cosmicText {
+  position: relative;
+  z-index: 1;
+  color: #111;
+  font-size: 14px;
+  line-height: 1.2;
+}
+
+.cosmicText strong {
+  color: inherit;
+  font-weight: 700;
+}
+
+.extremesSection {
+  display: grid;
+  gap: 12px;
+  padding-top: 18px;
+  border-top: 1px solid #e2e2e5;
+}
+
+.ratioLine {
+  margin: 0;
+  color: #111;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.ratioLine strong {
+  color: #6b2bd9;
+  font-weight: 700;
+}
+
+.extremeRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.extremeMeta {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.extremeLabel {
+  color: #8e8e93;
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.extremeRoute {
+  color: #111;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.extremeSub {
+  color: #8e8e93;
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.extremeMetric {
+  flex-shrink: 0;
+  color: #111;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 20px;
+  margin: 0;
+  padding: 0;
+}
+
+.timeGrid dt {
+  color: #8e8e93;
+  font-size: 14px;
+  line-height: 1.2;
+}
+
+.timeGrid dd {
+  margin: 5px 0 0;
+  color: #111;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.compassWrap {
+  display: flex;
+  justify-content: center;
+}
+
+.compassSvg {
+  width: min(100%, 260px);
+  height: auto;
+  overflow: visible;
+}
+
+.compassOuterRing {
+  fill: #fff;
+  stroke: #d9d9de;
+  stroke-width: 1;
+}
+
+.compassRing {
+  fill: none;
+  stroke: #dedee2;
+  stroke-width: .75;
+  stroke-dasharray: 2 2;
+}
+
+.compassRingLabel {
+  fill: #8e8e93;
+  font: 7.5px/1 -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+  text-anchor: middle;
+}
+
+.compassTick {
+  stroke: #c7c7cc;
+  stroke-width: .75;
+}
+
+.compassCardinal {
+  fill: #555;
+  font: 600 9px/1 -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+}
+
+.compassWedge {
+  fill: #6b2bd9;
+  stroke: #fff;
+  stroke-width: .6;
+  transition: fill 120ms ease;
+}
+
+.compassWedgeInteractive {
+  cursor: pointer;
+}
+
+.compassWedgeInteractive:hover .compassWedge,
+.compassWedgeInteractive:focus-visible .compassWedge {
+  fill: #4e1ca9;
+}
+
+.compassWedgeInteractive:focus-visible {
+  outline: none;
+}
+
+.compassDestLabel {
+  fill: #111;
+  font: 600 8px/1 -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+}
+
+.compassHub {
+  fill: #000;
+  stroke: #fff;
+  stroke-width: 1.5;
+}
+
+.compassHubLabel {
+  fill: #fff;
+  font: 700 9px/1 -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+}
+
+.hubDestinations {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid #e2e2e5;
+}
+
+.hubDestButton,
+.hubDestCard {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 10px;
+  border: 1px solid #e7e7eb;
+  border-radius: 12px;
+  background: #fff;
+  text-align: left;
+}
+
+.hubDestButton {
+  cursor: pointer;
+}
+
+.hubDestButton:hover {
+  border-color: #6b2bd9;
+}
+
+.hubDestButton:focus-visible {
+  outline: 2px solid #6b2bd9;
+  outline-offset: 2px;
+}
+
+.hubDestCount {
+  color: #8e8e93;
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+.hubDestIata {
+  color: #111;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.hubDestCity {
+  max-width: 100%;
+  overflow: hidden;
+  color: #8e8e93;
+  font-size: 12px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rankToggle {
+  display: flex;
+  align-items: center;
+}
+
+.rankList {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rankRow,
+.rankRowButton {
+  display: grid;
+  grid-template-columns: 40px minmax(64px, .85fr) minmax(32px, 1.25fr) auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.rankRowButton {
+  margin: -3px -5px;
+  padding: 3px 5px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rankRowButton:hover {
+  background: #f5f5f7;
+}
+
+.rankRowButton:focus-visible {
+  outline: 2px solid #6b2bd9;
+  outline-offset: 2px;
+}
+
+.rankCode {
+  color: #111;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.rankName {
+  overflow: hidden;
+  color: #8e8e93;
+  font-size: 12px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rankBarTrack {
+  height: 28px;
+  border-radius: 6px;
+  background: transparent;
+  overflow: hidden;
+}
+
+.rankBarFill {
+  height: 100%;
+  border-radius: 6px;
+  background: #6b2bd9;
+}
+
+.rankValue {
+  color: #8e8e93;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+@media (max-width: 820px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .sectionHeader h2 {
+    font-size: 28px;
+  }
+
+  .card {
+    gap: 18px;
+    padding: 20px;
+  }
+
+  .cardHero {
+    font-size: 52px;
+  }
+
+  .cardUnit {
+    font-size: 32px;
+  }
+
+  .rankRow,
+  .rankRowButton {
+    grid-template-columns: 34px minmax(48px, .8fr) minmax(32px, 1fr) auto;
+    gap: 7px;
+  }
+
+  .rankName {
+    font-size: 11px;
+  }
+
+  .rankValue {
+    font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .barFill,
+  .compassWedge {
+    transition: none;
+  }
+}

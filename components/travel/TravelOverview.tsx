@@ -7,6 +7,7 @@ import { FlightHistory } from '@/components/travel/FlightHistory';
 import { TravelMap } from '@/components/travel/TravelMap';
 import type { Flight } from '@/lib/flights/schema';
 import { computeFlightStats, formatDuration } from '@/lib/flights/stats';
+import { filterFlightsByYear, getFlightYears } from '@/lib/flights/wrapped';
 import type { TravelJourneyLinks } from '@/lib/travel/journey-links';
 import styles from './travel-overview.module.css';
 
@@ -42,6 +43,7 @@ export function TravelOverview({
   flightsFailed?: boolean;
 }) {
   const [activeTab, setActiveTab] = useState<TravelTab>('countries');
+  const [selectedFlightYear, setSelectedFlightYear] = useState<string | null>(null);
   const visited = useMemo(() => Object.fromEntries(REGIONS.map((region) => {
     const known = new Set(TRAVEL_PLACES[region].map((place) => place.code));
     const selected = new Set(selections[region]);
@@ -49,7 +51,12 @@ export function TravelOverview({
   })) as Record<TravelRegion, typeof TRAVEL_PLACES[TravelRegion]>, [selections]);
   const activeRegion = isTravelRegion(activeTab) ? activeTab : null;
   const activeCount = activeRegion ? visited[activeRegion].length : 0;
-  const flightStats = useMemo(() => computeFlightStats(flights), [flights]);
+  const flightYears = useMemo(() => getFlightYears(flights), [flights]);
+  const scopedFlights = useMemo(
+    () => filterFlightsByYear(flights, selectedFlightYear),
+    [flights, selectedFlightYear],
+  );
+  const flightStats = useMemo(() => computeFlightStats(scopedFlights), [scopedFlights]);
   const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, current: TravelTab) => {
     const currentIndex = TABS.indexOf(current);
     const nextIndex = event.key === 'ArrowRight' ? (currentIndex + 1) % TABS.length
@@ -86,7 +93,10 @@ export function TravelOverview({
         <section className={styles.summary} aria-label="Flight statistics">
           <p className={styles.total}>
             <strong data-flight-stat="total-flights">{NUMBER_FORMAT.format(flightStats.totalFlights)}</strong>
-            <span>{flightStats.totalFlights === 1 ? 'Flight logged' : 'Flights logged'}</span>
+            <span>
+              {flightStats.totalFlights === 1 ? 'Flight logged' : 'Flights logged'}
+              {selectedFlightYear ? ` in ${selectedFlightYear}` : ''}
+            </span>
           </p>
           <div className={styles.breakdown}>
             <p>
@@ -155,7 +165,13 @@ export function TravelOverview({
           {flightsFailed ? (
             <p className={styles.notice} role="status">Flight history is temporarily unavailable. Please try again later.</p>
           ) : (
-            <FlightHistory flights={flights} />
+            <FlightHistory
+              flights={scopedFlights}
+              allFlights={flights}
+              years={flightYears}
+              selectedYear={selectedFlightYear}
+              onSelectYear={setSelectedFlightYear}
+            />
           )}
         </section>
       ) : null}

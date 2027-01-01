@@ -1,16 +1,19 @@
 import { buildFlightMapData } from '@/lib/flights/arcs';
 import { loadFlights } from '@/lib/flights/load';
 import { computeFlightStats, formatDuration } from '@/lib/flights/stats';
+import { computeFlightWrapped } from '@/lib/flights/wrapped';
 
 function count(n: number, unit: string) {
   return `${n} ${unit}${n === 1 ? '' : 's'}`;
 }
 
 export async function loadPassport() {
-  const flights = (await loadFlights()).filter(flight => flight.date.startsWith('2026-'));
+  const allFlights = await loadFlights();
+  const flights = allFlights.filter(flight => flight.date.startsWith('2026-'));
   if (!flights.length) return null;
 
   const stats = computeFlightStats(flights);
+  const wrapped = computeFlightWrapped(flights, { selectedYear: '2026', allFlights });
   const countries = Array.from(new Set(flights.flatMap(({ departure, arrival }) =>
     [departure.airport.country, arrival.airport.country],
   )));
@@ -25,5 +28,5 @@ export async function loadPassport() {
   ].filter(Boolean).join(', ');
 
   const lastDate = flights.map(flight => flight.date).sort().at(-1);
-  return { map: buildFlightMapData(flights), lastDate, stats, countries, time, coverage, miles, description };
+  return { map: buildFlightMapData(flights), lastDate, stats, wrapped, countries, time, coverage, miles, description };
 }
